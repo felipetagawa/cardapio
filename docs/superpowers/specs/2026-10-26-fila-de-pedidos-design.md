@@ -1,6 +1,6 @@
 # Japa Pastel: fila de pedidos
 
-**Status:** rascunho para aprovação do Felipe · atualizado em 27/10/2026
+**Status:** aprovado pelo Felipe em 27/10/2026
 **Rascunhos das telas:** https://claude.ai/artifact/VMbTgSXZ3Wt6q6uSNTLtvV (Fila, Lançar pedido, Saída para entrega)
 
 ## Por que
@@ -41,9 +41,9 @@ O objetivo é trocar o papel por uma **fila no celular**, compartilhada pelos tr
 - IA que lê a conversa colada e monta o pedido. Com mensagens simples como as de hoje, a tela rápida resolve.
 - Pedido por áudio: quem atende ouve e digita.
 - Rota calculada pelo sistema ou GPS em tempo real. O mapa da tela de saída só mostra onde estão os pedidos.
-- Pagamento online.
+- Pagamento online (Pix ou cartão pelo site, por um serviço como Mercado Pago ou Asaas). O Felipe quer avaliar; entra na conversa do projeto do cardápio novo.
 - **Visual novo do cardápio público** (fotos de cada sabor, vídeo, layout mais apetitoso). O Felipe quer, mas é um projeto separado, com documento próprio, depois desta fila. Aqui o cardápio público só ganha o cardápio real e passa a mandar o pedido para a fila. As fotos continuam as de hoje (a mesma foto para todos os pastéis) até o Felipe trocar.
-- App nativo da App Store.
+- App nativo da App Store. Não precisa: o site adicionado à tela de início resolve (confirmado pelo Felipe em 27/10).
 
 ## O que seria um fracasso, mesmo funcionando
 
