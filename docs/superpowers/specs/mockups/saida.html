@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Saída para entrega</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#fdba74}a:hover{color:#fed7aa}
+</style>
+</helmet>
+<div style="width: 390px; height: 1320px; box-sizing: border-box; background: #0c0a09; color: #f5f5f4; font-family: 'Archivo', system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="padding: 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #292524">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="Main.dc.html" aria-label="Voltar para a fila" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #44403c; display: flex; align-items: center; justify-content: center; color: #f5f5f4">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
+      </a>
+      <h1 style="margin: 0; font-size: 24px; font-weight: 800">Sair para entregar</h1>
+    </div>
+    <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #d6d3d1">Você escolhe. O mapa mostra onde está cada pedido, quais já estão prontos e há quanto tempo cada um espera.</p>
+  </header>
+
+  <main style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+
+    <svg width="358" height="300" viewBox="0 0 358 300" role="img" aria-label="Mapa da cidade com os pedidos" style="display: block">
+      <rect x="0.5" y="0.5" width="357" height="299" rx="14" fill="#171412" stroke="#292524"></rect>
+      <g stroke="#26211e" stroke-width="6" stroke-linecap="round">
+        <path d="M14 58H344"></path><path d="M14 122H344"></path><path d="M14 186H344"></path><path d="M14 250H344"></path>
+        <path d="M72 14V286"></path><path d="M144 14V286"></path><path d="M216 14V286"></path><path d="M288 14V286"></path>
+      </g>
+      <path d="M6 214L352 96" stroke="#332c28" stroke-width="11" stroke-linecap="round"></path>
+      <g font-family="Archivo, system-ui, sans-serif" font-size="11" font-weight="600" fill="#78716c">
+        <text x="18" y="40">Centro</text>
+        <text x="236" y="40">Jardim América</text>
+        <text x="236" y="282">Vila Nova</text>
+      </g>
+
+      <rect x="150" y="154" width="30" height="30" rx="8" fill="#f5f5f4"></rect>
+      <path d="M157 170l8-7 8 7v8h-16z" fill="#1c1917"></path>
+      <text x="165" y="200" text-anchor="middle" font-family="Archivo, system-ui, sans-serif" font-size="11" font-weight="700" fill="#e7e5e4">Pastelaria</text>
+
+      <g font-family="Archivo, system-ui, sans-serif" text-anchor="middle">
+        <circle cx="40" cy="96" r="21" fill="none" stroke="#ef4444" stroke-width="2.5"></circle>
+        <circle cx="40" cy="96" r="17" fill="#0c4a6e" stroke="#7dd3fc" stroke-width="2"></circle>
+        <text x="40" y="101" font-size="14" font-weight="800" fill="#e0f2fe">16</text>
+        <text x="40" y="131" font-size="11" font-weight="700" fill="#fca5a5">26 min</text>
+
+        <circle cx="300" cy="70" r="21" fill="none" stroke="#ef4444" stroke-width="2.5"></circle>
+        <circle cx="300" cy="70" r="17" fill="#f97316"></circle>
+        <text x="300" y="75" font-size="14" font-weight="800" fill="#1c1917">15</text>
+        <text x="300" y="105" font-size="11" font-weight="700" fill="#fca5a5">31 min</text>
+
+        <circle cx="256" cy="128" r="17" fill="#f97316"></circle>
+        <text x="256" y="133" font-size="14" font-weight="800" fill="#1c1917">18</text>
+        <text x="256" y="160" font-size="11" font-weight="700" fill="#a8a29e">14 min</text>
+
+        <circle cx="322" cy="142" r="17" fill="#0c0a09" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 3"></circle>
+        <text x="322" y="147" font-size="14" font-weight="800" fill="#d6d3d1">20</text>
+        <text x="322" y="174" font-size="11" font-weight="700" fill="#a8a29e">cozinha</text>
+
+        <circle cx="194" cy="238" r="17" fill="#0c4a6e" stroke="#7dd3fc" stroke-width="2"></circle>
+        <text x="194" y="243" font-size="14" font-weight="800" fill="#e0f2fe">21</text>
+        <text x="194" y="270" font-size="11" font-weight="700" fill="#a8a29e">18 min</text>
+      </g>
+    </svg>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #d6d3d1">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #f97316"></span>Vai levar</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #0c4a6e; border: 2px solid #7dd3fc; box-sizing: border-box"></span>Pronto</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 2px dashed #a8a29e; box-sizing: border-box"></span>Na cozinha</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid #ef4444; box-sizing: border-box"></span>Esperando há mais de 20 min</span>
+    </div>
+
+    <h2 style="margin: 8px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Vai levar</h2>
+
+    <article style="background: #1c1917; border: 2px solid #f97316; border-radius: 14px; padding: 12px; display: flex; gap: 12px">
+      <button type="button" aria-pressed="true" aria-label="Levar o pedido 15" style="flex: none; width: 44px; height: 44px; border-radius: 10px; border: none; background: #f97316; color: #1c1917; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+      </button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 26px; font-weight: 800; line-height: 1">#15</span>
+          <span style="margin-left: auto; padding: 3px 7px; border-radius: 6px; background: #450a0a; color: #fca5a5; font-size: 13px; font-weight: 700">31 min</span>
+        </div>
+        <span style="font-size: 15px"><b>Jardim América</b> · Rua [exemplo], 88</span>
+        <span style="font-size: 14px; color: #d6d3d1">2 pastéis · R$ 30,00 · Dinheiro · <b style="color: #fdba74">troco R$ 20,00</b></span>
+      </div>
+    </article>
+
+    <article style="background: #1c1917; border: 2px solid #f97316; border-radius: 14px; padding: 12px; display: flex; gap: 12px">
+      <button type="button" aria-pressed="true" aria-label="Levar o pedido 18" style="flex: none; width: 44px; height: 44px; border-radius: 10px; border: none; background: #f97316; color: #1c1917; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+      </button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 26px; font-weight: 800; line-height: 1">#18</span>
+          <span style="margin-left: auto; font-size: 14px; font-weight: 700; color: #a8a29e">14 min</span>
+        </div>
+        <span style="font-size: 15px"><b>Jardim América</b> · Rua [exemplo], 12</span>
+        <span style="font-size: 14px; color: #d6d3d1">1 pastel · R$ 21,00 · Pix · <b style="color: #86efac">pago</b></span>
+      </div>
+    </article>
+
+    <h2 style="margin: 8px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Os outros, do mais perto ao mais longe</h2>
+
+    <article style="background: transparent; border: 1px dashed #57534e; border-radius: 14px; padding: 12px; display: flex; gap: 12px">
+      <div aria-hidden="true" style="flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px dashed #57534e; box-sizing: border-box"></div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 24px; font-weight: 800; line-height: 1; color: #d6d3d1">#20</span>
+          <span style="padding: 3px 7px; border-radius: 6px; background: #292524; color: #e7e5e4; font-size: 12px; font-weight: 700">NA COZINHA</span>
+          <span style="margin-left: auto; font-size: 18px; font-weight: 800; color: #7dd3fc">300 m</span>
+        </div>
+        <span style="font-size: 15px; color: #d6d3d1"><b>Jardim América</b> · perto do #15</span>
+        <span style="font-size: 14px; color: #a8a29e">Entrou na fila há 12 min. Se quiser esperar por ele, é só esperar.</span>
+      </div>
+    </article>
+
+    <article style="background: #1c1917; border: 1px solid #292524; border-radius: 14px; padding: 12px; display: flex; gap: 12px">
+      <button type="button" aria-pressed="false" aria-label="Levar o pedido 21" style="flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px solid #57534e; background: transparent"></button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 24px; font-weight: 800; line-height: 1">#21</span>
+          <span style="padding: 3px 7px; border-radius: 6px; border: 1px solid #0369a1; color: #7dd3fc; font-size: 12px; font-weight: 700">PRONTO</span>
+          <span style="margin-left: auto; font-size: 18px; font-weight: 800; color: #7dd3fc">1,4 km</span>
+        </div>
+        <span style="font-size: 15px"><b>Vila Nova</b> · Rua [exemplo], 230</span>
+        <span style="font-size: 14px; color: #d6d3d1">3 pastéis · R$ 45,00 · Cartão · 18 min</span>
+      </div>
+    </article>
+
+    <article style="background: #1c1917; border: 1px solid #7f1d1d; border-radius: 14px; padding: 12px; display: flex; gap: 12px">
+      <button type="button" aria-pressed="false" aria-label="Levar o pedido 16" style="flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px solid #57534e; background: transparent"></button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 24px; font-weight: 800; line-height: 1">#16</span>
+          <span style="padding: 3px 7px; border-radius: 6px; border: 1px solid #0369a1; color: #7dd3fc; font-size: 12px; font-weight: 700">PRONTO</span>
+          <span style="margin-left: auto; font-size: 18px; font-weight: 800; color: #a8a29e">3,2 km</span>
+        </div>
+        <span style="font-size: 15px"><b>Centro</b> · Rua [exemplo], 501</span>
+        <span style="font-size: 14px; color: #d6d3d1">2 pastéis · R$ 29,00 · Pix · <b style="color: #fca5a5">esperando 26 min</b></span>
+      </div>
+    </article>
+  </main>
+
+  <div style="padding: 14px 16px 24px; border-top: 1px solid #292524; background: #0c0a09; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+      <span style="font-size: 16px; font-weight: 700">Levando #15 e #18</span>
+      <span style="font-size: 15px; font-weight: 700; color: #fdba74">Troco: R$ 20,00</span>
+    </div>
+    <button type="button" style="min-height: 60px; border-radius: 16px; border: none; background: #f97316; color: #1c1917; font-family: inherit; font-size: 20px; font-weight: 800">Saí com 2 pedidos</button>
+    <p style="margin: 0; font-size: 14px; color: #a8a29e; text-align: center">Abre o WhatsApp de cada cliente com “Seu pedido está a caminho”. É só tocar em enviar.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

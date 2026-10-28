@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lançar pedido</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#fdba74}a:hover{color:#fed7aa}
+input::placeholder{color:#a8a29e}
+</style>
+</helmet>
+<div style="width: 390px; height: 1640px; box-sizing: border-box; background: #0c0a09; color: #f5f5f4; font-family: 'Archivo', system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="padding: 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #292524">
+    <a href="Main.dc.html" aria-label="Voltar para a fila" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #44403c; display: flex; align-items: center; justify-content: center; color: #f5f5f4">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800">Novo pedido <span style="color: #a8a29e; font-weight: 600">#23</span></h1>
+    <button type="button" onClick="{{ reset }}" style="margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: none; background: transparent; color: #fdba74; font-family: inherit; font-size: 15px; font-weight: 700">Zerar</button>
+  </header>
+
+  <main style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 20px">
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <label for="tel" style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Cliente (opcional)</label>
+      <input id="tel" type="tel" value="{{ phone }}" onChange="{{ onPhone }}" placeholder="Telefone ou nome" style="min-height: 52px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1px solid #44403c; background: #1c1917; color: #f5f5f4; font-family: inherit; font-size: 18px">
+      <sc-if value="{{ known }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #082f49; border: 1px solid #0369a1">
+          <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+            <span style="font-size: 15px; font-weight: 700; color: #e0f2fe">Já pediu antes: [nome do cliente]</span>
+            <span style="font-size: 14px; color: #bae6fd">Rua [exemplo], 45 · Vila Nova</span>
+          </div>
+          <button type="button" onClick="{{ useKnown }}" style="margin-left: auto; min-height: 44px; padding: 0 14px; border-radius: 10px; border: none; background: #38bdf8; color: #082f49; font-family: inherit; font-size: 15px; font-weight: 800">Usar</button>
+        </div>
+      </sc-if>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <label for="busca" style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Sabores · toque para somar</label>
+      <input id="busca" type="search" value="{{ search }}" onChange="{{ onSearch }}" placeholder="Buscar: “fran cat”" style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1px solid #44403c; background: #1c1917; color: #f5f5f4; font-family: inherit; font-size: 17px">
+
+      <sc-if value="{{ searching }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+            <button type="button" onClick="{{ r.add }}" aria-label="{{ r.addLabel }}" style="min-height: 52px; padding: 0 14px; border-radius: 12px; border: 2px solid {{ r.border }}; background: {{ r.bg }}; color: #f5f5f4; font-family: inherit; display: flex; align-items: center; gap: 10px; text-align: left">
+              <span style="flex: 1; font-size: 17px; font-weight: 700">{{ r.name }}</span>
+              <span style="font-size: 14px; color: #d6d3d1">{{ r.priceLabel }}</span>
+              <sc-if value="{{ r.has }}" hint-placeholder-val="{{ false }}">
+                <span style="min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #f97316; color: #1c1917; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{ r.n }}</span>
+              </sc-if>
+            </button>
+          </sc-for>
+          <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 15px; color: #a8a29e">Nenhum sabor com esse nome.</span>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ browsing }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div role="group" aria-label="Grupos do cardápio" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px">
+            <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+              <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid {{ t.border }}; background: {{ t.bg }}; color: {{ t.fg }}; font-family: inherit; font-size: 14px; font-weight: 700">{{ t.label }}</button>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{ isSalgados }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{ rows }}" as="row" hint-placeholder-count="6">
+                <div style="display: grid; grid-template-columns: 82px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch">
+                  <div style="display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0">
+                    <span style="font-size: 14px; font-weight: 700; line-height: 1.15">{{ row.label }}</span>
+                    <span style="font-size: 12px; color: #a8a29e">{{ row.range }}</span>
+                  </div>
+                  <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="4">
+                    <button type="button" onClick="{{ c.add }}" aria-label="{{ c.addLabel }}" style="min-height: 56px; padding: 4px 2px; border-radius: 10px; border: 2px solid {{ c.border }}; background: {{ c.bg }}; color: #f5f5f4; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+                      <span style="font-size: 12px; font-weight: 600; color: #e7e5e4">{{ c.short }}</span>
+                      <sc-if value="{{ c.has }}" hint-placeholder-val="{{ false }}">
+                        <span style="min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #f97316; color: #1c1917; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{ c.n }}</span>
+                      </sc-if>
+                      <sc-if value="{{ c.empty }}" hint-placeholder-val="{{ true }}">
+                        <span style="font-size: 13px; color: #a8a29e">{{ c.price }}</span>
+                      </sc-if>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <sc-for list="{{ listItems }}" as="f" hint-placeholder-count="6">
+                <button type="button" onClick="{{ f.add }}" aria-label="{{ f.addLabel }}" style="position: relative; min-height: 72px; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 2px solid {{ f.border }}; background: {{ f.bg }}; color: #f5f5f4; font-family: inherit; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 4px">
+                  <span style="font-size: 15px; font-weight: 700; line-height: 1.15; padding-right: 30px">{{ f.short }}</span>
+                  <span style="font-size: 13px; color: #d6d3d1">{{ f.priceLabel }}</span>
+                  <sc-if value="{{ f.has }}" hint-placeholder-val="{{ false }}">
+                    <span style="position: absolute; top: 8px; right: 8px; min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #f97316; color: #1c1917; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{ f.n }}</span>
+                  </sc-if>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">No pedido</h2>
+      <sc-if value="{{ noLines }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 15px; color: #a8a29e">Nada ainda. Toque nos sabores acima.</span>
+      </sc-if>
+      <sc-for list="{{ lines }}" as="l" hint-placeholder-count="2">
+        <div style="background: #1c1917; border: 1px solid #292524; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 17px; font-weight: 700">{{ l.title }}</span>
+              <sc-if value="{{ l.hasExtras }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 14px; color: #fdba74; font-weight: 600">{{ l.extrasText }}</span>
+              </sc-if>
+              <span style="font-size: 14px; color: #a8a29e">{{ l.priceLabel }}</span>
+            </div>
+            <button type="button" onClick="{{ l.sub }}" aria-label="{{ l.subLabel }}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #44403c; background: transparent; color: #f5f5f4; display: flex; align-items: center; justify-content: center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>
+            </button>
+            <button type="button" onClick="{{ l.add }}" aria-label="{{ l.addLabel }}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #44403c; background: transparent; color: #f5f5f4; display: flex; align-items: center; justify-content: center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12"></path><path d="M6 12h12"></path></svg>
+            </button>
+          </div>
+          <button type="button" onClick="{{ l.toggleOpen }}" aria-expanded="{{ l.expanded }}" style="align-self: flex-start; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px dashed #57534e; background: transparent; color: #e7e5e4; font-family: inherit; font-size: 14px; font-weight: 600">{{ l.turbLabel }}</button>
+          <sc-if value="{{ l.open }}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+              <sc-for list="{{ l.chips }}" as="x" hint-placeholder-count="6">
+                <button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.pressed }}" style="min-height: 44px; padding: 2px 4px; border-radius: 8px; border: 1px solid {{ x.border }}; background: {{ x.bg }}; color: {{ x.fg }}; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.15">{{ x.label }}</button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Entrega</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ modes }}" as="md" hint-placeholder-count="2">
+          <button type="button" onClick="{{ md.pick }}" aria-pressed="{{ md.pressed }}" style="min-height: 48px; border-radius: 12px; border: 2px solid {{ md.border }}; background: {{ md.bg }}; color: {{ md.fg }}; font-family: inherit; font-size: 16px; font-weight: 700">{{ md.label }}</button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ isDelivery }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="end" style="font-size: 14px; color: #d6d3d1">Endereço</label>
+          <input id="end" type="text" value="{{ address }}" onChange="{{ onAddress }}" placeholder="Rua e número" style="min-height: 52px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1px solid #44403c; background: #1c1917; color: #f5f5f4; font-family: inherit; font-size: 18px">
+          <sc-if value="{{ addressOk }}" hint-placeholder-val="{{ true }}">
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #7dd3fc">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+              Achado no mapa · bairro {{ bairro }}
+            </span>
+          </sc-if>
+        </div>
+      </sc-if>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a8a29e">Pagamento · pode ficar pra depois</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ pays }}" as="p" hint-placeholder-count="3">
+          <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="min-height: 52px; border-radius: 12px; border: 2px solid {{ p.border }}; background: {{ p.bg }}; color: {{ p.fg }}; font-family: inherit; font-size: 16px; font-weight: 700">{{ p.label }}</button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ isPix }}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{ togglePaid }}" aria-pressed="{{ paidPressed }}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid {{ paidBorder }}; background: {{ paidBg }}; color: {{ paidFg }}; font-family: inherit; font-size: 15px; font-weight: 700">{{ paidLabel }}</button>
+      </sc-if>
+      <sc-if value="{{ isCash }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 14px; color: #d6d3d1">Troco para quanto?</span>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{ trocos }}" as="t" hint-placeholder-count="4">
+              <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="min-height: 44px; border-radius: 10px; border: 1px solid {{ t.border }}; background: {{ t.bg }}; color: {{ t.fg }}; font-family: inherit; font-size: 14px; font-weight: 700">{{ t.label }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ hasTrocoHint }}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 15px; font-weight: 700; color: #fdba74">{{ trocoHint }}</span>
+          </sc-if>
+        </div>
+      </sc-if>
+    </section>
+  </main>
+
+  <div style="padding: 14px 16px 24px; border-top: 1px solid #292524; background: #0c0a09; display: flex; flex-direction: column; gap: 8px">
+    <sc-if value="{{ sentFila }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #431407; border: 1px solid #f97316">
+        <span style="font-size: 16px; font-weight: 700; color: #fed7aa">#23 foi pra fila e o cupom está imprimindo.</span>
+        <button type="button" onClick="{{ reset }}" style="margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: none; background: #f97316; color: #1c1917; font-family: inherit; font-size: 14px; font-weight: 800">Outro</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ sentDraft }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #292524; border: 1px dashed #a8a29e">
+        <span style="font-size: 16px; font-weight: 700; color: #e7e5e4">#23 guardado como rascunho. Complete quando o cliente responder.</span>
+        <button type="button" onClick="{{ reset }}" style="margin-left: auto; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #a8a29e; background: transparent; color: #f5f5f4; font-family: inherit; font-size: 14px; font-weight: 800">Outro</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ hasFeeLabel }}" hint-placeholder-val="{{ true }}">
+      <span style="font-size: 14px; color: #d6d3d1">{{ feeLabel }}</span>
+    </sc-if>
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+      <span style="font-size: 15px; color: #d6d3d1">{{ summary }}</span>
+      <span style="font-size: 24px; font-weight: 800">{{ totalLabel }}</span>
+    </div>
+    <sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+      <button type="button" onClick="{{ submit }}" style="min-height: 60px; border-radius: 16px; border: none; background: #f97316; color: #1c1917; font-family: inherit; font-size: 20px; font-weight: 800">Mandar pra fila</button>
+    </sc-if>
+    <sc-if value="{{ notReady }}" hint-placeholder-val="{{ false }}">
+      <button type="button" onClick="{{ submit }}" style="min-height: 60px; border-radius: 16px; border: 1px solid #57534e; background: #292524; color: #f5f5f4; font-family: inherit; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+        Guardar como rascunho
+        <span style="font-size: 13px; font-weight: 600; color: #fdba74">{{ missingLabel }}</span>
+      </button>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = {
+      counts: { cm: 1, fr_ca: 1 },
+      extras: {},
+      openExtras: null,
+      tab: 'salgados',
+      search: '',
+      mode: 'entrega',
+      pay: 'pix',
+      paid: false,
+      troco: null,
+      address: 'Rua [exemplo], 123',
+      bairro: 'Centro',
+      phone: '',
+      sent: null
+    };
+  }
+
+  emptyState() {
+    return {
+      counts: {}, extras: {}, openExtras: null, tab: 'salgados', search: '',
+      mode: 'entrega', pay: null, paid: false, troco: null,
+      address: '', bairro: 'Centro', phone: '', sent: null
+    };
+  }
+
+  menu() {
+    const fam = (prefix, base, price) => [
+      { id: prefix, name: base, short: 'Puro', price: price },
+      { id: prefix + '_mu', name: base + ' c/ Mussarela', short: '+Muss.', price: price + 2 },
+      { id: prefix + '_ch', name: base + ' c/ Cheddar', short: '+Ched.', price: price + 2 },
+      { id: prefix + '_ca', name: base + ' c/ Catupiry', short: '+Catu.', price: price + 2 }
+    ];
+    const rows = [
+      { label: 'Carne moída', cells: fam('cm', 'Carne Moída', 15) },
+      { label: 'Carne desfiada', cells: fam('cd', 'Carne Desfiada', 16) },
+      { label: 'Frango', cells: fam('fr', 'Frango', 15) },
+      { label: 'Calabresa', cells: fam('ca', 'Calabresa', 15) },
+      { label: 'Palmito', cells: fam('pa', 'Palmito', 16) },
+      { label: 'Queijo', cells: [
+        { id: 'mu', name: 'Mussarela', short: 'Muss.', price: 15 },
+        { id: 'pz', name: 'Pizza', short: 'Pizza', price: 17 },
+        { id: 'ba', name: 'Bauru', short: 'Bauru', price: 17 },
+        { id: 'po', name: 'Portuguesa', short: 'Port.', price: 18 }
+      ] }
+    ];
+    const especial = ['Carne Moída', 'Carne Desfiada', 'Calabresa', 'Frango', 'Palmito', 'Pizza'].map((n, i) => (
+      { id: 'es' + i, name: 'Especial ' + n, short: n, price: 21 }
+    ));
+    const gourmet = ['Japapastel', 'Samurai', 'Ninja', 'Godzila', 'Kamikaze'].map((n, i) => (
+      { id: 'go' + i, name: n, short: n, price: 25 }
+    ));
+    const doce = [['BIS Branco', 16], ['BIS Preto', 16], ['Dois Amores', 16], ['Beijinho', 15], ['Prestígio', 15], ['Sonho de Valsa', 15], ['Ouro Branco', 15]].map((p, i) => (
+      { id: 'do' + i, name: p[0], short: p[0], price: p[1] }
+    ));
+    const bebidas = [
+      { id: 'be0', name: 'Coca-Cola lata', short: 'Coca-Cola lata', price: 6 },
+      { id: 'be1', name: 'Guaraná lata', short: 'Guaraná lata', price: 6 },
+      { id: 'be2', name: 'Coca-Cola 2 L', short: 'Coca-Cola 2 L', price: 15 },
+      { id: 'be3', name: 'Guaraná 2 L', short: 'Guaraná 2 L', price: 15 }
+    ];
+    return { rows: rows, lists: { especial: especial, gourmet: gourmet, doce: doce, bebidas: bebidas } };
+  }
+
+  extrasMenu() {
+    return [
+      { id: 'x_mu', name: 'Mussarela', price: 5 },
+      { id: 'x_ca', name: 'Catupiry', price: 4 },
+      { id: 'x_pr', name: 'Presunto', price: 4 },
+      { id: 'x_ba', name: 'Bacon', price: 4 },
+      { id: 'x_ov', name: 'Ovo', price: 3 },
+      { id: 'x_ch', name: 'Cheddar', price: 4 }
+    ];
+  }
+
+  bump(id, delta) {
+    const counts = Object.assign({}, this.state.counts);
+    const extras = Object.assign({}, this.state.extras);
+    const n = Math.max(0, (counts[id] || 0) + delta);
+    counts[id] = n;
+    let openExtras = this.state.openExtras;
+    if (n === 0) {
+      delete extras[id];
+      if (openExtras === id) openExtras = null;
+    }
+    this.setState({ counts: counts, extras: extras, openExtras: openExtras, sent: null });
+  }
+
+  toggleExtra(id, xid) {
+    const extras = Object.assign({}, this.state.extras);
+    const list = (extras[id] || []).slice();
+    const at = list.indexOf(xid);
+    if (at >= 0) list.splice(at, 1); else list.push(xid);
+    extras[id] = list;
+    this.setState({ extras: extras, sent: null });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
+    const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const m = this.menu();
+    const xs = this.extrasMenu();
+    const extraById = {};
+    xs.forEach((x) => { extraById[x.id] = x; });
+
+    const all = [];
+    m.rows.forEach((r) => r.cells.forEach((c) => all.push(c)));
+    Object.keys(m.lists).forEach((k) => m.lists[k].forEach((c) => all.push(c)));
+
+    const decorate = (c) => {
+      const n = s.counts[c.id] || 0;
+      return {
+        name: c.name,
+        short: c.short,
+        price: String(c.price),
+        priceLabel: brl(c.price),
+        n: n,
+        has: n > 0,
+        empty: n === 0,
+        bg: n > 0 ? '#431407' : '#1c1917',
+        border: n > 0 ? '#f97316' : '#44403c',
+        add: () => this.bump(c.id, 1),
+        addLabel: 'Somar ' + c.name + (n > 0 ? ', tem ' + n : '')
+      };
+    };
+
+    const rows = m.rows.map((r) => {
+      const prices = r.cells.map((c) => c.price);
+      const lo = Math.min.apply(null, prices);
+      const hi = Math.max.apply(null, prices);
+      return { label: r.label, range: 'R$ ' + lo + (hi !== lo ? '–' + hi : ''), cells: r.cells.map(decorate) };
+    });
+
+    const tabs = [['salgados', 'Salgados'], ['especial', 'Especial'], ['gourmet', 'Gourmet'], ['doce', 'Doce'], ['bebidas', 'Bebidas']].map((pair) => {
+      const on = s.tab === pair[0];
+      return {
+        label: pair[1],
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#f97316' : 'transparent',
+        fg: on ? '#1c1917' : '#e7e5e4',
+        border: on ? '#f97316' : '#44403c',
+        pick: () => this.setState({ tab: pair[0] })
+      };
+    });
+
+    const tokens = norm(s.search).split(/\s+/).filter(Boolean);
+    const searching = tokens.length > 0;
+    const results = searching
+      ? all.filter((c) => { const n = norm(c.name); return tokens.every((t) => n.indexOf(t) >= 0); }).slice(0, 8).map(decorate)
+      : [];
+
+    let subtotal = 0;
+    let qty = 0;
+    const lines = all.filter((c) => (s.counts[c.id] || 0) > 0).map((c) => {
+      const n = s.counts[c.id];
+      const ex = s.extras[c.id] || [];
+      const unit = c.price + ex.reduce((a, id) => a + extraById[id].price, 0);
+      subtotal += unit * n;
+      qty += n;
+      const open = s.openExtras === c.id;
+      return {
+        title: n + '× ' + c.name,
+        hasExtras: ex.length > 0,
+        extrasText: ex.length > 0 ? '+ ' + ex.map((id) => extraById[id].name.toLowerCase()).join(', ') : '',
+        priceLabel: brl(unit * n),
+        add: () => this.bump(c.id, 1),
+        sub: () => this.bump(c.id, -1),
+        addLabel: 'Mais um ' + c.name,
+        subLabel: 'Tirar um ' + c.name,
+        open: open,
+        expanded: open ? 'true' : 'false',
+        turbLabel: open ? 'Fechar' : 'Turbinar',
+        toggleOpen: () => this.setState({ openExtras: open ? null : c.id }),
+        chips: xs.map((x) => {
+          const on = ex.indexOf(x.id) >= 0;
+          return {
+            label: '+' + x.name + ' ' + x.price,
+            pressed: on ? 'true' : 'false',
+            bg: on ? '#fdba74' : 'transparent',
+            fg: on ? '#1c1917' : '#e7e5e4',
+            border: on ? '#fdba74' : '#57534e',
+            pick: () => this.toggleExtra(c.id, x.id)
+          };
+        })
+      };
+    });
+
+    const isDelivery = s.mode === 'entrega';
+    const fee = isDelivery && subtotal > 0 && subtotal < 30 ? 5 : 0;
+    const total = subtotal + fee;
+    let feeLabel = '';
+    if (!isDelivery) feeLabel = 'Retirada no balcão: sem taxa';
+    else if (subtotal > 0) feeLabel = fee > 0 ? 'Entrega R$ 5,00 (pedido abaixo de R$ 30)' : 'Entrega grátis (a partir de R$ 30)';
+
+    const modes = [['entrega', 'Entregar'], ['retirada', 'Retirada no balcão']].map((pair) => {
+      const on = s.mode === pair[0];
+      return {
+        label: pair[1],
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#f97316' : '#1c1917',
+        fg: on ? '#1c1917' : '#f5f5f4',
+        border: on ? '#f97316' : '#44403c',
+        pick: () => this.setState({ mode: pair[0], sent: null })
+      };
+    });
+
+    const pays = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão']].map((pair) => {
+      const on = s.pay === pair[0];
+      return {
+        label: pair[1],
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#f97316' : '#1c1917',
+        fg: on ? '#1c1917' : '#f5f5f4',
+        border: on ? '#f97316' : '#44403c',
+        pick: () => this.setState({ pay: on ? null : pair[0], troco: null, paid: false, sent: null })
+      };
+    });
+
+    const trocos = [[0, 'Sem troco'], [20, 'R$ 20'], [50, 'R$ 50'], [100, 'R$ 100']].map((pair) => {
+      const on = s.troco === pair[0];
+      return {
+        label: pair[1],
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#fdba74' : '#1c1917',
+        fg: on ? '#1c1917' : '#f5f5f4',
+        border: on ? '#fdba74' : '#44403c',
+        pick: () => this.setState({ troco: on ? null : pair[0] })
+      };
+    });
+
+    let trocoHint = '';
+    if (s.pay === 'dinheiro' && s.troco !== null) {
+      if (s.troco === 0) trocoHint = 'Cliente paga o valor certinho.';
+      else if (s.troco > total) trocoHint = 'Levar ' + brl(s.troco - total) + ' de troco';
+      else trocoHint = 'Valor menor que o total, confirmar com o cliente.';
+    }
+
+    const addressOk = s.address.trim().length > 0;
+    const missing = [];
+    if (qty === 0) missing.push('sabores');
+    if (isDelivery && !addressOk) missing.push('endereço');
+    const ready = missing.length === 0;
+    const known = s.phone.replace(/\D/g, '').length >= 4 && s.address !== 'Rua [exemplo], 45';
+
+    const payNames = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' };
+    const payText = s.pay ? payNames[s.pay] + (s.pay === 'pix' && s.paid ? ' (pago)' : '') : 'pagamento depois';
+
+    return {
+      phone: s.phone,
+      onPhone: (e) => this.setState({ phone: e.target.value }),
+      known: known,
+      useKnown: () => this.setState({ address: 'Rua [exemplo], 45', bairro: 'Vila Nova', mode: 'entrega', sent: null }),
+
+      search: s.search,
+      onSearch: (e) => this.setState({ search: e.target.value }),
+      searching: searching,
+      browsing: !searching,
+      results: results,
+      noResults: searching && results.length === 0,
+      tabs: tabs,
+      isSalgados: s.tab === 'salgados',
+      isList: s.tab !== 'salgados',
+      rows: rows,
+      listItems: s.tab === 'salgados' ? [] : m.lists[s.tab].map(decorate),
+
+      lines: lines,
+      noLines: lines.length === 0,
+
+      modes: modes,
+      isDelivery: isDelivery,
+      address: s.address,
+      onAddress: (e) => this.setState({ address: e.target.value, bairro: 'Centro', sent: null }),
+      addressOk: addressOk,
+      bairro: s.bairro,
+
+      pays: pays,
+      isPix: s.pay === 'pix',
+      togglePaid: () => this.setState({ paid: !s.paid }),
+      paidPressed: s.paid ? 'true' : 'false',
+      paidLabel: s.paid ? 'Já pagou (Pix recebido)' : 'Já pagou?',
+      paidBg: s.paid ? '#38bdf8' : 'transparent',
+      paidFg: s.paid ? '#082f49' : '#e7e5e4',
+      paidBorder: s.paid ? '#38bdf8' : '#57534e',
+      isCash: s.pay === 'dinheiro',
+      trocos: trocos,
+      trocoHint: trocoHint,
+      hasTrocoHint: trocoHint.length > 0,
+
+      feeLabel: feeLabel,
+      hasFeeLabel: feeLabel.length > 0,
+      summary: qty + (qty === 1 ? ' item' : ' itens') + ' · ' + payText,
+      totalLabel: brl(total),
+      ready: ready,
+      notReady: !ready,
+      missingLabel: 'Falta: ' + missing.join(' e '),
+      submit: () => this.setState({ sent: ready ? 'fila' : 'rascunho' }),
+      sentFila: s.sent === 'fila',
+      sentDraft: s.sent === 'rascunho',
+      reset: () => this.setState(this.emptyState())
+    };
+  }
+}
+</script>
+</body>
+</html>
