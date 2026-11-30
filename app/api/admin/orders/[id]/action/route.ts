@@ -5,7 +5,7 @@ import { parseId, readJson, toErrorResponse } from "@/lib/http"
 import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 const ACTIONS: OrderAction[] = [
-  "ready", "unready", "dispatch", "undispatch", "deliver", "cancel",
+  "ready", "unready", "dispatch", "undispatch", "deliver", "cancel", "unpickup", "undeliver",
   "pin", "ackChange", "printed", "reprint", "togglePaid",
 ]
 

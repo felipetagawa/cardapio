@@ -8,7 +8,7 @@ import AddressAutocomplete from "@/app/components/AddressAutocomplete"
 import type { Catalog } from "@/lib/catalog"
 import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
 import { matchesQuery } from "@/lib/domain/search"
-import type { Stage } from "@/lib/domain/stage"
+import { ACTIVE_STAGES, type Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "../AdminShell"
@@ -19,11 +19,13 @@ import {
   EMPTY_FORM,
   formReducer,
   formStatus,
+  fromQueueOrder,
   keepPlaceForText,
   phoneDigits,
   shouldLookupPhone,
   toOrderInput,
   type FormState,
+  type KnownCustomer,
 } from "./orderFormState"
 
 type Props = {
@@ -32,7 +34,7 @@ type Props = {
   editing: { id: number; number: number; stage: Stage } | null
 }
 
-type Customer = { name: string | null; address: string; neighborhood: string | null; lat: number | null; lng: number | null }
+type Customer = KnownCustomer
 type Lookup = { digits: string; status: "loading" | "found" | "none" | "error"; data: Customer | null }
 
 const TAB_LABELS: Record<string, string> = {
@@ -136,8 +138,11 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   const { upsert } = useQueue()
   const { showNotice } = useNotice()
   const [state, dispatch] = useReducer(formReducer, initial)
-  const status = formStatus(state, catalog, editing?.stage ?? null)
-  const locked = editing?.stage === "OUT"
+  // Etapa do pedido em edição; pode mudar quando a versão atual chega do servidor (abaixo).
+  const [stage, setStage] = useState<Stage | null>(editing?.stage ?? null)
+  const [closed, setClosed] = useState(false)
+  const status = formStatus(state, catalog, stage)
+  const locked = stage === "OUT"
   const keyboard = useKeyboardInset()
   const footerRef = useRef<HTMLDivElement>(null)
 
@@ -208,7 +213,11 @@ export function OrderForm({ catalog, initial, editing }: Props) {
       const res = await fetch(`/api/admin/customers?phone=${d}`, { cache: "no-store" })
       if (!res.ok) throw new Error(`customers ${res.status}`)
       const body = (await res.json()) as { customer: Customer | null }
-      if (latestDigits.current !== d) return
+      if (latestDigits.current !== d) {
+        // A pessoa já mudou o número: a resposta não serve, e voltar a este número pergunta de novo.
+        if (requested.current === d) requested.current = null
+        return
+      }
       setLookup({ digits: d, status: body.customer ? "found" : "none", data: body.customer })
     } catch {
       // Sem conexão: a sugestão de cliente é só uma ajuda; o próximo toque fora do campo tenta de novo.
@@ -229,6 +238,39 @@ export function OrderForm({ catalog, initial, editing }: Props) {
     initial.changeFor !== null && !CHANGE_OPTIONS.includes(initial.changeFor)
   )
   const [otherText, setOtherText] = useState(otherChange && initial.changeFor ? String(initial.changeFor).replace(".", ",") : "")
+
+  // A tela pode abrir com uma cópia de até 30 s atrás (cache do Next). Busca o pedido de novo e,
+  // se a pessoa ainda não mexeu em nada, troca pela versão atual: salvar não apaga a edição de
+  // outro celular.
+  const latestState = useRef(state)
+  latestState.current = state
+  useEffect(() => {
+    if (!editing) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await fetch(`/api/admin/orders/${editing.id}`, { cache: "no-store" })
+        if (!res.ok) return
+        const { order } = (await res.json()) as { order: QueueOrder }
+        if (cancelled) return
+        if (!ACTIVE_STAGES.includes(order.stage)) return setClosed(true)
+        if (latestState.current !== initial) return
+        const fresh = fromQueueOrder(order)
+        dispatch({ type: "set", patch: fresh })
+        setStage(order.stage)
+        const other = fresh.changeFor !== null && !CHANGE_OPTIONS.includes(fresh.changeFor)
+        setOtherChange(other)
+        setOtherText(other && fresh.changeFor ? String(fresh.changeFor).replace(".", ",") : "")
+      } catch {
+        // Sem conexão: fica a versão que a tela abriu.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // Só ao abrir a tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
@@ -286,7 +328,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
       if (!editing) {
         showNotice(draft ? `Rascunho #${order.number} guardado` : `Pedido #${order.number} na fila`, order.id)
       } else {
-        const queued = editing.stage === "DRAFT" && order.stage === "QUEUED"
+        const queued = stage === "DRAFT" && order.stage === "QUEUED"
         showNotice(
           draft ? `Rascunho #${order.number} guardado` : queued ? `Pedido #${order.number} na fila` : `Pedido #${order.number} salvo`,
           null
@@ -306,19 +348,21 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   }
 
   const pickPayment = (m: PaymentMethod) => {
-    const same = state.paymentMethod === m
-    dispatch({ type: "set", patch: { paymentMethod: same ? null : m, changeFor: null, paid: false } })
+    // Tocar de novo na forma já escolhida não faz nada (antes apagava o "Pago" sem querer).
+    if (state.paymentMethod === m) return
+    dispatch({ type: "set", patch: { paymentMethod: m, changeFor: null, paid: false } })
     setOtherChange(false)
     setOtherText("")
   }
 
   const onAddressText = (text: string) =>
-    dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text) } })
+    // Endereço novo: o bairro guardado era do endereço de antes.
+    dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text), neighborhood: "" } })
   const onAddressPick = (place: ParsedAddress) => {
     // Na tela do painel o endereço é um campo só: rua e número, sem cidade e CEP.
     const short = place.route ? (place.streetNumber ? `${place.route}, ${place.streetNumber}` : place.route) : place.formattedAddress
     const picked = { ...place, formattedAddress: short }
-    dispatch({ type: "set", patch: { addressText: short, place: picked } })
+    dispatch({ type: "set", patch: { addressText: short, place: picked, neighborhood: "" } })
   }
 
   const itemCount = state.lines.reduce((s, l) => s + l.quantity, 0)
@@ -343,7 +387,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
             ? null
             : "Cliente paga o valor certinho."
   const draftLabel = status.missing.length > 0
-  const canSave = !saving && (touched || editing !== null)
+  const canSave = !saving && !closed && (touched || editing !== null)
 
   return (
     <div className="flex flex-col">
@@ -358,7 +402,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
         <h1 className="text-[24px] font-extrabold">
           {editing ? (
             <>
-              {editing.stage === "DRAFT" ? "Completar" : "Editar"} <span className="font-semibold text-stone-400">#{editing.number}</span>
+              {stage === "DRAFT" ? "Completar" : "Editar"} <span className="font-semibold text-stone-400">#{editing.number}</span>
             </>
           ) : (
             "Novo pedido"
@@ -376,6 +420,11 @@ export function OrderForm({ catalog, initial, editing }: Props) {
       </header>
 
       <main className="flex flex-col gap-6 p-4">
+        {closed && (
+          <p role="alert" className="rounded-xl border border-red-800 bg-red-950 px-3.5 py-3 text-[16px] font-bold text-red-200">
+            Esse pedido já foi encerrado e não pode mais ser editado.
+          </p>
+        )}
         {locked && (
           <p role="note" className="flex items-center gap-2 rounded-xl border border-sky-700 bg-sky-950 px-3.5 py-3 text-[16px] font-bold text-sky-100">
             <Lock size={18} aria-hidden="true" /> Pedido já saiu: só pagamento e observação

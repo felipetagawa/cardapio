@@ -15,13 +15,17 @@ export const orderInclude = {
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>
 
+/** ALTERADO: mudou depois de entrar na fila e ninguém tocou em "Vi a mudança" desde então. */
+export function isAltered(o: { itemsChangedAt: Date | null; changeSeenAt: Date | null }): boolean {
+  return o.itemsChangedAt !== null && (o.changeSeenAt === null || o.itemsChangedAt > o.changeSeenAt)
+}
+
 export function toQueueOrder(o: OrderRow): QueueOrder {
   const last = o.changes[0] ?? null
-  const altered =
-    o.itemsChangedAt !== null && (o.changeSeenAt === null || o.itemsChangedAt > o.changeSeenAt)
   return {
     id: o.id,
     number: o.number,
+    businessDay: o.businessDay,
     stage: o.stage as Stage,
     source: o.source === "WEB" ? "WEB" : "PANEL",
     createdAt: o.createdAt.toISOString(),
@@ -42,7 +46,7 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
     total: o.total,
     pinned: o.pinnedAt !== null,
     printed: o.printedAt !== null,
-    altered,
+    altered: isAltered(o),
     everChanged: o._count.changes > 0,
     lastChange: last ? { summary: last.summary, at: last.createdAt.toISOString() } : null,
     items: o.items.map((i) => {

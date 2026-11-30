@@ -8,6 +8,7 @@ import { changeToBring } from "@/lib/domain/pricing"
 import { onTheWayMessage, waLink } from "@/lib/domain/whatsapp"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useQueue } from "../QueueProvider"
+import { earlierDayLabel } from "../fila/queueView"
 import { brlShort, dispatchList, joinNumbers, leavingState, mapsLink, selectionSummary, type DispatchRow } from "./dispatch"
 import { SaidaMap } from "./SaidaMap"
 import { useSteadyValue } from "./useSteadyValue"
@@ -244,6 +245,7 @@ export default function SaidaPage() {
               <OutCard
                 key={order.id}
                 order={order}
+                fromDay={earlierDayLabel(order, steady.nowMs)}
                 busy={outBusy?.id === order.id ? outBusy.action : null}
                 done={outDone.get(order.id) ?? null}
                 locked={outBusy !== null}
@@ -263,6 +265,7 @@ export default function SaidaPage() {
         leftNow={leftNow}
         notified={notified}
         message={message}
+        nowMs={steady.nowMs}
         onDispatch={dispatch}
         onNotify={markNotified}
         onCloseLeaving={() => setLeaving(null)}
@@ -271,8 +274,16 @@ export default function SaidaPage() {
   )
 }
 
+function DayTag({ day }: { day: string }) {
+  return (
+    <span className="rounded-md border border-red-700 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-red-300">DE {day}</span>
+  )
+}
+
 function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean; onToggle: (row: DispatchRow) => void }) {
-  const { order, selectable, late, minutes, distanceLabel, nearOf } = row
+  const { order, selectable, late, minutes, distanceLabel, nearOf, fromDay } = row
+  // Pedido que sobrou de outro dia: a data no lugar dos minutos.
+  const age = fromDay ? `desde ${fromDay}` : `${minutes} min`
   const noPoint = order.lat === null || order.lng === null
   const items = itemsText(order)
   const frame = selected
@@ -294,7 +305,7 @@ function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean;
       onClick={() => onToggle(row)}
       aria-pressed={selectable ? selected : undefined}
       aria-disabled={selectable ? undefined : true}
-      aria-label={`Pedido ${order.number}${selectable ? "" : ", na cozinha"}${late ? `, atrasado ${minutes} min` : ""}`}
+      aria-label={`Pedido ${order.number}${fromDay ? ` de ${fromDay}` : ""}${selectable ? "" : ", na cozinha"}${late ? `, atrasado ${age}` : ""}`}
       className={`flex w-full gap-3 rounded-2xl p-3 text-left ${frame}`}
     >
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${box}`} aria-hidden="true">
@@ -303,13 +314,14 @@ function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean;
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         {late && (
           <span className="self-start rounded-md bg-red-600 px-2 py-0.5 text-[14px] font-extrabold tracking-wide text-white">
-            ATRASADO {minutes} min
+            ATRASADO {age}
           </span>
         )}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={`text-[26px] font-extrabold leading-none ${selectable ? "text-stone-50" : "text-stone-300"}`}>
             #{order.number}
           </span>
+          {fromDay && <DayTag day={fromDay} />}
           {!selected &&
             (selectable ? (
               <span className="rounded-md border border-sky-700 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-sky-300">PRONTO</span>
@@ -325,7 +337,7 @@ function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean;
             ) : noPoint ? (
               <span className="text-[13px] text-stone-400">sem ponto no mapa</span>
             ) : selected && !late ? (
-              <span className="text-[15px] font-bold text-stone-400">{minutes} min</span>
+              <span className="text-[15px] font-bold text-stone-400">{age}</span>
             ) : null}
           </span>
         </span>
@@ -335,11 +347,11 @@ function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean;
             <>
               {items && `${items} · `}
               <Payment order={order} />
-              {!selected && !late && ` · ${minutes} min`}
+              {!selected && !late && ` · ${age}`}
             </>
           ) : (
             <>
-              {late ? "Na cozinha" : `Na cozinha há ${minutes} min`}
+              {late ? "Na cozinha" : fromDay ? `Na cozinha desde ${fromDay}` : `Na cozinha há ${minutes} min`}
               {items && ` · ${items}`} · <span className="whitespace-nowrap">{formatBRL(order.total)}</span>
             </>
           )}
@@ -353,6 +365,7 @@ const actionBtn = "flex min-h-[52px] items-center justify-center gap-2 rounded-x
 
 function OutCard({
   order,
+  fromDay,
   busy,
   done,
   locked,
@@ -361,6 +374,7 @@ function OutCard({
   onAction,
 }: {
   order: QueueOrder
+  fromDay: string | null
   busy: OutAction | null
   done: OutAction | null
   locked: boolean
@@ -373,6 +387,7 @@ function OutCard({
     <article className="flex flex-col gap-2.5 rounded-2xl border border-sky-900 bg-stone-900 p-3" aria-label={`Pedido ${order.number}, na rua`}>
       <div className="flex items-center gap-2">
         <span className="text-[26px] font-extrabold leading-none">#{order.number}</span>
+        {fromDay && <DayTag day={fromDay} />}
         <span className="rounded-md bg-sky-950 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-sky-200">NA RUA</span>
         {order.customerName && <span className="ml-auto truncate text-[15px] text-stone-300">{order.customerName}</span>}
       </div>
@@ -381,7 +396,7 @@ function OutCard({
         <Payment order={order} />
       </span>
       <div className="grid grid-cols-2 gap-2">
-        <NotifyLink order={order} notified={notified} onNotify={onNotify} className={actionBtn} />
+        <NotifyLink order={order} fromDay={fromDay} notified={notified} onNotify={onNotify} className={actionBtn} />
         <a
           href={mapsLink(order)}
           target="_blank"
@@ -417,11 +432,13 @@ function OutCard({
 
 function NotifyLink({
   order,
+  fromDay,
   notified,
   onNotify,
   className,
 }: {
   order: QueueOrder
+  fromDay: string | null
   notified: boolean
   onNotify: () => void
   className: string
@@ -437,6 +454,7 @@ function NotifyLink({
     >
       {notified ? <Check size={18} strokeWidth={2.6} aria-hidden="true" /> : <MessageCircle size={18} aria-hidden="true" />}
       Avisar #{order.number}
+      {fromDay && <span className="text-[13px] font-bold opacity-80">de {fromDay}</span>}
     </a>
   )
 }
@@ -448,6 +466,7 @@ function Footer({
   leftNow,
   notified,
   message,
+  nowMs,
   onDispatch,
   onNotify,
   onCloseLeaving,
@@ -458,6 +477,7 @@ function Footer({
   leftNow: QueueOrder[]
   notified: Set<number>
   message: Message | null
+  nowMs: number
   onDispatch: () => void
   onNotify: (id: number) => void
   onCloseLeaving: () => void
@@ -528,6 +548,7 @@ function Footer({
               <NotifyLink
                 key={order.id}
                 order={order}
+                fromDay={earlierDayLabel(order, nowMs)}
                 notified={notified.has(order.id)}
                 onNotify={() => onNotify(order.id)}
                 className="flex min-w-[124px] flex-1 items-center justify-center gap-2 rounded-2xl px-3 text-[18px] font-extrabold"

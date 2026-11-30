@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { brlShort, dispatchList, joinNumbers, leavingState, mapsLink, selectionSummary } from "@/app/admin/saida/dispatch"
 import type { QueueOrder } from "@/lib/orders/types"
 const o = (over: Partial<QueueOrder>) => ({
-  id: 1, number: 1, stage: "READY", source: "PANEL", createdAt: "2026-10-27T22:00:00.000Z", customerName: null, customerPhone: null,
+  id: 1, number: 1, businessDay: "2026-10-27", stage: "READY", source: "PANEL", createdAt: "2026-10-27T22:00:00.000Z", customerName: null, customerPhone: null,
   pickup: false, address: "Rua", neighborhood: null, lat: -21.05, lng: -49.69, addressNeedsCheck: false, note: null, paymentMethod: "PIX",
   changeFor: null, paid: false, subtotal: 30, deliveryFee: 0, total: 30, pinned: false, printed: true, altered: false, everChanged: false,
   lastChange: null, items: [], ...over,
@@ -97,4 +97,10 @@ test("rodapé depois de sair: espera a lista, mostra os avisos e não trava quan
   // Desfeito antes de a tela chegar a mostrar "na rua": também não trava.
   expect(leavingState(leaving, [ready(a), ready(b)], [ready(a), ready(b)])).toEqual({ settling: false, out: [] })
   expect(leavingState(null, [out(a)], [ready(a)])).toEqual({ settling: false, out: [] })
+})
+
+test("pedido que sobrou de outro dia traz a data", () => {
+  const old = o({ id: 40, number: 3, businessDay: "2026-10-26", createdAt: "2026-10-26T23:00:00.000Z" })
+  const rows = dispatchList([old, a], [], NOW)
+  expect(rows.map((r) => [r.order.number, r.fromDay])).toEqual([[3, "26/10"], [15, null]])
 })

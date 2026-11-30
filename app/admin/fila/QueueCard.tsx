@@ -75,6 +75,7 @@ export function QueueCard({ order, nowMs, onReady }: Props) {
         <span className={`text-[30px] font-extrabold leading-none ${isDraft ? "text-stone-300" : "text-stone-50"}`}>
           #{order.number}
         </span>
+        {flags.fromDay && <Tag className="border border-red-700 text-red-300">DE {flags.fromDay}</Tag>}
         {order.altered && (
           <Tag className="bg-yellow-400 text-stone-900">
             <Pencil size={12} strokeWidth={2.6} aria-hidden="true" /> ALTERADO
@@ -94,7 +95,7 @@ export function QueueCard({ order, nowMs, onReady }: Props) {
           }`}
         >
           <Clock size={15} strokeWidth={2.2} aria-hidden="true" />
-          {flags.minutes} min
+          {flags.fromDay ?? `${flags.minutes} min`}
         </span>
       </div>
 

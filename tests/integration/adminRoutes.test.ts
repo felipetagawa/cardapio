@@ -44,3 +44,11 @@ test("pronto com mudança não vista devolve 409", async () => {
   const res = await act(json("POST", { action: "ready" }), { params: { id: String(order.id) } })
   expect([res.status, (await res.json()).error]).toEqual([409, "Veja a mudança antes de marcar pronto"])
 })
+test("desfazer retirado pela rota", async () => {
+  const { order } = await (await create(json("POST", { pickup: true, items: [await item()] }))).json()
+  const params = { params: { id: String(order.id) } }
+  await act(json("POST", { action: "ready" }), params)
+  await act(json("POST", { action: "dispatch" }), params)
+  const res = await act(json("POST", { action: "unpickup" }), params)
+  expect([res.status, (await res.json()).order.stage]).toEqual([200, "READY"])
+})

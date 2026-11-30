@@ -13,7 +13,7 @@ import {
   type StageAction,
 } from "@/lib/domain/stage"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
-import { orderInclude, toQueueOrder, type OrderRow } from "./queue"
+import { isAltered, orderInclude, toQueueOrder, type OrderRow } from "./queue"
 import {
   ChangeNotSeenError,
   NotFoundError,
@@ -26,7 +26,9 @@ import {
 type Tx = Prisma.TransactionClient
 type Opts = { now?: Date }
 
-const STAGE_ACTIONS: StageAction[] = ["ready", "unready", "dispatch", "undispatch", "deliver", "cancel"]
+const STAGE_ACTIONS: StageAction[] = [
+  "ready", "unready", "dispatch", "undispatch", "deliver", "cancel", "unpickup", "undeliver",
+]
 const MAX_NUMBER_RETRIES = 3
 
 type ResolvedItem = {
@@ -111,7 +113,10 @@ function isUniqueViolation(e: unknown) {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
 }
 
-async function loadRow(tx: Tx, id: number): Promise<OrderRow> {
+// Dentro de uma transação que vai gravar, trava a linha do pedido até o fim dela: duas edições ao
+// mesmo tempo (ou uma edição e um "Pronto") esperam uma pela outra em vez de se atropelarem.
+async function loadRow(tx: Tx, id: number, { lock = true }: { lock?: boolean } = {}): Promise<OrderRow> {
+  if (lock) await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`
   const row = await tx.order.findUnique({ where: { id }, include: orderInclude })
   if (!row) throw new NotFoundError(`Pedido ${id} não existe`)
   return row
@@ -184,6 +189,10 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
     })
 
     const tracked = prev !== "DRAFT"
+    // Mudança que a cozinha precisa ver (itens ou observação) depois de o pedido entrar na fila:
+    // fica ALTERADO. Só itens mudam a etapa; endereço e pagamento não acendem nada.
+    const noteChanged = (before.note ?? "") !== (input.note ?? "")
+    const kitchenChanged = tracked && prev !== "OUT" && (diff.itemsChanged || noteChanged)
     if (tracked && diff.summary !== "") {
       await tx.orderChange.create({ data: { orderId: id, createdAt: now, summary: diff.summary } })
     }
@@ -210,7 +219,7 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
         changeFor: input.changeFor,
         paid: input.paid,
         ...(prev === "OUT" ? {} : prices),
-        ...(tracked && diff.itemsChanged ? { itemsChangedAt: now } : {}),
+        ...(kitchenChanged ? { itemsChangedAt: now } : {}),
         ...(diff.reprint && before.printedAt !== null ? { printedAt: null } : {}),
         items: { create: itemCreates(items) },
       },
@@ -229,9 +238,7 @@ export async function applyOrderAction(id: number, action: OrderAction, opts: Op
       const stageAction = action as StageAction
       const next = applyAction(row.stage as Stage, stageAction, row.pickup)
       if (stageAction === "ready") {
-        const altered =
-          row.itemsChangedAt !== null && (row.changeSeenAt === null || row.itemsChangedAt > row.changeSeenAt)
-        if (altered) throw new ChangeNotSeenError("Toque em 'Vi a mudança' antes de marcar como pronto")
+        if (isAltered(row)) throw new ChangeNotSeenError("Toque em 'Vi a mudança' antes de marcar como pronto")
         data.readyAt = now
       }
       if (stageAction === "dispatch") {
@@ -239,6 +246,7 @@ export async function applyOrderAction(id: number, action: OrderAction, opts: Op
         else data.doneAt = now
       }
       if (stageAction === "deliver" || stageAction === "cancel") data.doneAt = now
+      if (stageAction === "unpickup" || stageAction === "undeliver") data.doneAt = null
       data.stage = next
     } else {
       switch (action) {
@@ -299,7 +307,15 @@ export async function findCustomer(phone: string) {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   })
   if (!last || last.address === null) return null
-  return { name: last.customerName, address: last.address, neighborhood: last.neighborhood, lat: last.lat, lng: last.lng }
+  return {
+    name: last.customerName,
+    address: last.address,
+    neighborhood: last.neighborhood,
+    lat: last.lat,
+    lng: last.lng,
+    // Endereço que ficou para confirmar (sem ponto ou fora da cidade) continua para confirmar.
+    inCity: !last.addressNeedsCheck,
+  }
 }
 
 export async function getStoreOpen(): Promise<boolean> {
@@ -312,5 +328,5 @@ export async function setStoreOpen(open: boolean): Promise<void> {
 }
 
 export async function getOrder(id: number): Promise<QueueOrder> {
-  return toQueueOrder(await loadRow(prisma, id))
+  return toQueueOrder(await loadRow(prisma, id, { lock: false }))
 }

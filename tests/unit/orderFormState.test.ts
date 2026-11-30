@@ -10,7 +10,7 @@ const catalog = {
   ],
   extras: [{ id: 9, name: "Bacon", price: 4 }],
 }
-const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", place: null, note: "", paymentMethod: null, changeFor: null, paid: false }
+const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false }
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
 
 test("dois toques na mesma casa = 2 unidades", () => {
@@ -77,9 +77,9 @@ test("retirada não manda endereço", () => {
   expect(toOrderInput(s)).toMatchObject({ pickup: true, address: null, lat: null })
 })
 test("usar cliente conhecido preenche endereço, ponto e nome vazio", () => {
-  const s = formReducer({ ...empty, pickup: true }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05, lng: -49.68 } })
+  const s = formReducer({ ...empty, pickup: true }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05, lng: -49.68, inCity: true } })
   expect(s).toMatchObject({ customerName: "Ana", pickup: false, addressText: "Rua A, 10", place: { formattedAddress: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05 } })
-  const named = formReducer({ ...empty, customerName: "Aninha" }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: null, lat: null, lng: null } })
+  const named = formReducer({ ...empty, customerName: "Aninha" }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: null, lat: null, lng: null, inCity: false } })
   expect(named).toMatchObject({ customerName: "Aninha", addressText: "Rua A, 10", place: null })
 })
 test("digitar no endereço depois da sugestão: só a rua sem número aceita o número digitado", () => {
@@ -110,12 +110,36 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
   expect(fromQueueOrder({ ...order, lat: null, lng: null, addressNeedsCheck: true }).place).toBeNull()
 })
 
-test("procura o cliente quando o telefone tem DDD e número (10 ou mais dígitos)", () => {
+test("procura o cliente quando o telefone tem DDD e número, ou é celular de 9 dígitos (DDD 17)", () => {
   expect(shouldLookupPhone(phoneDigits("(17) 9888"))).toBe(false)
-  expect(shouldLookupPhone(phoneDigits("98888-7777"))).toBe(false)
+  expect(shouldLookupPhone(phoneDigits("98888-7777"))).toBe(true)
+  expect(shouldLookupPhone(phoneDigits("3242-1234"))).toBe(false)
+  expect(shouldLookupPhone(phoneDigits("8888-77777"))).toBe(false)
   expect(shouldLookupPhone(phoneDigits("(17) 3242-1234"))).toBe(true)
   expect(shouldLookupPhone(phoneDigits("(17) 98888-7777"))).toBe(true)
   expect(shouldLookupPhone(phoneDigits("+55 17 98888-7777"))).toBe(true)
   expect(shouldLookupPhone("")).toBe(false)
   expect(phoneDigits("(17) 98888-7777")).toBe("17988887777")
+})
+
+test("pedido do link sem ponto no mapa guarda o bairro ao ser editado", () => {
+  const order = {
+    id: 8, number: 4, businessDay: "2026-11-29", stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z",
+    customerName: "Bia", customerPhone: null, pickup: false, address: "Rua das Flores, 5", neighborhood: "Centro",
+    lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
+    subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null,
+    items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 17 }],
+  } as QueueOrder
+  const s = fromQueueOrder(order)
+  expect(s).toMatchObject({ place: null, neighborhood: "Centro" })
+  expect(toOrderInput(s)).toMatchObject({ address: "Rua das Flores, 5", neighborhood: "Centro", lat: null })
+  // Bairro só com espaços vira null.
+  expect(toOrderInput({ ...s, neighborhood: "  " }).neighborhood).toBeNull()
+})
+test("usar cliente conhecido guarda o bairro e mantém 'confirmar endereço' se era o caso", () => {
+  const far = formReducer(empty, { type: "useCustomer", customer: { name: null, address: "Sítio Boa Vista", neighborhood: "Zona rural", lat: -21.2, lng: -49.9, inCity: false } })
+  expect(far).toMatchObject({ neighborhood: "Zona rural", place: { inCity: false } })
+  expect(toOrderInput(far)).toMatchObject({ addressInCity: false, neighborhood: "Zona rural" })
+  const noPoint = formReducer(empty, { type: "useCustomer", customer: { name: null, address: "Rua A, 10", neighborhood: "Centro", lat: null, lng: null, inCity: false } })
+  expect(toOrderInput(noPoint)).toMatchObject({ lat: null, neighborhood: "Centro" })
 })

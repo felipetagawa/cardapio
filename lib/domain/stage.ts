@@ -1,5 +1,14 @@
 export type Stage = "DRAFT" | "QUEUED" | "READY" | "OUT" | "DELIVERED" | "PICKED_UP" | "CANCELED"
-export type StageAction = "ready" | "unready" | "dispatch" | "undispatch" | "deliver" | "cancel"
+export type StageAction =
+  | "ready"
+  | "unready"
+  | "dispatch"
+  | "undispatch"
+  | "deliver"
+  | "cancel"
+  // Desfazer um toque errado em "Retirado" ou "Entregue".
+  | "unpickup"
+  | "undeliver"
 
 export const ACTIVE_STAGES: Stage[] = ["DRAFT", "QUEUED", "READY", "OUT"]
 
@@ -49,6 +58,12 @@ export function applyAction(stage: Stage, action: StageAction, pickup: boolean):
       break
     case "cancel":
       if (ACTIVE_STAGES.includes(stage)) return "CANCELED"
+      break
+    case "unpickup":
+      if (stage === "PICKED_UP") return "READY"
+      break
+    case "undeliver":
+      if (stage === "DELIVERED") return "OUT"
       break
   }
   throw new InvalidTransitionError(`Ação "${action}" não vale para a etapa ${stage}`)

@@ -29,6 +29,8 @@ export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "repri
 export type QueueOrder = {
   id: number
   number: number
+  /** Dia de trabalho (AAAA-MM-DD) em que o pedido entrou; o número só vale dentro dele. */
+  businessDay: string
   stage: Stage
   source: "PANEL" | "WEB"
   createdAt: string

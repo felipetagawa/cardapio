@@ -13,10 +13,22 @@ export type FormState = {
   pickup: boolean
   addressText: string
   place: ParsedAddress | null
+  /** Bairro de um endereço sem ponto no mapa (o do ponto, quando há, vem em `place`). */
+  neighborhood: string
   note: string
   paymentMethod: PaymentMethod | null
   changeFor: number | null
   paid: boolean
+}
+
+export type KnownCustomer = {
+  name: string | null
+  address: string
+  neighborhood: string | null
+  lat: number | null
+  lng: number | null
+  /** false quando o último pedido ficou com "Confirmar endereço". */
+  inCity: boolean
 }
 
 export type FormAction =
@@ -24,10 +36,7 @@ export type FormAction =
   | { type: "lineQty"; key: string; delta: 1 | -1 }
   | { type: "toggleExtra"; key: string; extraId: number }
   | { type: "set"; patch: Partial<FormState> }
-  | {
-      type: "useCustomer"
-      customer: { name: string | null; address: string; neighborhood: string | null; lat: number | null; lng: number | null }
-    }
+  | { type: "useCustomer"; customer: KnownCustomer }
 
 export type Missing = "sabores" | "endereço"
 
@@ -38,6 +47,7 @@ export const EMPTY_FORM: FormState = {
   pickup: false,
   addressText: "",
   place: null,
+  neighborhood: "",
   note: "",
   paymentMethod: null,
   changeFor: null,
@@ -104,8 +114,8 @@ export function formReducer(state: FormState, action: FormAction): FormState {
               neighborhood: c.neighborhood,
               lat: c.lat,
               lng: c.lng,
-              // O ponto veio de um pedido anterior desse cliente, achado no mapa.
-              inCity: true,
+              // O ponto veio de um pedido anterior desse cliente; se ficou para confirmar, continua.
+              inCity: c.inCity,
               route: null,
               streetNumber: null,
             }
@@ -116,6 +126,7 @@ export function formReducer(state: FormState, action: FormAction): FormState {
         pickup: false,
         addressText: c.address,
         place,
+        neighborhood: c.neighborhood ?? "",
       }
     }
   }
@@ -134,10 +145,11 @@ export function keepPlaceForText(place: ParsedAddress | null, text: string): Par
 
 export const phoneDigits = (phone: string) => phone.replace(/\D/g, "")
 
-// O cliente é procurado quando o telefone já tem DDD e número (10 ou mais dígitos), ainda com a
-// pessoa no campo: o aviso "Já pediu antes" aparece antes de ela chegar nos sabores.
+// O cliente é procurado quando o telefone já tem DDD e número (10 ou mais dígitos), ou é um celular
+// local de 9 dígitos (o DDD 17 entra sozinho), ainda com a pessoa no campo: o aviso "Já pediu
+// antes" aparece antes de ela chegar nos sabores.
 export function shouldLookupPhone(digits: string): boolean {
-  return digits.length >= 10
+  return digits.length >= 10 || (digits.length === 9 && digits.startsWith("9"))
 }
 
 const LABEL_SEND = "Mandar pra fila"
@@ -201,6 +213,7 @@ export function fromQueueOrder(o: QueueOrder): FormState {
     pickup: o.pickup,
     addressText: o.address ?? "",
     place,
+    neighborhood: o.neighborhood ?? "",
     note: o.note ?? "",
     paymentMethod: o.paymentMethod,
     changeFor: o.changeFor,
@@ -217,7 +230,7 @@ export function toOrderInput(state: FormState): OrderInput {
     customerPhone: textOrNull(state.customerPhone),
     pickup: state.pickup,
     address: state.pickup ? null : place ? textOrNull(place.formattedAddress) : textOrNull(state.addressText),
-    neighborhood: place?.neighborhood ?? null,
+    neighborhood: state.pickup ? null : (place?.neighborhood ?? textOrNull(state.neighborhood)),
     lat: place?.lat ?? null,
     lng: place?.lng ?? null,
     addressInCity: place?.inCity ?? false,

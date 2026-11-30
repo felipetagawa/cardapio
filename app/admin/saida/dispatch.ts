@@ -14,6 +14,8 @@ export type DispatchRow = {
   /** Minutos desde que o pedido entrou, nunca negativo. */
   minutes: number
   late: boolean
+  /** "29/11" para pedido que sobrou de outro dia de trabalho; null para os de hoje. */
+  fromDay: string | null
 }
 
 const hasPoint = (o: QueueOrder): o is QueueOrder & { lat: number; lng: number } => o.lat !== null && o.lng !== null
@@ -31,8 +33,8 @@ export function dispatchList(orders: QueueOrder[], selected: number[], nowMs: nu
     .filter((o) => !o.pickup && (o.stage === "QUEUED" || o.stage === "READY"))
     .sort(byAge)
     .map((order): DispatchRow => {
-      const { minutes, late } = cardFlags(order, nowMs)
-      return { order, selectable: order.stage === "READY", distanceLabel: null, nearOf: null, minutes, late }
+      const { minutes, late, fromDay } = cardFlags(order, nowMs)
+      return { order, selectable: order.stage === "READY", distanceLabel: null, nearOf: null, minutes, late, fromDay }
     })
 
   const chosen = rows.filter((r) => r.selectable && selected.includes(r.order.id))

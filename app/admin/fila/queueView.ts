@@ -1,4 +1,5 @@
 import { LATE_AFTER_MIN } from "@/lib/config"
+import { businessDay } from "@/lib/domain/businessDay"
 import type { Stage } from "@/lib/domain/stage"
 import type { QueueOrder } from "@/lib/orders/types"
 
@@ -26,16 +27,34 @@ export function filterAndSort(orders: QueueOrder[], filter: QueueFilter): QueueO
     })
 }
 
+/**
+ * "29/11" quando o pedido é de um dia de trabalho anterior ao de `nowMs` (sobrou aberto de outra
+ * noite e pode ter o mesmo número de um pedido de hoje); null quando é de hoje.
+ */
+export function earlierDayLabel(o: QueueOrder, nowMs: number): string | null {
+  if (o.businessDay >= businessDay(new Date(nowMs))) return null
+  const [, month, day] = o.businessDay.split("-")
+  return `${day}/${month}`
+}
+
 export function cardFlags(
   o: QueueOrder,
   nowMs: number
-): { minutes: number; late: boolean; nothingToFry: boolean; missing: ("itens" | "endereço")[] } {
+): {
+  minutes: number
+  late: boolean
+  nothingToFry: boolean
+  missing: ("itens" | "endereço")[]
+  /** Data do pedido que sobrou de outro dia: aparece no lugar dos minutos. */
+  fromDay: string | null
+} {
   const minutes = Math.max(0, Math.floor((nowMs - Date.parse(o.createdAt)) / 60_000))
   const missing: ("itens" | "endereço")[] = []
   if (o.items.length === 0) missing.push("itens")
   if (!o.pickup && (o.address ?? "").trim() === "") missing.push("endereço")
   return {
     minutes,
+    fromDay: earlierDayLabel(o, nowMs),
     late: minutes >= LATE_AFTER_MIN,
     nothingToFry: o.items.length > 0 && o.items.every((i) => !i.fryable),
     missing,

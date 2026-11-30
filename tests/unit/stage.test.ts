@@ -27,9 +27,19 @@ describe("applyAction", () => {
     ["OUT", "undispatch", false, "READY"],
     ["OUT", "deliver", false, "DELIVERED"],
     ["DRAFT", "cancel", false, "CANCELED"],
+    ["PICKED_UP", "unpickup", true, "READY"],
+    ["DELIVERED", "undeliver", false, "OUT"],
   ] as const)("%s + %s (retirada=%s) → %s", (from, action, pickup, to) => {
     expect(applyAction(from, action, pickup)).toBe(to)
   })
   test("rascunho não fica pronto", () => expect(() => applyAction("DRAFT", "ready", false)).toThrow(InvalidTransitionError))
   test("entregue não cancela", () => expect(() => applyAction("DELIVERED", "cancel", false)).toThrow(InvalidTransitionError))
+  test("desfazer retirada só vale para retirado", () => {
+    expect(() => applyAction("READY", "unpickup", true)).toThrow(InvalidTransitionError)
+    expect(() => applyAction("DELIVERED", "unpickup", false)).toThrow(InvalidTransitionError)
+  })
+  test("desfazer entrega só vale para entregue", () => {
+    expect(() => applyAction("OUT", "undeliver", false)).toThrow(InvalidTransitionError)
+    expect(() => applyAction("CANCELED", "undeliver", false)).toThrow(InvalidTransitionError)
+  })
 })

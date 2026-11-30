@@ -4,7 +4,7 @@ import { cardFlags, filterAndSort, shouldChime } from "@/app/admin/fila/queueVie
 import type { QueueOrder } from "@/lib/orders/types"
 
 const o = (over: Partial<QueueOrder>): QueueOrder => ({
-  id: 1, number: 1, stage: "QUEUED", source: "PANEL", createdAt: "2026-10-27T23:00:00.000Z", customerName: null, customerPhone: null,
+  id: 1, number: 1, businessDay: "2026-10-27", stage: "QUEUED", source: "PANEL", createdAt: "2026-10-27T23:00:00.000Z", customerName: null, customerPhone: null,
   pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: false, note: null, paymentMethod: null,
   changeFor: null, paid: false, subtotal: 15, deliveryFee: 5, total: 20, pinned: false, printed: true, altered: false, everChanged: false,
   lastChange: null, items: [{ productId: 1, name: "Bauru", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 15 }], ...over,
@@ -34,4 +34,12 @@ test("som: pedido novo sim, primeira carga não, rascunho não", () => {
   expect(shouldChime([o({ id: 1 })], [o({ id: 1 }), o({ id: 2 })])).toBe(true)
   expect(shouldChime([o({ id: 1 })], [o({ id: 1 }), o({ id: 2, stage: "DRAFT" })])).toBe(false)
   expect(shouldChime([o({ id: 1 })], [o({ id: 1, altered: true })])).toBe(true)
+})
+test("pedido de um dia anterior mostra a data no lugar dos minutos", () => {
+  const created = Date.parse("2026-10-27T23:00:00.000Z") // 20h em São Paulo
+  expect(cardFlags(o({}), created + 30 * 60e3).fromDay).toBeNull()
+  // 05:59 do dia 28 ainda é o dia de trabalho 27.
+  expect(cardFlags(o({}), Date.parse("2026-10-28T08:59:00.000Z")).fromDay).toBeNull()
+  const nextNight = cardFlags(o({}), Date.parse("2026-10-28T23:00:00.000Z"))
+  expect(nextNight).toMatchObject({ fromDay: "27/10", late: true })
 })
