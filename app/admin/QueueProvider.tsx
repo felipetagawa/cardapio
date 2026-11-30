@@ -14,6 +14,8 @@ type QueueState = {
   loaded: boolean
   refresh(): Promise<void>
   act(id: number, action: OrderAction): Promise<void>
+  /** Põe na lista um pedido que acabou de ser gravado, sem esperar a próxima consulta. */
+  upsert(order: QueueOrder): void
 }
 
 const QueueContext = createContext<QueueState | null>(null)
@@ -55,6 +57,15 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
     lastOrders.current = next
     setOrders(next)
   }, [])
+
+  const upsert = useCallback(
+    (order: QueueOrder) => {
+      mutations.current += 1
+      const rest = (lastOrders.current ?? []).filter((o) => o.id !== order.id)
+      applyOrders(ACTIVE_STAGES.includes(order.stage) ? [...rest, order] : rest)
+    },
+    [applyOrders]
+  )
 
   const refresh = useCallback((): Promise<void> => {
     if (inFlight.current) return inFlight.current
@@ -111,12 +122,9 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
       }
       const { order } = (await res.json()) as { order: QueueOrder }
       // A consulta que estava no ar durante a ação pode trazer a lista de antes dela.
-      mutations.current += 1
-      const current = lastOrders.current ?? []
-      const rest = current.filter((o) => o.id !== order.id)
-      applyOrders(ACTIVE_STAGES.includes(order.stage) ? [...rest, order] : rest)
+      upsert(order)
     },
-    [applyOrders, refresh]
+    [upsert, refresh]
   )
 
   useEffect(() => {
@@ -148,8 +156,8 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ orders, isOpen, online, loaded, refresh, act }),
-    [orders, isOpen, online, loaded, refresh, act]
+    () => ({ orders, isOpen, online, loaded, refresh, act, upsert }),
+    [orders, isOpen, online, loaded, refresh, act, upsert]
   )
   return <QueueContext.Provider value={value}>{children}</QueueContext.Provider>
 }

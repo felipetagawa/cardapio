@@ -6,6 +6,7 @@ import { ArrowRight, Plus } from "lucide-react"
 import { TIME_ZONE } from "@/lib/config"
 import type { Stage } from "@/lib/domain/stage"
 import type { QueueOrder } from "@/lib/orders/types"
+import { useNotice } from "./AdminShell"
 import { useQueue } from "./QueueProvider"
 import { UndoToast } from "./UndoToast"
 import { QueueCard } from "./fila/QueueCard"
@@ -47,6 +48,7 @@ export default function QueuePage() {
   const [filter, setFilter] = useState<QueueFilter>("all")
   const [nowMs, setNowMs] = useState<number | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
+  const { notice, clearNotice } = useNotice()
 
   useEffect(() => {
     setNowMs(Date.now())
@@ -63,8 +65,18 @@ export default function QueuePage() {
   const visible = useMemo(() => filterAndSort(orders, filter), [orders, filter])
   const readyToGo = orders.filter((o) => o.stage === "READY" && !o.pickup).length
 
-  const onReady = useCallback((order: QueueOrder) => setToast({ key: Date.now(), order }), [])
+  const onReady = useCallback(
+    (order: QueueOrder) => {
+      clearNotice()
+      setToast({ key: Date.now(), order })
+    },
+    [clearNotice]
+  )
   const closeToast = useCallback(() => setToast(null), [])
+  // Aviso deixado pelo Lançar ("Pedido #23 na fila"): conta os 10 s desde que o pedido foi gravado.
+  const noticeMs = useMemo(() => (notice ? notice.expiresAt - Date.now() : 0), [notice])
+  const undoNotice = notice?.undoOrderId
+  const undoNew = useCallback(() => (undoNotice ? act(undoNotice, "cancel") : undefined), [act, undoNotice])
 
   return (
     <div
@@ -152,6 +164,15 @@ export default function QueuePage() {
       {/* Espaço para a lista não ficar escondida atrás do "Novo pedido". */}
       <div aria-hidden="true" className="h-20 shrink-0" />
 
+      {!toast && notice && noticeMs > 0 && (
+        <UndoToast
+          key={notice.key}
+          message={notice.message}
+          onUndo={notice.undoOrderId ? undoNew : undefined}
+          onClose={clearNotice}
+          durationMs={noticeMs}
+        />
+      )}
       {toast && (
         <UndoToast
           key={toast.key}

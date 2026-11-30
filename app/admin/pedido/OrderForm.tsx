@@ -1,0 +1,638 @@
+"use client"
+
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { ArrowLeft, Lock, MapPin, X } from "lucide-react"
+import AddressAutocomplete from "@/app/components/AddressAutocomplete"
+import type { Catalog } from "@/lib/catalog"
+import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
+import { matchesQuery } from "@/lib/domain/search"
+import type { Stage } from "@/lib/domain/stage"
+import type { ParsedAddress } from "@/lib/maps/parsePlace"
+import type { QueueOrder } from "@/lib/orders/types"
+import { useNotice } from "../AdminShell"
+import { useQueue } from "../QueueProvider"
+import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
+import { OrderLines } from "./OrderLines"
+import { EMPTY_FORM, formReducer, formStatus, keepPlaceForText, toOrderInput, type FormState } from "./orderFormState"
+
+type Props = {
+  catalog: Catalog
+  initial: FormState
+  editing: { id: number; number: number; stage: Stage } | null
+}
+
+type Customer = { name: string | null; address: string; neighborhood: string | null; lat: number | null; lng: number | null }
+
+const TAB_LABELS: Record<string, string> = {
+  salgados: "Salgados",
+  especial: "Especial",
+  gourmet: "Gourmet",
+  doce: "Doce",
+  bebidas: "Bebidas",
+}
+const PAYMENTS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
+const CHANGE_OPTIONS = [20, 50, 100]
+const SAVE_TIMEOUT_MS = 15_000
+const MAX_RESULTS = 8
+
+const sectionTitle = "text-[13px] font-bold uppercase tracking-wider text-stone-400"
+const field =
+  "min-h-[52px] w-full rounded-xl border border-stone-700 bg-stone-900 px-3.5 text-[18px] text-stone-50 placeholder:text-stone-400 disabled:opacity-60"
+const choice = (on: boolean) =>
+  on ? "border-orange-500 bg-orange-500 text-stone-900" : "border-stone-700 bg-stone-900 text-stone-50"
+const chip = (on: boolean) =>
+  on ? "border-orange-300 bg-orange-300 text-stone-900" : "border-stone-700 bg-stone-900 text-stone-50"
+
+async function errorMessage(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: unknown }
+    if (typeof body.error === "string" && body.error) return body.error
+  } catch {}
+  return "Não deu certo. Tente de novo"
+}
+
+// Com o teclado do iPhone aberto, o Safari não encolhe a página: o que está preso embaixo fica
+// atrás do teclado. A altura que o teclado tampa sai do visualViewport.
+function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => {
+      const covered = window.innerHeight - vv.height - vv.offsetTop
+      // Menos que isso é a barra do Safari mexendo, não teclado.
+      setInset(covered > 120 ? Math.round(covered) : 0)
+    }
+    update()
+    vv.addEventListener("resize", update)
+    vv.addEventListener("scroll", update)
+    return () => {
+      vv.removeEventListener("resize", update)
+      vv.removeEventListener("scroll", update)
+    }
+  }, [])
+  return inset
+}
+
+function parseMoney(text: string): number | null {
+  const value = Number(text.replace(/[^\d,.]/g, "").replace(",", "."))
+  return Number.isFinite(value) && value > 0 ? value : null
+}
+
+export function OrderForm({ catalog, initial, editing }: Props) {
+  const router = useRouter()
+  const { upsert } = useQueue()
+  const { showNotice } = useNotice()
+  const [state, dispatch] = useReducer(formReducer, initial)
+  const status = formStatus(state, catalog, editing?.stage ?? null)
+  const locked = editing?.stage === "OUT"
+  const keyboard = useKeyboardInset()
+  const footerRef = useRef<HTMLDivElement>(null)
+
+  // O Safari rola o campo para cima do teclado, mas não sabe do rodapé preso logo acima dele.
+  useEffect(() => {
+    if (keyboard === 0) return
+    const reveal = () => {
+      const el = document.activeElement
+      const vv = window.visualViewport
+      if (!(el instanceof HTMLElement) || el === document.body || !vv || !footerRef.current) return
+      const visibleBottom = vv.offsetTop + vv.height - footerRef.current.offsetHeight - 8
+      const { bottom } = el.getBoundingClientRect()
+      if (bottom > visibleBottom) window.scrollBy(0, bottom - visibleBottom)
+    }
+    reveal()
+    const onFocus = () => setTimeout(reveal, 50)
+    document.addEventListener("focusin", onFocus)
+    return () => document.removeEventListener("focusin", onFocus)
+  }, [keyboard])
+
+  const [query, setQuery] = useState("")
+  const tabs = useMemo(() => {
+    const seen: { slug: string; label: string }[] = []
+    for (const p of catalog.products) {
+      if (!seen.some((t) => t.slug === p.categorySlug)) {
+        seen.push({ slug: p.categorySlug, label: TAB_LABELS[p.categorySlug] ?? p.categoryName })
+      }
+    }
+    return seen
+  }, [catalog.products])
+  const [tab, setTab] = useState(tabs[0]?.slug ?? "")
+
+  const counts = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const l of state.lines) map.set(l.productId, (map.get(l.productId) ?? 0) + l.quantity)
+    return map
+  }, [state.lines])
+
+  const results = useMemo(
+    () =>
+      query.trim() === ""
+        ? []
+        : catalog.products
+            .filter((p) => matchesQuery(p.name, query))
+            // Nome mais curto primeiro: "queijo" mostra Mussarela antes de "Frango c/ Mussarela".
+            .sort((a, b) => a.name.length - b.name.length)
+            .slice(0, MAX_RESULTS),
+    [catalog.products, query]
+  )
+  const tabProducts = catalog.products.filter((p) => p.categorySlug === tab)
+  const gridProducts = tabProducts.filter((p) => p.gridRow !== null)
+  const listProducts = tabProducts.filter((p) => p.gridRow === null)
+
+  const [customer, setCustomer] = useState<{ phone: string; data: Customer } | null>(null)
+  const lookupCustomer = async () => {
+    const phone = state.customerPhone.trim()
+    if (phone.replace(/\D/g, "").length < 8 || customer?.phone === phone) return
+    try {
+      const res = await fetch(`/api/admin/customers?phone=${encodeURIComponent(phone)}`, { cache: "no-store" })
+      if (!res.ok) return
+      const body = (await res.json()) as { customer: Customer | null }
+      setCustomer(body.customer ? { phone, data: body.customer } : null)
+    } catch {
+      // Sem conexão: a sugestão de cliente é só uma ajuda.
+    }
+  }
+  const offer =
+    customer && customer.phone === state.customerPhone.trim() && customer.data.address !== state.addressText
+      ? customer.data
+      : null
+
+  const [otherChange, setOtherChange] = useState(
+    initial.changeFor !== null && !CHANGE_OPTIONS.includes(initial.changeFor)
+  )
+  const [otherText, setOtherText] = useState(otherChange && initial.changeFor ? String(initial.changeFor).replace(".", ",") : "")
+
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const touched =
+    state.lines.length > 0 ||
+    state.customerPhone.trim() !== "" ||
+    state.customerName.trim() !== "" ||
+    state.addressText.trim() !== "" ||
+    state.note.trim() !== ""
+
+  const reset = () => {
+    dispatch({ type: "set", patch: EMPTY_FORM })
+    setQuery("")
+    setCustomer(null)
+    setOtherChange(false)
+    setOtherText("")
+    setError(null)
+  }
+
+  const save = async () => {
+    // A ref barra o segundo toque antes mesmo de o botão desligar na tela.
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setError(null)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
+    try {
+      let res: Response
+      try {
+        res = await fetch(editing ? `/api/admin/orders/${editing.id}` : "/api/admin/orders", {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(toOrderInput(state)),
+          signal: controller.signal,
+        })
+      } catch {
+        throw new Error(
+          controller.signal.aborted
+            ? "Sem resposta. Confira na Fila se o pedido entrou antes de mandar de novo"
+            : "Sem conexão – tente de novo"
+        )
+      }
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
+        return
+      }
+      if (!res.ok) throw new Error(await errorMessage(res))
+      const { order } = (await res.json()) as { order: QueueOrder }
+      upsert(order)
+      const draft = order.stage === "DRAFT"
+      if (!editing) {
+        showNotice(draft ? `Rascunho #${order.number} guardado` : `Pedido #${order.number} na fila`, order.id)
+      } else {
+        const queued = editing.stage === "DRAFT" && order.stage === "QUEUED"
+        showNotice(
+          draft ? `Rascunho #${order.number} guardado` : queued ? `Pedido #${order.number} na fila` : `Pedido #${order.number} salvo`,
+          null
+        )
+      }
+      router.push("/admin")
+      // Sem isso, abrir o mesmo pedido de novo em seguida mostraria a versão de antes (cache do Next).
+      router.refresh()
+      // savingRef fica ligado: a tela está saindo e não pode gravar de novo.
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não deu certo. Tente de novo")
+      savingRef.current = false
+      setSaving(false)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  const pickPayment = (m: PaymentMethod) => {
+    const same = state.paymentMethod === m
+    dispatch({ type: "set", patch: { paymentMethod: same ? null : m, changeFor: null, paid: false } })
+    setOtherChange(false)
+    setOtherText("")
+  }
+
+  const onAddressText = (text: string) =>
+    dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text) } })
+  const onAddressPick = (place: ParsedAddress) => {
+    // Na tela do painel o endereço é um campo só: rua e número, sem cidade e CEP.
+    const short = place.route ? (place.streetNumber ? `${place.route}, ${place.streetNumber}` : place.route) : place.formattedAddress
+    const picked = { ...place, formattedAddress: short }
+    dispatch({ type: "set", patch: { addressText: short, place: picked } })
+  }
+
+  const itemCount = state.lines.reduce((s, l) => s + l.quantity, 0)
+  const paymentText = state.paymentMethod
+    ? paymentLabel(state.paymentMethod) + (state.paymentMethod === "PIX" && state.paid ? " (pago)" : "")
+    : "pagamento depois"
+  const feeText = state.pickup
+    ? "Retirada no balcão: sem taxa"
+    : status.subtotal === 0
+      ? ""
+      : status.deliveryFee > 0
+        ? `Entrega ${formatBRL(status.deliveryFee)} (pedido abaixo de R$ 30)`
+        : "Entrega grátis (a partir de R$ 30)"
+  const changeHint =
+    state.paymentMethod !== "DINHEIRO"
+      ? null
+      : status.change !== null
+        ? `Levar ${formatBRL(status.change)} de troco`
+        : state.changeFor !== null
+          ? "Valor menor que o total, confirmar com o cliente."
+          : otherChange
+            ? null
+            : "Cliente paga o valor certinho."
+  const draftLabel = status.missing.length > 0
+  const canSave = !saving && (touched || editing !== null)
+
+  return (
+    <div className="flex flex-col">
+      <header className="flex items-center gap-3 border-b border-stone-800 p-4">
+        <Link
+          href="/admin"
+          aria-label="Voltar para a fila"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-stone-700 text-stone-50"
+        >
+          <ArrowLeft size={22} strokeWidth={2.2} aria-hidden="true" />
+        </Link>
+        <h1 className="text-[24px] font-extrabold">
+          {editing ? (
+            <>
+              {editing.stage === "DRAFT" ? "Completar" : "Editar"} <span className="font-semibold text-stone-400">#{editing.number}</span>
+            </>
+          ) : (
+            "Novo pedido"
+          )}
+        </h1>
+        {!editing && touched && (
+          <button
+            type="button"
+            onClick={reset}
+            className="ml-auto min-h-[48px] rounded-xl px-3 text-[16px] font-bold text-orange-300"
+          >
+            Zerar
+          </button>
+        )}
+      </header>
+
+      <main className="flex flex-col gap-6 p-4">
+        {locked && (
+          <p role="note" className="flex items-center gap-2 rounded-xl border border-sky-700 bg-sky-950 px-3.5 py-3 text-[16px] font-bold text-sky-100">
+            <Lock size={18} aria-hidden="true" /> Pedido já saiu: só pagamento e observação
+          </p>
+        )}
+
+        <section className="flex flex-col gap-2">
+          <h2 className={sectionTitle}>Cliente (opcional)</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-[14px] text-stone-300">Telefone</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                value={state.customerPhone}
+                onChange={(e) => dispatch({ type: "set", patch: { customerPhone: e.target.value } })}
+                onBlur={lookupCustomer}
+                disabled={locked}
+                placeholder="(17) 9…"
+                className={field}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[14px] text-stone-300">Nome</span>
+              <input
+                type="text"
+                autoComplete="off"
+                autoCapitalize="words"
+                value={state.customerName}
+                onChange={(e) => dispatch({ type: "set", patch: { customerName: e.target.value } })}
+                disabled={locked}
+                className={field}
+              />
+            </label>
+          </div>
+          {offer && !locked && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-sky-700 bg-sky-950 px-3 py-2.5">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-[15px] font-bold text-sky-100">Já pediu antes{offer.name ? `: ${offer.name}` : ""}</span>
+                <span className="text-[14px] text-sky-200">
+                  {offer.address}
+                  {offer.neighborhood ? ` · ${offer.neighborhood}` : ""}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "useCustomer", customer: offer })}
+                className="ml-auto min-h-[48px] shrink-0 rounded-xl bg-sky-400 px-4 text-[16px] font-extrabold text-sky-950"
+              >
+                Usar
+              </button>
+            </div>
+          )}
+        </section>
+
+        {!locked && (
+          <section className="flex flex-col gap-2.5">
+            <h2 className={sectionTitle}>Sabores · toque para somar</h2>
+            <div className="relative">
+              <input
+                type="search"
+                aria-label="Buscar sabor"
+                enterKeyHint="search"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar: “fran cat”, “queijo”"
+                className={`${field} min-h-[48px] pr-12 text-[17px]`}
+              />
+              {query !== "" && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Limpar busca"
+                  className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-stone-300"
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {query.trim() !== "" ? (
+              <FlavorResults products={results} counts={counts} onAdd={(id) => dispatch({ type: "bump", productId: id, delta: 1 })} />
+            ) : (
+              <>
+                <div role="group" aria-label="Grupos do cardápio" className="flex gap-1">
+                  {tabs.map((t) => (
+                    <button
+                      key={t.slug}
+                      type="button"
+                      onClick={() => setTab(t.slug)}
+                      aria-pressed={tab === t.slug}
+                      className={`min-h-[44px] min-w-0 flex-auto rounded-full border px-1.5 text-[14px] font-bold ${
+                        tab === t.slug ? "border-orange-500 bg-orange-500 text-stone-900" : "border-stone-700 text-stone-200"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {gridProducts.length > 0 && (
+                  <FlavorGrid products={gridProducts} counts={counts} onAdd={(id) => dispatch({ type: "bump", productId: id, delta: 1 })} />
+                )}
+                {listProducts.length > 0 && (
+                  <FlavorList
+                    products={listProducts}
+                    counts={counts}
+                    prefix={TAB_LABELS[tab]}
+                    onAdd={(id) => dispatch({ type: "bump", productId: id, delta: 1 })}
+                  />
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        <section className="flex flex-col gap-2">
+          <h2 className={sectionTitle}>No pedido</h2>
+          <OrderLines
+            lines={state.lines}
+            catalog={catalog}
+            locked={locked}
+            onQty={(key, delta) => dispatch({ type: "lineQty", key, delta })}
+            onToggleExtra={(key, extraId) => dispatch({ type: "toggleExtra", key, extraId })}
+          />
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className={sectionTitle}>Entrega</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { pickup: false, label: "Entregar" },
+              { pickup: true, label: "Retirada no balcão" },
+            ].map((m) => (
+              <button
+                key={m.label}
+                type="button"
+                onClick={() => dispatch({ type: "set", patch: { pickup: m.pickup } })}
+                aria-pressed={state.pickup === m.pickup}
+                disabled={locked}
+                className={`min-h-[52px] rounded-xl border-2 px-2 text-[16px] font-bold disabled:opacity-60 ${choice(state.pickup === m.pickup)}`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {!state.pickup && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="endereco" className="text-[14px] text-stone-300">
+                Endereço
+              </label>
+              {locked ? (
+                <input id="endereco" type="text" value={state.addressText} disabled className={field} />
+              ) : (
+                <AddressAutocomplete
+                  id="endereco"
+                  value={state.addressText}
+                  onChange={onAddressText}
+                  onSelect={onAddressPick}
+                  placeholder="Rua e número"
+                  autoComplete="off"
+                  className={field}
+                />
+              )}
+              {state.place && (
+                <span
+                  className={`flex items-center gap-1.5 text-[14px] font-semibold ${state.place.inCity ? "text-sky-300" : "text-orange-300"}`}
+                >
+                  <MapPin size={16} aria-hidden="true" />
+                  {state.place.inCity
+                    ? `Achado no mapa${state.place.neighborhood ? ` · bairro ${state.place.neighborhood}` : ""}`
+                    : "Fora de José Bonifácio? Confirmar com o cliente"}
+                </span>
+              )}
+            </div>
+          )}
+          <label className="mt-2 flex flex-col gap-1.5">
+            <span className="text-[14px] text-stone-300">Observação</span>
+            <input
+              type="text"
+              enterKeyHint="done"
+              value={state.note}
+              onChange={(e) => dispatch({ type: "set", patch: { note: e.target.value } })}
+              placeholder="Ex.: sem cebola, portão azul"
+              className={field}
+            />
+          </label>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className={sectionTitle}>Pagamento · pode ficar pra depois</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {PAYMENTS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => pickPayment(m)}
+                aria-pressed={state.paymentMethod === m}
+                className={`min-h-[52px] rounded-xl border-2 text-[16px] font-bold ${choice(state.paymentMethod === m)}`}
+              >
+                {paymentLabel(m)}
+              </button>
+            ))}
+          </div>
+          {state.paymentMethod === "PIX" && (
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "set", patch: { paid: !state.paid } })}
+              aria-pressed={state.paid}
+              className={`min-h-[48px] self-start rounded-xl border px-4 text-[16px] font-bold ${
+                state.paid ? "border-sky-400 bg-sky-400 text-sky-950" : "border-stone-600 text-stone-200"
+              }`}
+            >
+              {state.paid ? "Pago (Pix recebido)" : "Já pagou?"}
+            </button>
+          )}
+          {state.paymentMethod === "DINHEIRO" && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[14px] text-stone-300">Troco para quanto?</span>
+              <div className="grid grid-cols-5 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    dispatch({ type: "set", patch: { changeFor: null } })
+                    setOtherChange(false)
+                  }}
+                  aria-pressed={!otherChange && state.changeFor === null}
+                  className={`min-h-[48px] rounded-xl border px-1 text-[14px] font-bold leading-tight ${chip(!otherChange && state.changeFor === null)}`}
+                >
+                  Sem troco
+                </button>
+                {CHANGE_OPTIONS.map((v) => {
+                  const on = !otherChange && state.changeFor === v
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => {
+                        dispatch({ type: "set", patch: { changeFor: on ? null : v } })
+                        setOtherChange(false)
+                      }}
+                      aria-pressed={on}
+                      className={`min-h-[48px] rounded-xl border px-1 text-[14px] font-bold ${chip(on)}`}
+                    >
+                      R$ {v}
+                    </button>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtherChange(true)
+                    dispatch({ type: "set", patch: { changeFor: parseMoney(otherText) } })
+                  }}
+                  aria-pressed={otherChange}
+                  className={`min-h-[48px] rounded-xl border px-1 text-[14px] font-bold ${chip(otherChange)}`}
+                >
+                  Outro
+                </button>
+              </div>
+              {otherChange && (
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Troco para quanto (outro valor)"
+                  autoFocus
+                  value={otherText}
+                  onChange={(e) => {
+                    setOtherText(e.target.value)
+                    dispatch({ type: "set", patch: { changeFor: parseMoney(e.target.value) } })
+                  }}
+                  placeholder="R$"
+                  className={`${field} max-w-[180px]`}
+                />
+              )}
+              {changeHint && <span className="text-[15px] font-bold text-orange-300">{changeHint}</span>}
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Espaço para o fim do formulário não ficar atrás do rodapé (e do teclado, quando aberto). */}
+      <div aria-hidden="true" className="shrink-0" style={{ height: keyboard > 0 ? keyboard + 140 : 176 }} />
+
+      <div
+        ref={footerRef}
+        className="fixed inset-x-0 z-30 border-t border-stone-800 bg-stone-950 px-4 pt-2.5"
+        style={{
+          // Nesta tela a barra de abas do painel some (como no rascunho): o rodapé fica no pé da tela
+          // ou logo acima do teclado.
+          bottom: keyboard,
+          paddingBottom: keyboard > 0 ? 10 : "calc(12px + env(safe-area-inset-bottom))",
+        }}
+      >
+        <div className="mx-auto flex max-w-xl flex-col gap-1.5">
+          {error && (
+            <p role="alert" className="rounded-lg bg-red-950 px-3 py-2 text-[16px] font-bold text-red-200">
+              {error}
+            </p>
+          )}
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-[15px] text-stone-300">
+                {itemCount} {itemCount === 1 ? "item" : "itens"} · {paymentText}
+              </span>
+              {feeText && keyboard === 0 && <span className="text-[13px] text-stone-400">{feeText}</span>}
+            </div>
+            <span className="text-[24px] font-extrabold leading-none tabular-nums">{formatBRL(status.total)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!canSave}
+            className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[20px] font-extrabold disabled:opacity-60 ${
+              draftLabel ? "border border-stone-600 bg-stone-800 text-stone-50" : "bg-orange-500 text-stone-900"
+            }`}
+          >
+            {saving ? "Salvando…" : status.label}
+            {draftLabel && !saving && (
+              <span className="text-[14px] font-bold text-orange-300">Falta: {status.missing.join(" e ")}</span>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

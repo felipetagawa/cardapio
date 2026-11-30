@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { Bike, History, ListOrdered, LogOut, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
 import { QueueProvider, useQueue } from "./QueueProvider"
 import { isAudioReady, unlockAudio } from "./chime"
@@ -23,32 +23,65 @@ const MORE_LINKS = [
 // Telas antigas, de fundo claro, até a Tarefa 15 passar para o visual escuro.
 const LEGACY_PREFIXES = ["/admin/products", "/admin/categories", "/admin/extras", "/admin/orders"]
 
+// Aviso que uma tela deixa para a Fila mostrar ("Pedido #23 na fila · Desfazer"). Fica no estado
+// do painel, e não na URL, para não voltar a aparecer quando a página recarrega.
+export type Notice = { key: number; message: string; undoOrderId: number | null; expiresAt: number }
+const NOTICE_MS = 10_000
+
+type NoticeState = {
+  notice: Notice | null
+  showNotice(message: string, undoOrderId: number | null): void
+  clearNotice(): void
+}
+const NoticeContext = createContext<NoticeState | null>(null)
+
+export function useNotice(): NoticeState {
+  const value = useContext(NoticeContext)
+  if (!value) throw new Error("useNotice precisa estar dentro do AdminShell")
+  return value
+}
+
+function NoticeProvider({ children }: { children: React.ReactNode }) {
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const showNotice = useCallback((message: string, undoOrderId: number | null) => {
+    const now = Date.now()
+    setNotice({ key: now, message, undoOrderId, expiresAt: now + NOTICE_MS })
+  }, [])
+  const clearNotice = useCallback(() => setNotice(null), [])
+  const value = useMemo(() => ({ notice, showNotice, clearNotice }), [notice, showNotice, clearNotice])
+  return <NoticeContext.Provider value={value}>{children}</NoticeContext.Provider>
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/admin"
   const legacy = LEGACY_PREFIXES.some((p) => pathname.startsWith(p))
+  // Lançar/editar tem a própria barra de baixo (total e "Mandar pra fila") e a seta de voltar.
+  const orderForm = pathname.startsWith("/admin/pedido")
 
   return (
     <QueueProvider>
-      <div
-        className="min-h-screen bg-stone-950 text-stone-100"
-        style={{
-          ["--admin-nav-h" as string]: "calc(68px + env(safe-area-inset-bottom))",
-          ["--admin-bottom" as string]: "var(--admin-nav-h)",
-          paddingBottom: "var(--admin-nav-h)",
-        }}
-      >
-        <div className="sticky top-0 z-40 bg-stone-950" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-          <OfflineBanner />
-          <SoundBanner />
+      <NoticeProvider>
+        <div
+          className="min-h-screen bg-stone-950 text-stone-100"
+          style={{
+            ["--admin-nav-h" as string]: orderForm ? "0px" : "calc(68px + env(safe-area-inset-bottom))",
+            ["--admin-bottom" as string]: "var(--admin-nav-h)",
+            paddingBottom: "var(--admin-nav-h)",
+          }}
+        >
+          <div className="sticky top-0 z-40 bg-stone-950" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+            <OfflineBanner />
+            <SoundBanner />
+          </div>
+          {legacy ? (
+            <div className="min-h-screen bg-gray-100 p-4 text-gray-900">{children}</div>
+          ) : (
+            <div className="mx-auto max-w-xl">{children}</div>
+          )}
+          {/* Espaço do PrintAgent (Tarefa 14): só monta quando PRINTING_ENABLED for true. */}
+          {!orderForm && <BottomNav pathname={pathname} />}
         </div>
-        {legacy ? (
-          <div className="min-h-screen bg-gray-100 p-4 text-gray-900">{children}</div>
-        ) : (
-          <div className="mx-auto max-w-xl">{children}</div>
-        )}
-        {/* Espaço do PrintAgent (Tarefa 14): só monta quando PRINTING_ENABLED for true. */}
-        <BottomNav pathname={pathname} />
-      </div>
+      </NoticeProvider>
     </QueueProvider>
   )
 }

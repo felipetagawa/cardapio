@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 type Props = {
   message: string
-  onUndo: () => Promise<void> | void
+  /** Sem `onUndo`, o aviso aparece sem o botão "Desfazer". */
+  onUndo?: () => Promise<void> | void
   onClose: () => void
   durationMs?: number
 }
@@ -14,18 +15,22 @@ type Props = {
 export function UndoToast({ message, onUndo, onClose, durationMs = 10_000 }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Em refs: quem usa costuma passar funções novas a cada renderização (a fila renderiza a cada
+  // consulta), e o tempo não pode recomeçar por isso.
+  const callbacks = useRef({ onUndo, onClose })
+  callbacks.current = { onUndo, onClose }
 
   useEffect(() => {
     if (busy) return
-    const timer = setTimeout(onClose, error ? 5000 : durationMs)
+    const timer = setTimeout(() => callbacks.current.onClose(), error ? 5000 : durationMs)
     return () => clearTimeout(timer)
-  }, [busy, error, durationMs, onClose])
+  }, [busy, error, durationMs])
 
   const undo = async () => {
     setBusy(true)
     try {
-      await onUndo()
-      onClose()
+      await callbacks.current.onUndo?.()
+      callbacks.current.onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não deu para desfazer")
       setBusy(false)
@@ -40,7 +45,7 @@ export function UndoToast({ message, onUndo, onClose, durationMs = 10_000 }: Pro
       style={{ bottom: "calc(var(--admin-bottom, 0px) + 12px)" }}
     >
       <span className="flex-1 text-[17px] font-bold leading-tight">{error ?? message}</span>
-      {!error && (
+      {!error && onUndo && (
         <button
           type="button"
           onClick={undo}
