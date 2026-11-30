@@ -13,7 +13,6 @@ export function OrderEditForm({ order }: OrderEditFormProps) {
     const [customerName, setCustomerName] = useState(order.customerName || "")
     const [customerPhone, setCustomerPhone] = useState(order.customerPhone || "")
     const [address, setAddress] = useState(order.address || "")
-    const [status, setStatus] = useState(order.status)
     const [paymentMethod, setPaymentMethod] = useState(order.paymentMethod || "")
     const [isSaving, setIsSaving] = useState(false)
 
@@ -27,7 +26,6 @@ export function OrderEditForm({ order }: OrderEditFormProps) {
                     customerName,
                     customerPhone,
                     address,
-                    status,
                     paymentMethod
                 })
             })
@@ -88,21 +86,6 @@ export function OrderEditForm({ order }: OrderEditFormProps) {
                         <option value="Débito">Débito</option>
                         <option value="Crédito">Crédito</option>
                         <option value="PIX">PIX</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label className="block font-bold mb-2">Status</label>
-                    <select
-                        value={status}
-                        onChange={e => setStatus(e.target.value)}
-                        className="w-full border p-2 rounded"
-                    >
-                        <option value="PENDING">Pendente</option>
-                        <option value="CONFIRMED">Confirmado</option>
-                        <option value="MADE">Em Produção</option>
-                        <option value="DELIVERED">Entregue</option>
-                        <option value="CANCELED">Cancelado</option>
                     </select>
                 </div>
 

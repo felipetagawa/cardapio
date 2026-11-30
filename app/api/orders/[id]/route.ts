@@ -33,12 +33,11 @@ export async function PUT(
         }
 
         const body = await req.json()
-        const { status, customerName, customerPhone, address, paymentMethod } = body
+        const { customerName, customerPhone, address, paymentMethod } = body
 
         const order = await prisma.order.update({
             where: { id },
             data: {
-                status,
                 customerName,
                 customerPhone,
                 address,

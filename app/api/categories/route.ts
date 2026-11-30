@@ -16,7 +16,15 @@ export async function POST(req: Request) {
     try {
         const { name } = await req.json()
         const category = await prisma.category.create({
-            data: { name }
+            data: {
+                name,
+                slug: String(name)
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, ''),
+            }
         })
         return NextResponse.json(category)
     } catch {

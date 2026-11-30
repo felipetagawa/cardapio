@@ -1,16 +1,29 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
   provider = "prisma-client-js"
 }
 
+enum OrderStage {
+  DRAFT
+  QUEUED
+  READY
+  OUT
+  DELIVERED
+  PICKED_UP
+  CANCELED
+}
+
 model Category {
-  id       Int       @id @default(autoincrement())
-  name     String
-  order    Int?      @default(0)
+  id          Int       @id @default(autoincrement())
+  name        String
+  order       Int?      @default(0)
+  slug        String    @unique // salgados | especial | gourmet | doce | bebidas
+  allowExtras Boolean   @default(true)
   products Product[]
   extras   Extra[]
 }
@@ -21,6 +34,8 @@ model Product {
   description String?
   price       Float
   image       String?
+  gridRow     String? // linha da grade do Lançar: "Carne moída", ..., "Queijo"
+  gridCol     Int? // 0 puro, 1 c/ Mussarela, 2 c/ Cheddar, 3 c/ Catupiry
   categoryId  Int
   category    Category @relation(fields: [categoryId], references: [id])
   items       OrderItem[]
@@ -54,23 +69,59 @@ model OrderItemExtra {
 }
 
 model Order {
-  id            Int      @id @default(autoincrement())
-  createdAt     DateTime @default(now())
-  customerName  String?
-  customerPhone String?
-  address       String?
-  paymentMethod String?
-  changeFor     Float?   // For cash payments: amount customer will pay with
-  total         Float
-  status        String   @default("PENDING") // PENDING, CONFIRMED, MADE, DELIVERED, CANCELED
-  items         OrderItem[]
-  source        String   @default("WEB") // WEB, WHATSAPP_API, POS
+  id                Int           @id @default(autoincrement())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  businessDay       String
+  number            Int
+  stage             OrderStage    @default(DRAFT)
+  source            String        @default("PANEL") // PANEL | WEB
+  customerName      String?
+  customerPhone     String? // normalizado: 5517997496112
+  pickup            Boolean       @default(false)
+  address           String?
+  neighborhood      String?
+  lat               Float?
+  lng               Float?
+  addressNeedsCheck Boolean       @default(false)
+  note              String?
+  paymentMethod     String? // PIX | DINHEIRO | CARTAO
+  changeFor         Float?
+  paid              Boolean       @default(false)
+  subtotal          Float         @default(0)
+  deliveryFee       Float         @default(0)
+  total             Float         @default(0)
+  pinnedAt          DateTime?
+  printedAt         DateTime?
+  itemsChangedAt    DateTime?
+  changeSeenAt      DateTime?
+  readyAt           DateTime?
+  outAt             DateTime?
+  doneAt            DateTime?
+  items             OrderItem[]
+  changes           OrderChange[]
+
+  @@unique([businessDay, number])
+  @@index([stage])
+}
+
+model OrderChange {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  summary   String
+}
+
+model StoreSetting {
+  id     Int     @id @default(1)
+  isOpen Boolean @default(false)
 }
 
 model OrderItem {
   id        Int      @id @default(autoincrement())
   orderId   Int
-  order     Order    @relation(fields: [orderId], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId Int
   product   Product  @relation(fields: [productId], references: [id])
   quantity  Int

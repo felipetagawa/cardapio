@@ -95,7 +95,7 @@ export default async function AdminDashboard({ searchParams }: AdminDashboardPro
                                         </td>
                                         <td className="p-3">
                                             <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs">
-                                                {order.status}
+                                                {order.stage}
                                             </span>
                                         </td>
                                         <td className="p-3">
