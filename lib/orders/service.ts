@@ -310,3 +310,7 @@ export async function getStoreOpen(): Promise<boolean> {
 export async function setStoreOpen(open: boolean): Promise<void> {
   await prisma.storeSetting.upsert({ where: { id: 1 }, update: { isOpen: open }, create: { id: 1, isOpen: open } })
 }
+
+export async function getOrder(id: number): Promise<QueueOrder> {
+  return toQueueOrder(await loadRow(prisma, id))
+}
