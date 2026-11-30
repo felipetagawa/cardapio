@@ -93,6 +93,8 @@ git commit -m "chore: remove dead product files and declare css modules so the b
 
 ### Tarefa 2: Teste descartável da impressora no Bluefy
 
+**Adiada (29/11/2026):** a forma de imprimir está em aberto (Bluefy ou uma ponte ESP32). Não executar agora.
+
 Página HTML solta que o Felipe abre no Bluefy, perto da impressora. Ela responde: a impressora conecta? Qual modo de acento funciona? A conexão volta depois de ir ao WhatsApp e de bloquear a tela? **Precisa do Felipe na pastelaria.** Enquanto isso, quem executa segue com as Tarefas 3 a 13; só a Tarefa 14 depende deste resultado.
 
 **Files:**
@@ -308,6 +310,18 @@ git commit -m "feat: order stage rules"
 ---
 
 ### Tarefa 5: Busca, distância, WhatsApp e descrição de mudanças
+
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- `SHOP_WHATSAPP = "5517996080208"` (o WhatsApp da pastelaria é (17) 99608-0208). O número `5517997496112` que aparece nos testes de telefone é só um exemplo de telefone de cliente: os testes ficam como estão.
+- `lib/config.ts` também exporta `PRINTING_ENABLED = false` (a impressão fica para depois; a Tarefa 11 usa).
+- A busca aceita apelidos. Em `lib/domain/search.ts`: `SEARCH_ALIASES: Record<string, string[]> = { queijo: ["mussarela"], mucarela: ["mussarela"], muzzarela: ["mussarela"], refri: ["coca", "guarana"], refrigerante: ["coca", "guarana"] }` (chaves e valores já normalizados). Um pedaço da busca bate quando o nome normalizado contém o pedaço, **ou** quando o pedaço tem 3 letras ou mais, é o começo de uma chave de `SEARCH_ALIASES` e o nome contém algum dos valores dessa chave. Testes a acrescentar em `tests/unit/search.test.ts`:
+
+```ts
+test("apelido: queijo acha Mussarela", () => expect(matchesQuery("Mussarela", "queijo")).toBe(true))
+test("apelido pela metade", () => expect(matchesQuery("Frango c/ Mussarela", "quei")).toBe(true))
+test("apelido: refri acha Coca", () => expect(matchesQuery("Coca-Cola 2 L", "refri")).toBe(true))
+test("apelido não acha o que não tem", () => expect(matchesQuery("Bauru", "queijo")).toBe(false))
+```
 
 **Files:**
 - Create: `lib/domain/search.ts`, `lib/domain/geo.ts`, `lib/domain/whatsapp.ts`, `lib/domain/changes.ts`, `lib/config.ts`
@@ -588,6 +602,19 @@ git commit -m "feat: order queue schema and real menu seed"
 
 ### Tarefa 7: Serviço de pedidos
 
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- `lib/orders/types.ts` ganha `class ChangeNotSeenError extends Error`. `applyOrderAction(id, "ready")` num pedido com `altered = true` lança `ChangeNotSeenError`: "Pronto" só vale depois de "Vi a mudança" (`ackChange`). Teste a acrescentar em `tests/integration/orderService.test.ts` (importar `ChangeNotSeenError` de `@/lib/orders/types`):
+
+```ts
+test("pedido alterado só fica pronto depois de 'Vi a mudança'", async () => {
+  const o = await createOrder(await input(), { source: "PANEL", now })
+  await updateOrder(o.id, await input({ items: [{ productId: await pid("Calabresa"), quantity: 2, extraIds: [] }] }), { now })
+  await expect(applyOrderAction(o.id, "ready", { now })).rejects.toThrow(ChangeNotSeenError)
+  await applyOrderAction(o.id, "ackChange", { now: new Date(now.getTime() + 1000) })
+  expect((await applyOrderAction(o.id, "ready", { now: new Date(now.getTime() + 2000) })).stage).toBe("READY")
+})
+```
+
 **Files:**
 - Create: `lib/orders/types.ts`, `lib/orders/input.ts`, `lib/orders/service.ts`, `lib/orders/queue.ts`, `lib/catalog.ts`
 - Test: `tests/unit/orderInput.test.ts`, `tests/integration/orderService.test.ts`
@@ -830,6 +857,9 @@ git commit -m "feat: server-side shared-password login protecting panel and writ
 
 ### Tarefa 9: Rotas do painel
 
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- `toErrorResponse`: `ChangeNotSeenError` → 409 com a mensagem "Veja a mudança antes de marcar pronto".
+
 **Files:**
 - Create: `lib/http.ts`, `app/api/admin/orders/route.ts`, `app/api/admin/orders/[id]/route.ts`, `app/api/admin/orders/[id]/action/route.ts`, `app/api/admin/dispatch/route.ts`, `app/api/admin/queue/route.ts`, `app/api/admin/customers/route.ts`, `app/api/admin/store/route.ts`
 - Delete: `app/api/orders/[id]/route.ts`
@@ -911,6 +941,15 @@ git commit -m "feat: panel API routes for orders, queue, dispatch, customers and
 ---
 
 ### Tarefa 10: Pedido pelo link cai na fila
+
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- **Sem pulo automático para o WhatsApp.** Depois do 201, o checkout mostra a tela **"Pedido #<número> recebido!"** com o resumo (itens, entrega, total, pagamento) e um botão grande **"Enviar no WhatsApp"**, que é um link `waLink(SHOP_WHATSAPP, message)` tocado pelo cliente. O carrinho é esvaziado. A confirmação fica guardada em `sessionStorage` (chave `jp_last_order`) para a mesma tela reaparecer se o cliente voltar ou recarregar.
+- **"Adicionar" põe o item direto no carrinho**, com um toque, para todo produto. O aviso diz só "<nome> adicionado". Acréscimos são opcionais: botão "Turbinar" na linha do carrinho no checkout (o `CheckoutExtras` que já existe), só para produtos com `allowExtras`. Nunca aparece para bebida nem doce. O texto da janela de acréscimos precisa ser legível (texto escuro em fundo claro).
+- **Carrinho no checkout:** cada linha tem "–", "+" e "Remover" (o `CartContext` ganha o que faltar para isso).
+- **Endereço:** quando o Google não carrega (`loadError`) o campo vira um input comum, sem a caixa de erro do Google por cima de nada. Os campos são Rua, Número, Complemento, Bairro (texto livre) e Ponto de referência. Sem sugestão escolhida o pedido vai com `lat`/`lng` nulos e `addressInCity: false` (entra na fila como "Confirmar endereço"); bairro e referência entram no texto do endereço.
+- **Formulário:** telefone com `type="tel"`, `inputMode="tel"`, `autoComplete="tel"` e placeholder "(17) 99999-9999"; nome com `autoComplete="name"`; rua com `autoComplete="address-line1"`. Erro em vermelho ao lado do campo, rolando até o primeiro campo errado (não só um aviso que some).
+- **Barra do carrinho:** a barra inteira é o botão (56 px de altura ou mais) e fica escondida no checkout. O link/botão "Admin" sai das páginas do cliente.
+- **Cardápio:** topo menor no celular (logo com no máximo 96 px de altura, sem repetir no checkout); categorias na ordem salgados, especial, gourmet, doce, bebidas, com a primeira aberta; busca com `matchesQuery`. Preços exibidos com `formatBRL`.
 
 **Files:**
 - Modify: `app/api/orders/route.ts` (reescrito sobre `createOrder` com `source: "WEB"`)
@@ -1010,6 +1049,13 @@ git commit -m "feat: customer link orders go to the queue with server prices and
 ---
 
 ### Tarefa 11: Painel, Fila e "app" na tela de início
+
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- **"Pronto" tem volta:** ao tocar, aparece o aviso "#19 pronto · Desfazer" por 10 s; "Desfazer" chama a ação `unready`. Fazer um componente `app/admin/UndoToast.tsx` reutilizável (a Tarefa 12 usa o mesmo).
+- **"Pronto" só depois de "Vi a mudança":** com `altered = true` o botão "Pronto" fica desligado, com o texto "Veja a mudança primeiro" (o servidor também recusa com 409).
+- **Acréscimos visíveis:** no card, o acréscimo ("+ Bacon") tem o mesmo tamanho de letra do sabor, em branco ou laranja, nunca cinza pequeno.
+- Pelo menos 12 px entre "Pronto" e os botões vizinhos.
+- **Impressão adiada:** o selo "Não impresso" e o botão "Imprimir" só aparecem quando `PRINTING_ENABLED` (de `lib/config.ts`) é `true`. O `AdminShell` não monta o `PrintAgent`.
 
 **Files:**
 - Rewrite: `app/admin/layout.tsx`, que vira componente de servidor: exporta `metadata` com `manifest: "/painel.webmanifest"`, `appleWebApp: { capable: true, title: "Japa Pastel", statusBarStyle: "black-translucent" }` e `themeColor: "#0c0a09"`, e renderiza `<AdminShell>`
@@ -1123,6 +1169,14 @@ git commit -m "feat: shared live queue screen, panel shell and home-screen app m
 
 ### Tarefa 12: Lançar pedido (novo e editar)
 
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- **Sem pedido em dobro:** o botão fica desligado enquanto grava. Depois de gravar um pedido **novo**, a tela volta para `/admin` e mostra "Pedido #23 na fila · Desfazer" por 10 s (o `UndoToast` da Tarefa 11); "Desfazer" chama a ação `cancel` nesse pedido.
+- **Rodapé sempre à vista:** o rodapé fixo com o total e o botão continua visível com o teclado do iPhone aberto, e mostra "Falta: endereço" (ou "Falta: sabores") quando incompleto.
+- **Busca com apelidos** (o `matchesQuery` da Tarefa 5 já faz).
+- **Abas de categoria cabem em 375 px** de largura, com Bebidas à vista, sem rolar para o lado.
+- **Cliente:** dois campos, "Telefone" (`type="tel"`) e "Nome" (teclado normal de texto).
+- O campo **Observação** aparece sempre.
+
 **Files:**
 - Create: `app/admin/pedido/novo/page.tsx`, `app/admin/pedido/[id]/page.tsx` (servidor: `loadCatalog()` e, no editar, o pedido via `toQueueOrder`, convertido com `fromQueueOrder`)
 - Create: `app/admin/pedido/OrderForm.tsx` (cliente), `app/admin/pedido/orderFormState.ts`, `app/admin/pedido/FlavorGrid.tsx`, `app/admin/pedido/OrderLines.tsx`
@@ -1231,6 +1285,22 @@ git commit -m "feat: fast order entry with flavor grid, extras per pastel, draft
 
 ### Tarefa 13: Saída para entrega com mapa
 
+**Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
+- `dispatchList(orders, selected, nowMs: number)` ganha o terceiro parâmetro. `DispatchRow` ganha `late: boolean` e `minutes: number` (minutos desde `createdAt`, nunca negativo; `late` a partir de `LATE_AFTER_MIN`). Entre os não selecionados, **os atrasados vêm primeiro** (mais antigo primeiro), e só depois os outros, pela regra de distância. Sem seleção a ordem continua a do mais antigo para o mais novo. Nos três testes já escritos, passar `Date.parse("2026-10-27T21:15:00.000Z")` como `nowMs` em `dispatchList`. Teste a acrescentar:
+
+```ts
+test("atrasado sobe para o topo dos outros, mesmo longe", () => {
+  const now = Date.parse("2026-10-27T21:35:00.000Z") // o #16 espera há 25 min, o #20 há 5
+  const rows = dispatchList([a, b, c, d], [15], now)
+  expect(rows.map((r) => r.order.number)).toEqual([15, 16, 20, 21])
+  expect(rows[1]).toMatchObject({ late: true, minutes: 25 })
+})
+```
+- A linha atrasada mostra a etiqueta vermelha forte **"ATRASADO 26 min"**.
+- A linha inteira da lista marca e desmarca. Marcadores do mapa com área de toque de 44 px ou mais.
+- O rodapé diz **"levar R$ 20 de troco"** (com `formatBRL` sem os centavos quando forem zero), em vez de "troco R$ 20,00".
+- Em "Na rua", o botão de aviso de cada pedido se chama **"Avisar #15"**.
+
 **Files:**
 - Create: `app/admin/saida/page.tsx` (cliente), `app/admin/saida/SaidaMap.tsx`, `app/admin/saida/dispatch.ts`
 - Test: `tests/unit/dispatch.test.ts`
@@ -1331,6 +1401,8 @@ git commit -m "feat: dispatch screen with map, free selection, change total and 
 ---
 
 ### Tarefa 14: Impressão automática pelo Bluetooth
+
+**Adiada (29/11/2026):** a forma de imprimir está em aberto. Quando for feita: o cupom de pedido alterado começa com `ALTERADO` (big), depois `JOGUE FORA O CUPOM ANTERIOR` e o resumo da última mudança em letra grande e maiúscula ("+1 CARNE MOÍDA"); e `PRINTING_ENABLED` vira `true`.
 
 Depende do resultado da Tarefa 2. Se o teste mostrou que não imprime, faça só o Step 1 e o badge "Não impresso" (já existe) e pule para o commit.
 
@@ -1516,6 +1588,8 @@ git commit -m "feat: order history by business day and removal of old POS and pr
 ---
 
 ### Tarefa 16: Publicação
+
+**Adiada (29/11/2026):** só com o "pode" do Felipe.
 
 Tudo aqui mexe em coisa externa: cada passo marcado com ⚠️ espera o "pode" do Felipe no chat.
 

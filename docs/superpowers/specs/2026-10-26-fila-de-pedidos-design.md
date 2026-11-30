@@ -256,3 +256,42 @@ O cadastro de exemplo do projeto é trocado pelo cardápio de verdade (foto envi
 - Como gerar o cupom para a impressora (texto com comandos da impressora ou imagem), desde que acentos saiam certos.
 - Se atualiza o Next.js; só se for necessário.
 - A ordem de construção, com o teste da impressora primeiro.
+
+## Ajustes da revisão de UX/UI (29/11/2026)
+
+**Status:** aprovado pelo Felipe em 29/11/2026. O que está acima continua valendo; estes itens corrigem ou completam.
+
+A revisão abriu os três rascunhos e o site do cliente no tamanho de iPhone (390 e 375 de largura), num Chrome de computador. Não foi testado no Safari de verdade nem no navegador de dentro do WhatsApp.
+
+### Painel (equipe)
+
+1. **Lançar não manda em dobro.** Depois de "Mandar pra fila", a tela limpa e volta para a Fila, com "Desfazer" por 10 segundos.
+2. **Lançar: barra fixa embaixo** com o total e o botão "Mandar pra fila" (ou "Falta: endereço"), sempre visível, mesmo com o teclado aberto.
+3. **Fila: "Pronto" tem volta.** Ao tocar, aparece "#19 pronto · Desfazer" por uns 10 segundos.
+4. **Pedido alterado chega a quem monta.** O cupom novo sai com "ALTERADO – JOGUE FORA O CUPOM ANTERIOR" e a mudança em letra grande no topo ("+1 CARNE"). "Pronto" só funciona depois de "Vi a mudança".
+5. **Saída: atrasado não some.** Pedido acima do limite de atraso fica sempre no topo de "os outros", com etiqueta vermelha forte "ATRASADO 26 min".
+6. **Saída com uma mão.** A linha inteira da lista marca o pedido. Depois de "Saí com N pedidos", aparece um botão "Avisar #15", "Avisar #18" por pedido, porque o iPhone abre uma conversa do WhatsApp por toque. O rodapé diz "levar R$ 20 de troco".
+7. **Lançar mais rápido.** A busca aceita apelidos (queijo → Mussarela, coca, guaraná). As abas de categoria cabem na tela, com Bebidas à vista. "Telefone ou nome" abre o teclado normal. O campo Observação aparece.
+8. **Acréscimos visíveis.** No card da fila, o acréscimo aparece do mesmo tamanho do sabor, em branco ou laranja. "Turbinar" numa linha "2× Frango" separa um pastel ("1× Frango + bacon" e "1× Frango").
+
+### Link do cliente (só o necessário para o pedido chegar certo)
+
+O visual novo do cardápio continua sendo um projeto separado. Entram aqui os defeitos que fazem o cliente desistir ou o pedido chegar errado:
+
+1. **Tela "Pedido #17 recebido!"** com o resumo e um botão grande "Enviar no WhatsApp" que o próprio cliente toca. O site não pula mais sozinho para o WhatsApp.
+2. **Mensagem do WhatsApp certa:** quebras de linha de verdade (hoje aparece "\n" no texto), preços como "R$ 20,00", número curto real e o troco pedido.
+3. **Um número de WhatsApp só,** guardado num lugar só: **(17) 99608-0208**, o mesmo do logo (confirmado pelo Felipe em 29/11). O código de hoje manda para outro número, com final 6112, que está errado.
+4. **Carrinho com "–", "+" e "remover"** em cada linha, e a **taxa de entrega dentro do total**.
+5. **"Adicionar" põe direto no carrinho.** Acréscimos são opcionais e nunca aparecem para bebida. Texto da janela com cor legível.
+6. **Endereço com caminho simples** quando o Google não ajuda: rua, número, bairro escolhido numa lista e ponto de referência. A chave do Google usada nesta máquina é recusada (cobrança não ativada no projeto do Google); conferir antes de publicar.
+7. **Formulário:** teclado de telefone no campo telefone, campos marcados para o preenchimento automático do iPhone, erro em vermelho ao lado do campo.
+8. **Barra do carrinho** inteira tocável e escondida no checkout. O botão "Admin" sai do site do cliente.
+9. **Cardápio:** topo menor, pastéis abertos primeiro, bebidas no fim, busca por pedaços de palavra.
+
+### Não mexer
+
+A grade sabor × versão do Lançar, o rascunho automático com pagamento para depois, e o botão grande "Saí com N pedidos" embaixo.
+
+### Observação sobre os rascunhos
+
+Os três arquivos em `mockups/` pedem um `support.js` que não está no repositório; sem ele a tela Lançar não abre sozinha.
