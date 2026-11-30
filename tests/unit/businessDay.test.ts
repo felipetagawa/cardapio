@@ -1,5 +1,5 @@
-import { expect, test } from "vitest"
-import { businessDay, businessDayRange } from "@/lib/domain/businessDay"
+import { describe, expect, test } from "vitest"
+import { businessDay, businessDayRange, capDayRange } from "@/lib/domain/businessDay"
 
 test.each([
   ["2026-10-27T23:50:00-03:00", "2026-10-27"],
@@ -28,4 +28,16 @@ test.each([
   ["2026-10-31", "2026-10-30"],
 ])("data inválida ou invertida dá null: %s %s", (a, b) => {
   expect(businessDayRange(a, b)).toBeNull()
+})
+
+describe("capDayRange", () => {
+  test("período curto fica como está", () => {
+    expect(capDayRange("2026-11-01", "2026-11-30", 62)).toEqual({ first: "2026-11-01", last: "2026-11-30", cut: false })
+  })
+  test("62 dias exatos ainda cabem", () => {
+    expect(capDayRange("2026-10-01", "2026-12-01", 62)).toEqual({ first: "2026-10-01", last: "2026-12-01", cut: false })
+  })
+  test("período longo fica com os últimos 62 dias", () => {
+    expect(capDayRange("2025-01-01", "2026-11-30", 62)).toEqual({ first: "2026-09-30", last: "2026-11-30", cut: true })
+  })
 })

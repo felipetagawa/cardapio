@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { ChevronRight } from "lucide-react"
 import { TIME_ZONE } from "@/lib/config"
-import { businessDay, businessDayRange } from "@/lib/domain/businessDay"
+import { businessDay, businessDayRange, capDayRange } from "@/lib/domain/businessDay"
 import { formatBRL } from "@/lib/domain/format"
 import type { Stage } from "@/lib/domain/stage"
 import { listHistory } from "@/lib/orders/queue"
@@ -10,6 +10,9 @@ import DateFilter from "../components/DateFilter"
 import { requireSessionPage } from "@/lib/auth/requireSession"
 
 export const dynamic = "force-dynamic"
+
+// Mais que isso carregaria milhares de pedidos de uma vez no celular.
+const MAX_DAYS = 62
 
 const STAGE_LABELS: Record<Stage, string> = {
   DRAFT: "Rascunho",
@@ -45,9 +48,12 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
   await requireSessionPage("/admin/historico")
   const today = businessDay(new Date())
   const asked = businessDayRange(searchParams.from ?? "", searchParams.to ?? searchParams.from ?? "")
-  const from = asked ? searchParams.from! : today
-  const to = asked ? (searchParams.to ?? searchParams.from!) : today
-  const range = asked ?? businessDayRange(today)!
+  const capped = asked
+    ? capDayRange(searchParams.from!, searchParams.to ?? searchParams.from!, MAX_DAYS)
+    : { first: today, last: today, cut: false }
+  const from = capped.first
+  const to = capped.last
+  const range = businessDayRange(from, to)!
   const { orders, total, count } = await listHistory(range)
   const multiDay = from !== to
 
@@ -60,8 +66,14 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
           </span>
           <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Histórico</h1>
         </div>
+        {capped.cut && (
+          <p role="status" className="rounded-xl border border-orange-800 bg-orange-950 px-3.5 py-2.5 text-[15px] font-bold text-orange-200">
+            Período grande demais: mostrando só os últimos {MAX_DAYS} dias, de {dayLabel(from)} a {dayLabel(to)}.
+          </p>
+        )}
         <Suspense fallback={null}>
-          <DateFilter from={from} to={to} today={today} />
+          {/* key: voltar ou avançar no navegador troca o período, e os campos acompanham. */}
+          <DateFilter key={`${from}-${to}`} from={from} to={to} today={today} />
         </Suspense>
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1 rounded-2xl border border-stone-800 bg-stone-900 p-3.5">

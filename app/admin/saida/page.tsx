@@ -131,6 +131,7 @@ export default function SaidaPage() {
     // Como na fila: sem resposta em 8 s, desiste (AbortSignal.timeout não existe em iPhone antigo).
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    let accepted = false
     try {
       const res = await fetch("/api/admin/dispatch", {
         method: "POST",
@@ -148,11 +149,14 @@ export default function SaidaPage() {
         void refresh()
         return
       }
+      accepted = true
+      setLeaving(ids)
       const body = (await res.json()) as { orders: QueueOrder[] }
       body.orders.forEach(upsert)
-      setLeaving(ids)
     } catch {
-      say("Sem conexão – tente de novo", "error")
+      // A saída pode ter sido gravada e só a resposta falhou: a fila de novo mostra o que valeu.
+      void refresh()
+      if (!accepted) say("Sem conexão – tente de novo", "error")
     } finally {
       clearTimeout(timer)
       setSending(false)
@@ -304,6 +308,13 @@ function DayTag({ day }: { day: string }) {
   )
 }
 
+// Sem ponto no mapa ou fora de José Bonifácio: confirmar com o cliente antes de sair.
+function CheckAddressTag() {
+  return (
+    <span className="rounded-md bg-orange-950 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-orange-300">Confirmar endereço</span>
+  )
+}
+
 function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean; onToggle: (row: DispatchRow) => void }) {
   const { order, selectable, late, minutes, distanceLabel, nearOf, fromDay } = row
   // Pedido que sobrou de outro dia: a data no lugar dos minutos.
@@ -352,6 +363,7 @@ function Row({ row, selected, onToggle }: { row: DispatchRow; selected: boolean;
             ) : (
               <span className="rounded-md bg-stone-800 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-stone-200">NA COZINHA</span>
             ))}
+          {order.addressNeedsCheck && <CheckAddressTag />}
           <span className="ml-auto text-right">
             {distanceLabel ? (
               <>
@@ -413,6 +425,7 @@ function OutCard({
         <span className="text-[26px] font-extrabold leading-none">#{order.number}</span>
         {fromDay && <DayTag day={fromDay} />}
         <span className="rounded-md bg-sky-950 px-2 py-0.5 text-[12px] font-extrabold tracking-wide text-sky-200">NA RUA</span>
+        {order.addressNeedsCheck && <CheckAddressTag />}
         {order.customerName && <span className="ml-auto truncate text-[15px] text-stone-300">{order.customerName}</span>}
       </div>
       <Place order={order} />

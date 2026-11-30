@@ -28,3 +28,15 @@ export function businessDayRange(first: string, last: string = first): { from: D
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null
   return { from, to }
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const utcDay = (day: string) => Date.parse(`${day}T00:00:00Z`)
+
+// Período de dias de trabalho (AAAA-MM-DD, já válidos) com no máximo `maxDays` dias: se passar,
+// fica com os últimos `maxDays`, terminando em `last`.
+export function capDayRange(first: string, last: string, maxDays: number): { first: string; last: string; cut: boolean } {
+  const days = Math.round((utcDay(last) - utcDay(first)) / DAY_MS) + 1
+  if (days <= maxDays) return { first, last, cut: false }
+  const start = new Date(utcDay(last) - (maxDays - 1) * DAY_MS).toISOString().slice(0, 10)
+  return { first: start, last, cut: true }
+}
