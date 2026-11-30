@@ -114,8 +114,34 @@ model OrderChange {
 }
 
 model StoreSetting {
-  id     Int     @id @default(1)
-  isOpen Boolean @default(false)
+  id               Int       @id @default(1)
+  isOpen           Boolean   @default(false)
+  // Senha errada no login do painel: 5 seguidas bloqueiam a senha por 15 minutos.
+  loginFailures    Int       @default(0)
+  loginLockedUntil DateTime?
+}
+
+// Celular liberado para abrir o painel. Removido (revokedAt) perde o acesso na hora.
+model Device {
+  id         String    @id @default(cuid())
+  name       String
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+}
+
+// Código de 6 números para liberar um celular novo. Só o HMAC do código fica guardado.
+model DeviceCode {
+  id                Int       @id @default(autoincrement())
+  codeHash          String
+  deviceName        String
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime
+  usedAt            DateTime?
+  failedAttempts    Int       @default(0)
+  createdByDeviceId String
+
+  @@index([codeHash])
 }
 
 model OrderItem {
