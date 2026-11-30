@@ -12,6 +12,11 @@ export default defineConfig({
     environment: "node",
     fileParallelism: false,
     globalSetup: "tests/integration/globalSetup.ts",
-    env: { DATABASE_URL: testDbUrl, DIRECT_URL: testDbUrl },
+    env: {
+      DATABASE_URL: testDbUrl,
+      DIRECT_URL: testDbUrl,
+      ADMIN_PASSWORD: "teste123",
+      SESSION_SECRET: "s".repeat(32),
+    },
   },
 })
