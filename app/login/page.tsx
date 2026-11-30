@@ -1,11 +1,7 @@
 "use client"
 
 import { useState } from "react"
-
-function safeNext(): string {
-    const next = new URLSearchParams(window.location.search).get("next")
-    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin"
-}
+import { safeNextPath } from "@/lib/auth/safeNext"
 
 export default function LoginPage() {
     const [password, setPassword] = useState("")
@@ -23,7 +19,7 @@ export default function LoginPage() {
                 body: JSON.stringify({ password }),
             })
             if (res.ok) {
-                window.location.href = safeNext()
+                window.location.href = safeNextPath(new URLSearchParams(window.location.search).get("next"), window.location.origin)
                 return
             }
             const data = await res.json().catch(() => null)
