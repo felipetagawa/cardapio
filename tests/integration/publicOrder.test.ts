@@ -39,3 +39,25 @@ test("pedido do link entra na fila como WEB, com a mensagem montada no servidor"
   const order = await prisma.order.findFirstOrThrow()
   expect(order).toMatchObject({ source: "WEB", stage: "QUEUED", pickup: false, paid: false, addressNeedsCheck: true, total: 22 })
 })
+test("mais de 30 linhas é recusado", async () => {
+  await setStoreOpen(true)
+  const [line] = (await body()).items
+  const items = Array.from({ length: 31 }, () => line)
+  const res = await post(await body({ items }))
+  expect(res.status).toBe(400)
+})
+test("endereço com mais de 200 letras é recusado", async () => {
+  await setStoreOpen(true)
+  expect((await post(await body({ address: "a".repeat(201) }))).status).toBe(400)
+  expect((await post(await body({ address: "a".repeat(200) }))).status).toBe(201)
+})
+test("nome e bairro compridos demais são recusados", async () => {
+  await setStoreOpen(true)
+  expect((await post(await body({ customerName: "a".repeat(81) }))).status).toBe(400)
+  expect((await post(await body({ neighborhood: "a".repeat(81) }))).status).toBe(400)
+})
+test("observação do corpo é ignorada no pedido do link", async () => {
+  await setStoreOpen(true)
+  expect((await post(await body({ note: "x" }))).status).toBe(201)
+  expect((await prisma.order.findFirstOrThrow()).note).toBeNull()
+})

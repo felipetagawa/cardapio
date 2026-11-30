@@ -6,6 +6,10 @@ export type ParsedAddress = {
   lat: number
   lng: number
   inCity: boolean
+  /** Nome da rua sem número/bairro/cidade (componente "route"). */
+  route: string | null
+  /** Número da casa, quando a sugestão traz (componente "street_number"). */
+  streetNumber: string | null
 }
 
 const CITY = "José Bonifácio"
@@ -22,5 +26,7 @@ export function parsePlace(place: google.maps.places.PlaceResult): ParsedAddress
     lat: location.lat(),
     lng: location.lng(),
     inCity: city !== null && normalize(city) === normalize(CITY),
+    route: component("route"),
+    streetNumber: component("street_number"),
   }
 }

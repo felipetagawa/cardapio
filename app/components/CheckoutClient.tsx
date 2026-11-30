@@ -12,6 +12,7 @@ import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format
 import { priceOrder } from "@/lib/domain/pricing"
 import { normalizePhoneBR, waLink } from "@/lib/domain/whatsapp"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
+import { applySuggestion, shouldKeepPlace } from "@/lib/maps/suggestion"
 
 export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean }
 
@@ -42,6 +43,10 @@ const FIELD_ORDER: Field[] = ["name", "phone", "street", "paymentMethod", "chang
 type Errors = Partial<Record<Field, string>>
 
 const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
+// Mesmos limites da rota pública (app/api/orders/route.ts).
+const MAX_NAME = 80
+const MAX_ADDRESS = 200
+const MAX_NEIGHBORHOOD = 80
 
 const inputClass = (invalid: boolean) =>
     `w-full min-h-[48px] border rounded-lg px-3 text-base text-stone-900 bg-white placeholder:text-stone-400 focus:outline-none focus:ring-2 ${invalid ? "border-red-500 focus:ring-red-500" : "border-stone-300 focus:ring-orange-500"}`
@@ -136,9 +141,16 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
         if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }))
     }
 
+    // "<rua>, <número>, <complemento> (Ref.: <referência>)": sempre montado pelos campos.
+    const composeAddress = () => {
+        const ref = reference.trim()
+        return [street.trim(), number.trim(), complement.trim()].filter(Boolean).join(", ") + (ref ? ` (Ref.: ${ref})` : "")
+    }
+
     const validate = (): Errors => {
         const e: Errors = {}
         if (!name.trim()) e.name = "Escreva seu nome"
+        if (composeAddress().length > MAX_ADDRESS) e.street = "Endereço comprido demais: encurte o complemento ou a referência"
         if (phone.trim() && !normalizePhoneBR(phone)) e.phone = "Confira o telefone, com DDD"
         if (!street.trim()) e.street = "Escreva a rua da entrega"
         if (!paymentMethod) e.paymentMethod = "Escolha como vai pagar"
@@ -173,10 +185,6 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
             return
         }
 
-        const ref = reference.trim()
-        const address =
-            [street.trim(), number.trim(), complement.trim()].filter(Boolean).join(", ") + (ref ? ` (Ref.: ${ref})` : "")
-
         setSending(true)
         try {
             const response = await fetch("/api/orders", {
@@ -186,7 +194,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                     customerName: name.trim(),
                     customerPhone: phone.trim() || null,
                     pickup: false,
-                    address,
+                    address: composeAddress(),
                     neighborhood: neighborhood.trim() || place?.neighborhood || null,
                     lat: place?.lat ?? null,
                     lng: place?.lng ?? null,
@@ -300,6 +308,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                         ref={refFor("name")}
                         type="text"
                         autoComplete="name"
+                        maxLength={MAX_NAME}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value)
@@ -350,8 +359,11 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             clearError("street")
                         }}
                         onSelect={(parsed) => {
+                            const filled = applySuggestion({ street, number, neighborhood }, parsed)
+                            setStreet(filled.street)
+                            setNumber(filled.number)
+                            setNeighborhood(filled.neighborhood)
                             setPlace(parsed)
-                            if (!neighborhood.trim() && parsed.neighborhood) setNeighborhood(parsed.neighborhood)
                         }}
                         placeholder="Rua ou avenida"
                         className={inputClass(!!errors.street)}
@@ -366,7 +378,10 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             type="text"
                             inputMode="numeric"
                             value={number}
-                            onChange={(e) => setNumber(e.target.value)}
+                            onChange={(e) => {
+                                setNumber(e.target.value)
+                                if (place && !shouldKeepPlace(place, e.target.value)) setPlace(null)
+                            }}
                             className={inputClass(false)}
                             placeholder="Nº"
                         />
@@ -387,6 +402,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                     <input
                         id="neighborhood"
                         type="text"
+                        maxLength={MAX_NEIGHBORHOOD}
                         value={neighborhood}
                         onChange={(e) => setNeighborhood(e.target.value)}
                         className={inputClass(false)}

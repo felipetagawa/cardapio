@@ -5,18 +5,33 @@ import { createOrder, getStoreOpen } from "@/lib/orders/service"
 import { StoreClosedError, ValidationError, type OrderInput } from "@/lib/orders/types"
 import { shopOrderMessage } from "@/lib/domain/whatsapp"
 
-// O link do cliente não oferece retirada e não marca "Pago"; o resto vem do formulário.
+// Limites do pedido público: o link é aberto, então tamanho e quantidade têm teto.
+const MAX_LINES = 30
+const MAX_NAME = 80
+const MAX_ADDRESS = 200
+const MAX_NEIGHBORHOOD = 80
+
+function tooLong(value: string | null, max: number) {
+  return value !== null && value.length > max
+}
+
+// O link do cliente não oferece retirada, não marca "Pago" e não tem observação; o resto vem do formulário.
 function webOrderInput(parsed: OrderInput): OrderInput {
   const input: OrderInput = {
     ...parsed,
     pickup: false,
     paid: false,
+    note: null,
     changeFor: parsed.paymentMethod === "DINHEIRO" ? parsed.changeFor : null,
   }
   if (!input.customerName) throw new ValidationError("Informe seu nome")
   if (input.items.length === 0) throw new ValidationError("Escolha pelo menos um item")
+  if (input.items.length > MAX_LINES) throw new ValidationError(`No máximo ${MAX_LINES} itens diferentes por pedido`)
   if (!input.paymentMethod) throw new ValidationError("Escolha a forma de pagamento")
   if (!input.address) throw new ValidationError("Informe o endereço de entrega")
+  if (tooLong(input.customerName, MAX_NAME)) throw new ValidationError(`Nome com no máximo ${MAX_NAME} letras`)
+  if (tooLong(input.address, MAX_ADDRESS)) throw new ValidationError(`Endereço com no máximo ${MAX_ADDRESS} letras`)
+  if (tooLong(input.neighborhood, MAX_NEIGHBORHOOD)) throw new ValidationError(`Bairro com no máximo ${MAX_NEIGHBORHOOD} letras`)
   return input
 }
 
