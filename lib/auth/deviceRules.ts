@@ -68,3 +68,16 @@ export function shouldTouchLastSeen(lastSeenAt: Date, now: Date): boolean {
 export function shouldRenewSession(expiresMs: number, nowMs: number): boolean {
   return expiresMs - nowMs < RENEW_WHEN_LEFT_MS
 }
+
+const dayKey = (d: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d)
+
+/** "agora há pouco", "há 25 min", "hoje, 21:30", "ontem, 21:30" ou "28/11/2026". */
+export function lastSeenLabel(lastSeen: Date, now: Date, timeZone: string): string {
+  const minutes = Math.floor((now.getTime() - lastSeen.getTime()) / MIN_MS)
+  if (minutes < 10) return "agora há pouco"
+  if (minutes < 60) return `há ${minutes} min`
+  const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone }).format(lastSeen)
+  if (dayKey(lastSeen, timeZone) === dayKey(now, timeZone)) return `hoje, ${time}`
+  if (dayKey(lastSeen, timeZone) === dayKey(new Date(now.getTime() - DAY_MS), timeZone)) return `ontem, ${time}`
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(lastSeen)
+}

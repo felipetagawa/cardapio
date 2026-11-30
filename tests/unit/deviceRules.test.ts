@@ -7,6 +7,7 @@ import {
   codeExpiresAt,
   codeUsable,
   formatCode,
+  lastSeenLabel,
   generateCode,
   normalizeCode,
   normalizeDeviceName,
@@ -98,4 +99,17 @@ describe("uso do aparelho", () => {
     expect(shouldRenewSession(now.getTime() + 183 * DAY, now.getTime())).toBe(false)
     expect(shouldRenewSession(now.getTime() + 181 * DAY, now.getTime())).toBe(true)
   })
+})
+
+describe("último uso na lista", () => {
+  const tz = "America/Sao_Paulo"
+  const at = (iso: string) => new Date(iso)
+  const n = at("2026-11-30T23:00:00Z") // 20:00 em São Paulo
+  test.each([
+    ["2026-11-30T22:55:00Z", "agora há pouco"],
+    ["2026-11-30T22:35:00Z", "há 25 min"],
+    ["2026-11-30T15:10:00Z", "hoje, 12:10"],
+    ["2026-11-30T02:30:00Z", "ontem, 23:30"],
+    ["2026-11-28T20:00:00Z", "28/11/2026"],
+  ])("%s → %s", (seen, label) => expect(lastSeenLabel(at(seen), n, tz)).toBe(label))
 })
