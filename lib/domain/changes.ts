@@ -1,0 +1,48 @@
+export type OrderSnapshot = {
+  lines: { name: string; quantity: number; extras: string[] }[]
+  address: string | null
+  note: string | null
+}
+
+type Entry = { label: string; quantity: number }
+
+function tally(lines: OrderSnapshot["lines"]): Map<string, Entry> {
+  const map = new Map<string, Entry>()
+  for (const l of lines) {
+    const extras = [...l.extras].sort()
+    const key = `${l.name}|${extras.join("+")}`
+    const label = extras.length > 0 ? `${l.name} (+ ${extras.join(", ")})` : l.name
+    const prev = map.get(key)
+    map.set(key, { label, quantity: (prev?.quantity ?? 0) + l.quantity })
+  }
+  return map
+}
+
+export function describeChanges(
+  before: OrderSnapshot,
+  after: OrderSnapshot,
+): { summary: string; itemsChanged: boolean; reprint: boolean } {
+  const b = tally(before.lines)
+  const a = tally(after.lines)
+  const increases: string[] = []
+  const decreases: string[] = []
+
+  for (const key of Array.from(new Set([...Array.from(a.keys()), ...Array.from(b.keys())]))) {
+    const diff = (a.get(key)?.quantity ?? 0) - (b.get(key)?.quantity ?? 0)
+    const label = (a.get(key) ?? b.get(key))!.label
+    if (diff > 0) increases.push(`+${diff} ${label}`)
+    else if (diff < 0) decreases.push(`${diff} ${label}`)
+  }
+
+  const parts = [...increases, ...decreases]
+  if ((before.address ?? "") !== (after.address ?? "")) parts.push("Endereço alterado")
+  if ((before.note ?? "") !== (after.note ?? "")) {
+    parts.push(after.note ? `Obs.: ${after.note}` : "Obs. removida")
+  }
+
+  return {
+    summary: parts.join(", "),
+    itemsChanged: increases.length + decreases.length > 0,
+    reprint: parts.length > 0,
+  }
+}
