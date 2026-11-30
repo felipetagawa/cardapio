@@ -62,7 +62,7 @@
 
 ---
 
-### Tarefa 1: Deixar o build passando
+### Task 1: Deixar o build passando
 
 O `tsc` hoje acusa 5 erros: dois arquivos mortos que usam um campo `category` que não existe mais, e imports de CSS sem declaração de tipo. O build da Vercel precisa passar antes do teste da impressora (Tarefa 2).
 
@@ -91,7 +91,7 @@ git commit -m "chore: remove dead product files and declare css modules so the b
 
 ---
 
-### Tarefa 2: Teste descartável da impressora no Bluefy
+### Task 2: Teste descartável da impressora no Bluefy
 
 **Adiada (29/11/2026):** a forma de imprimir está em aberto (Bluefy ou uma ponte ESP32). Não executar agora.
 
@@ -129,7 +129,7 @@ git commit -m "chore: throwaway Bluefy printer test page and results"
 
 ---
 
-### Tarefa 3: Vitest, preço e dia de trabalho
+### Task 3: Vitest, preço e dia de trabalho
 
 **Files:**
 - Modify: `package.json` (devDependency `vitest@3.2.4`; scripts `"test": "vitest run"`, `"test:db": "vitest run -c vitest.db.config.ts"`)
@@ -227,7 +227,7 @@ git commit -m "feat: pricing with delivery fee and business-day helper"
 
 ---
 
-### Tarefa 4: Etapas do pedido
+### Task 4: Etapas do pedido
 
 **Files:**
 - Create: `lib/domain/stage.ts`
@@ -309,7 +309,7 @@ git commit -m "feat: order stage rules"
 
 ---
 
-### Tarefa 5: Busca, distância, WhatsApp e descrição de mudanças
+### Task 5: Busca, distância, WhatsApp e descrição de mudanças
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - `SHOP_WHATSAPP = "5517996080208"` (o WhatsApp da pastelaria é (17) 99608-0208). O número `5517997496112` que aparece nos testes de telefone é só um exemplo de telefone de cliente: os testes ficam como estão.
@@ -452,7 +452,7 @@ git commit -m "feat: search, distance, whatsapp messages and change summaries"
 
 ---
 
-### Tarefa 6: Banco novo e cardápio real
+### Task 6: Banco novo e cardápio real
 
 **Files:**
 - Modify: `prisma/schema.prisma`
@@ -600,7 +600,7 @@ git commit -m "feat: order queue schema and real menu seed"
 
 ---
 
-### Tarefa 7: Serviço de pedidos
+### Task 7: Serviço de pedidos
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - `lib/orders/types.ts` ganha `class ChangeNotSeenError extends Error`. `applyOrderAction(id, "ready")` num pedido com `altered = true` lança `ChangeNotSeenError`: "Pronto" só vale depois de "Vi a mudança" (`ackChange`). Teste a acrescentar em `tests/integration/orderService.test.ts` (importar `ChangeNotSeenError` de `@/lib/orders/types`):
@@ -767,7 +767,7 @@ git commit -m "feat: order service with daily numbers, server pricing and change
 
 ---
 
-### Tarefa 8: Login de verdade
+### Task 8: Login de verdade
 
 **Files:**
 - Create: `lib/auth/session.ts`, `lib/auth/protect.ts`, `middleware.ts`, `app/api/login/route.ts`, `app/api/logout/route.ts`
@@ -855,7 +855,7 @@ git commit -m "feat: server-side shared-password login protecting panel and writ
 
 ---
 
-### Tarefa 9: Rotas do painel
+### Task 9: Rotas do painel
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - `toErrorResponse`: `ChangeNotSeenError` → 409 com a mensagem "Veja a mudança antes de marcar pronto".
@@ -940,7 +940,7 @@ git commit -m "feat: panel API routes for orders, queue, dispatch, customers and
 
 ---
 
-### Tarefa 10: Pedido pelo link cai na fila
+### Task 10: Pedido pelo link cai na fila
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - **Sem pulo automático para o WhatsApp.** Depois do 201, o checkout mostra a tela **"Pedido #<número> recebido!"** com o resumo (itens, entrega, total, pagamento) e um botão grande **"Enviar no WhatsApp"**, que é um link `waLink(SHOP_WHATSAPP, message)` tocado pelo cliente. O carrinho é esvaziado. A confirmação fica guardada em `sessionStorage` (chave `jp_last_order`) para a mesma tela reaparecer se o cliente voltar ou recarregar.
@@ -1048,7 +1048,7 @@ git commit -m "feat: customer link orders go to the queue with server prices and
 
 ---
 
-### Tarefa 11: Painel, Fila e "app" na tela de início
+### Task 11: Painel, Fila e "app" na tela de início
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - **"Pronto" tem volta:** ao tocar, aparece o aviso "#19 pronto · Desfazer" por 10 s; "Desfazer" chama a ação `unready`. Fazer um componente `app/admin/UndoToast.tsx` reutilizável (a Tarefa 12 usa o mesmo).
@@ -1167,7 +1167,7 @@ git commit -m "feat: shared live queue screen, panel shell and home-screen app m
 
 ---
 
-### Tarefa 12: Lançar pedido (novo e editar)
+### Task 12: Lançar pedido (novo e editar)
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - **Sem pedido em dobro:** o botão fica desligado enquanto grava. Depois de gravar um pedido **novo**, a tela volta para `/admin` e mostra "Pedido #23 na fila · Desfazer" por 10 s (o `UndoToast` da Tarefa 11); "Desfazer" chama a ação `cancel` nesse pedido.
@@ -1283,7 +1283,7 @@ git commit -m "feat: fast order entry with flavor grid, extras per pastel, draft
 
 ---
 
-### Tarefa 13: Saída para entrega com mapa
+### Task 13: Saída para entrega com mapa
 
 **Ajustes aprovados em 29/11/2026 (spec, seção "Ajustes da revisão de UX/UI"). Valem sobre o resto desta tarefa quando houver conflito:**
 - `dispatchList(orders, selected, nowMs: number)` ganha o terceiro parâmetro. `DispatchRow` ganha `late: boolean` e `minutes: number` (minutos desde `createdAt`, nunca negativo; `late` a partir de `LATE_AFTER_MIN`). Entre os não selecionados, **os atrasados vêm primeiro** (mais antigo primeiro), e só depois os outros, pela regra de distância. Sem seleção a ordem continua a do mais antigo para o mais novo. Nos três testes já escritos, passar `Date.parse("2026-10-27T21:15:00.000Z")` como `nowMs` em `dispatchList`. Teste a acrescentar:
@@ -1400,7 +1400,7 @@ git commit -m "feat: dispatch screen with map, free selection, change total and 
 
 ---
 
-### Tarefa 14: Impressão automática pelo Bluetooth
+### Task 14: Impressão automática pelo Bluetooth
 
 **Adiada (29/11/2026):** a forma de imprimir está em aberto. Quando for feita: o cupom de pedido alterado começa com `ALTERADO` (big), depois `JOGUE FORA O CUPOM ANTERIOR` e o resumo da última mudança em letra grande e maiúscula ("+1 CARNE MOÍDA"); e `PRINTING_ENABLED` vira `true`.
 
@@ -1530,7 +1530,7 @@ git commit -m "feat: automatic bluetooth receipt printing from the printer phone
 
 ---
 
-### Tarefa 15: Histórico e limpeza das telas antigas
+### Task 15: Histórico e limpeza das telas antigas
 
 **Files:**
 - Create: `app/admin/historico/page.tsx`: a lista atual do painel adaptada; usa `app/admin/components/DateFilter.tsx`
@@ -1587,7 +1587,7 @@ git commit -m "feat: order history by business day and removal of old POS and pr
 
 ---
 
-### Tarefa 16: Publicação
+### Task 16: Publicação
 
 **Adiada (29/11/2026):** só com o "pode" do Felipe.
 
