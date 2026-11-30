@@ -132,6 +132,14 @@ export function keepPlaceForText(place: ParsedAddress | null, text: string): Par
   return null
 }
 
+export const phoneDigits = (phone: string) => phone.replace(/\D/g, "")
+
+// O cliente é procurado quando o telefone já tem DDD e número (10 ou mais dígitos), ainda com a
+// pessoa no campo: o aviso "Já pediu antes" aparece antes de ela chegar nos sabores.
+export function shouldLookupPhone(digits: string): boolean {
+  return digits.length >= 10
+}
+
 const LABEL_SEND = "Mandar pra fila"
 const LABEL_DRAFT = "Guardar como rascunho"
 const LABEL_SAVE = "Salvar"

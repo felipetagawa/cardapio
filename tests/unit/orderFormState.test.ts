@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { formReducer, formStatus, toOrderInput, type FormState } from "@/app/admin/pedido/orderFormState"
-import { fromQueueOrder, keepPlaceForText, lineKey } from "@/app/admin/pedido/orderFormState"
+import { fromQueueOrder, keepPlaceForText, lineKey, phoneDigits, shouldLookupPhone } from "@/app/admin/pedido/orderFormState"
 import type { QueueOrder } from "@/lib/orders/types"
 
 const catalog = {
@@ -108,4 +108,14 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
   expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A, 10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
   expect(toOrderInput(s)).toMatchObject({ customerName: "Ana", address: "Rua A, 10", neighborhood: "Centro", lat: -21.05, addressInCity: true, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50 })
   expect(fromQueueOrder({ ...order, lat: null, lng: null, addressNeedsCheck: true }).place).toBeNull()
+})
+
+test("procura o cliente quando o telefone tem DDD e número (10 ou mais dígitos)", () => {
+  expect(shouldLookupPhone(phoneDigits("(17) 9888"))).toBe(false)
+  expect(shouldLookupPhone(phoneDigits("98888-7777"))).toBe(false)
+  expect(shouldLookupPhone(phoneDigits("(17) 3242-1234"))).toBe(true)
+  expect(shouldLookupPhone(phoneDigits("(17) 98888-7777"))).toBe(true)
+  expect(shouldLookupPhone(phoneDigits("+55 17 98888-7777"))).toBe(true)
+  expect(shouldLookupPhone("")).toBe(false)
+  expect(phoneDigits("(17) 98888-7777")).toBe("17988887777")
 })

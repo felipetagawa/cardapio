@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ArrowLeft, Lock, MapPin, X } from "lucide-react"
 import AddressAutocomplete from "@/app/components/AddressAutocomplete"
 import type { Catalog } from "@/lib/catalog"
@@ -15,7 +15,16 @@ import { useNotice } from "../AdminShell"
 import { useQueue } from "../QueueProvider"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
-import { EMPTY_FORM, formReducer, formStatus, keepPlaceForText, toOrderInput, type FormState } from "./orderFormState"
+import {
+  EMPTY_FORM,
+  formReducer,
+  formStatus,
+  keepPlaceForText,
+  phoneDigits,
+  shouldLookupPhone,
+  toOrderInput,
+  type FormState,
+} from "./orderFormState"
 
 type Props = {
   catalog: Catalog
@@ -24,6 +33,7 @@ type Props = {
 }
 
 type Customer = { name: string | null; address: string; neighborhood: string | null; lat: number | null; lng: number | null }
+type Lookup = { digits: string; status: "loading" | "found" | "none" | "error"; data: Customer | null }
 
 const TAB_LABELS: Record<string, string> = {
   salgados: "Salgados",
@@ -36,6 +46,7 @@ const PAYMENTS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
 const CHANGE_OPTIONS = [20, 50, 100]
 const SAVE_TIMEOUT_MS = 15_000
 const MAX_RESULTS = 8
+const LOOKUP_DEBOUNCE_MS = 300
 
 const sectionTitle = "text-[13px] font-bold uppercase tracking-wider text-stone-400"
 const field =
@@ -79,6 +90,45 @@ function useKeyboardInset(): number {
 function parseMoney(text: string): number | null {
   const value = Number(text.replace(/[^\d,.]/g, "").replace(",", "."))
   return Number.isFinite(value) && value > 0 ? value : null
+}
+
+// Conteúdo do espaço reservado embaixo do telefone. Sempre da mesma altura (a do pai), achando o
+// cliente ou não, para nada abaixo mudar de lugar quando a resposta chega.
+function CustomerSlot({
+  lookup,
+  addressText,
+  onUse,
+}: {
+  lookup: Lookup | null
+  addressText: string
+  onUse: (c: Customer) => void
+}) {
+  const quiet = "flex h-full items-center px-1 text-[15px] text-stone-400"
+  if (!lookup || lookup.status === "loading") return <p className={quiet}>Procurando cliente…</p>
+  if (lookup.status === "none") return <p className={quiet}>Cliente novo</p>
+  if (lookup.status === "error" || !lookup.data) return null
+  const c = lookup.data
+  if (c.address === addressText) {
+    return <p className={`${quiet} text-sky-300`}>Endereço de {c.name ?? "cliente"} já está no pedido</p>
+  }
+  return (
+    <div className="flex h-full items-center gap-2.5 rounded-xl border border-sky-700 bg-sky-950 px-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[15px] font-bold text-sky-100">Já pediu antes{c.name ? `: ${c.name}` : ""}</span>
+        <span className="truncate text-[14px] text-sky-200">
+          {c.address}
+          {c.neighborhood ? ` · ${c.neighborhood}` : ""}
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => onUse(c)}
+        className="ml-auto min-h-[48px] shrink-0 rounded-xl bg-sky-400 px-4 text-[16px] font-extrabold text-sky-950"
+      >
+        Usar
+      </button>
+    </div>
+  )
 }
 
 export function OrderForm({ catalog, initial, editing }: Props) {
@@ -141,23 +191,39 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   const gridProducts = tabProducts.filter((p) => p.gridRow !== null)
   const listProducts = tabProducts.filter((p) => p.gridRow === null)
 
-  const [customer, setCustomer] = useState<{ phone: string; data: Customer } | null>(null)
-  const lookupCustomer = async () => {
-    const phone = state.customerPhone.trim()
-    if (phone.replace(/\D/g, "").length < 8 || customer?.phone === phone) return
+  // Cliente conhecido: procura enquanto a pessoa ainda está no telefone (10+ dígitos, com uma pausa),
+  // e o espaço do aviso já fica reservado, para a resposta não empurrar a grade de sabores.
+  const digits = phoneDigits(state.customerPhone)
+  const wantsLookup = !locked && shouldLookupPhone(digits)
+  const [lookup, setLookup] = useState<Lookup | null>(null)
+  const latestDigits = useRef(digits)
+  latestDigits.current = digits
+  const requested = useRef<string | null>(null)
+
+  const runLookup = useCallback(async (d: string) => {
+    if (requested.current === d) return
+    requested.current = d
+    setLookup({ digits: d, status: "loading", data: null })
     try {
-      const res = await fetch(`/api/admin/customers?phone=${encodeURIComponent(phone)}`, { cache: "no-store" })
-      if (!res.ok) return
+      const res = await fetch(`/api/admin/customers?phone=${d}`, { cache: "no-store" })
+      if (!res.ok) throw new Error(`customers ${res.status}`)
       const body = (await res.json()) as { customer: Customer | null }
-      setCustomer(body.customer ? { phone, data: body.customer } : null)
+      if (latestDigits.current !== d) return
+      setLookup({ digits: d, status: body.customer ? "found" : "none", data: body.customer })
     } catch {
-      // Sem conexão: a sugestão de cliente é só uma ajuda.
+      // Sem conexão: a sugestão de cliente é só uma ajuda; o próximo toque fora do campo tenta de novo.
+      if (requested.current === d) requested.current = null
+      if (latestDigits.current === d) setLookup({ digits: d, status: "error", data: null })
     }
-  }
-  const offer =
-    customer && customer.phone === state.customerPhone.trim() && customer.data.address !== state.addressText
-      ? customer.data
-      : null
+  }, [])
+
+  useEffect(() => {
+    if (!wantsLookup) return
+    const timer = setTimeout(() => void runLookup(digits), LOOKUP_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [digits, wantsLookup, runLookup])
+
+  const current = lookup && lookup.digits === digits ? lookup : null
 
   const [otherChange, setOtherChange] = useState(
     initial.changeFor !== null && !CHANGE_OPTIONS.includes(initial.changeFor)
@@ -178,7 +244,8 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   const reset = () => {
     dispatch({ type: "set", patch: EMPTY_FORM })
     setQuery("")
-    setCustomer(null)
+    setLookup(null)
+    requested.current = null
     setOtherChange(false)
     setOtherText("")
     setError(null)
@@ -326,7 +393,8 @@ export function OrderForm({ catalog, initial, editing }: Props) {
                 autoComplete="off"
                 value={state.customerPhone}
                 onChange={(e) => dispatch({ type: "set", patch: { customerPhone: e.target.value } })}
-                onBlur={lookupCustomer}
+                // Reserva: número digitado e campo largado antes da pausa.
+                onBlur={() => wantsLookup && void runLookup(digits)}
                 disabled={locked}
                 placeholder="(17) 9…"
                 className={field}
@@ -345,22 +413,13 @@ export function OrderForm({ catalog, initial, editing }: Props) {
               />
             </label>
           </div>
-          {offer && !locked && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-sky-700 bg-sky-950 px-3 py-2.5">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[15px] font-bold text-sky-100">Já pediu antes{offer.name ? `: ${offer.name}` : ""}</span>
-                <span className="text-[14px] text-sky-200">
-                  {offer.address}
-                  {offer.neighborhood ? ` · ${offer.neighborhood}` : ""}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => dispatch({ type: "useCustomer", customer: offer })}
-                className="ml-auto min-h-[48px] shrink-0 rounded-xl bg-sky-400 px-4 text-[16px] font-extrabold text-sky-950"
-              >
-                Usar
-              </button>
+          {wantsLookup && (
+            <div className="h-16" aria-live="polite">
+              <CustomerSlot
+                lookup={current}
+                addressText={state.addressText}
+                onUse={(c) => dispatch({ type: "useCustomer", customer: c })}
+              />
             </div>
           )}
         </section>
