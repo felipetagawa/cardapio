@@ -8,3 +8,10 @@ export async function resetOrders() {
   await prisma.order.deleteMany()
   await prisma.storeSetting.deleteMany()
 }
+
+// Apaga aparelhos e códigos de liberação (e o contador de senha errada, que fica em StoreSetting).
+export async function resetDevices() {
+  await prisma.deviceCode.deleteMany()
+  await prisma.device.deleteMany()
+  await prisma.storeSetting.deleteMany()
+}

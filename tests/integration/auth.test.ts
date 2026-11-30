@@ -13,8 +13,12 @@ import { POST as createCategory } from "@/app/api/categories/route"
 import { DELETE as deleteCategory, PUT as putCategory } from "@/app/api/categories/[id]/route"
 import { POST as createExtra } from "@/app/api/extras/route"
 import { DELETE as deleteExtra, PUT as putExtra } from "@/app/api/extras/[id]/route"
+import { GET as listDevices } from "@/app/api/admin/devices/route"
+import { POST as createCode } from "@/app/api/admin/devices/codes/route"
+import { DELETE as removeDevice } from "@/app/api/admin/devices/[id]/route"
+import { createSessionToken, hmac } from "@/lib/auth/session"
 import { resetOrders } from "./db"
-import { signIn, signOut } from "./session"
+import { signIn, signOut, useToken } from "./session"
 
 vi.mock("next/headers", () => import("./session").then((m) => ({ cookies: m.testCookies })))
 
@@ -41,6 +45,9 @@ const protectedCalls: [string, () => Promise<Response>][] = [
   ["POST /api/extras", () => createExtra(req("POST", { name: "X", price: "1", categoryId: "1" }))],
   ["PUT /api/extras/1", () => putExtra(req("PUT", { name: "X", price: "1", categoryId: "1" }), id)],
   ["DELETE /api/extras/1", () => deleteExtra(req("DELETE"), id)],
+  ["GET /api/admin/devices", () => listDevices(req("GET"))],
+  ["POST /api/admin/devices/codes", () => createCode(req("POST", { deviceName: "Estranho" }))],
+  ["DELETE /api/admin/devices/x", () => removeDevice(req("DELETE"), { params: { id: "x" } })],
 ]
 
 beforeEach(async () => {
@@ -60,6 +67,7 @@ test("sem sessão nada é gravado nem apagado", async () => {
   expect(after).toEqual(before)
   expect(await prisma.order.count()).toBe(0)
   expect(await prisma.storeSetting.count()).toBe(0)
+  expect(await prisma.deviceCode.count()).toBe(0)
 })
 
 test("cookie com assinatura errada também devolve 401", async () => {
@@ -67,6 +75,23 @@ test("cookie com assinatura errada também devolve 401", async () => {
   await signIn()
   vi.unstubAllEnvs()
   expect((await queue(req("GET"))).status).toBe(401)
+})
+
+test("cookie do formato antigo (só prazo e assinatura) devolve 401", async () => {
+  const expires = String(Date.now() + 864e5)
+  useToken(`${expires}.${await hmac(process.env.SESSION_SECRET!, expires)}`)
+  expect((await queue(req("GET"))).status).toBe(401)
+})
+
+test("cookie assinado de um aparelho que não existe no banco devolve 401", async () => {
+  useToken(await createSessionToken("aparelhoinventado", process.env.SESSION_SECRET!, Date.now()))
+  for (const [, call] of protectedCalls) expect((await call()).status).toBe(401)
+})
+
+test("aparelho removido recebe 401 em todas as rotas protegidas", async () => {
+  const device = await signIn("Removido")
+  await prisma.device.update({ where: { id: device }, data: { revokedAt: new Date() } })
+  for (const [, call] of protectedCalls) expect((await call()).status).toBe(401)
 })
 
 test("com sessão a rota responde normalmente", async () => {

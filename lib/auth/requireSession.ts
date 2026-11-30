@@ -1,22 +1,42 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { SESSION_COOKIE, verifySessionToken } from "./session"
+import type { Device } from "@prisma/client"
+import { shouldRenewSession } from "./deviceRules"
+import { findActiveDevice } from "./devices"
+import { SESSION_COOKIE, createSessionToken, parseSessionToken, sessionCookieOptions } from "./session"
 
-// O middleware já barra quem não entrou, mas o Next 13.5.6 tem um jeito conhecido de pular o
-// middleware (CVE-2025-29927). Por isso cada rota e cada página do painel confere a sessão de novo.
+// O middleware só confere a assinatura e o prazo do cookie, e o Next 13.5.6 tem um jeito
+// conhecido de pular o middleware (CVE-2025-29927). Por isso cada rota e cada página do painel
+// confere de novo, aqui, e também no banco: o aparelho tem de existir e não ter sido removido.
 
-export async function hasSession(): Promise<boolean> {
-  return verifySessionToken(cookies().get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "", Date.now())
+/**
+ * O aparelho liberado deste pedido, ou null. Com `renew` (só em rotas: página não pode gravar
+ * cookie), devolve o cookie com mais 1 ano quando faltam menos de 6 meses.
+ */
+export async function currentDevice({ renew }: { renew: boolean }): Promise<Device | null> {
+  const secret = process.env.SESSION_SECRET ?? ""
+  const now = Date.now()
+  const claims = await parseSessionToken(cookies().get(SESSION_COOKIE)?.value, secret, now)
+  if (!claims) return null
+  const device = await findActiveDevice(claims.deviceId, new Date(now))
+  if (!device) return null
+  if (renew && shouldRenewSession(claims.expiresMs, now)) {
+    cookies().set(SESSION_COOKIE, await createSessionToken(device.id, secret, now), sessionCookieOptions())
+  }
+  return device
 }
 
-/** null quando há sessão; senão, a resposta 401 que a rota deve devolver. */
-export async function rejectWithoutSession(): Promise<NextResponse | null> {
-  if (await hasSession()) return null
+export function unauthorized(): NextResponse {
   return NextResponse.json({ error: "Faça login de novo" }, { status: 401 })
 }
 
-/** Para páginas do painel: sem sessão, manda para o login e volta para `next` depois. */
+/** null quando o aparelho está liberado; senão, a resposta 401 que a rota deve devolver. */
+export async function rejectWithoutSession(): Promise<NextResponse | null> {
+  return (await currentDevice({ renew: true })) ? null : unauthorized()
+}
+
+/** Para páginas do painel: aparelho não liberado vai para /login e volta para `next` depois. */
 export async function requireSessionPage(next: string): Promise<void> {
-  if (!(await hasSession())) redirect(`/login?next=${encodeURIComponent(next)}`)
+  if (!(await currentDevice({ renew: false }))) redirect(`/login?next=${encodeURIComponent(next)}`)
 }
