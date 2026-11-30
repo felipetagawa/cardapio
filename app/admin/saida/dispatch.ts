@@ -23,7 +23,8 @@ const byAge = (a: QueueOrder, b: QueueOrder) => Date.parse(a.createdAt) - Date.p
 /**
  * Pedidos de entrega que ainda não saíram (na cozinha ou prontos). Só os prontos podem ser marcados.
  * Sem seleção: do mais antigo para o mais novo. Com seleção: os selecionados primeiro; depois os
- * atrasados; depois os outros pela distância até o selecionado mais próximo; sem ponto no fim.
+ * prontos atrasados; depois os outros pela distância até o selecionado mais próximo; sem ponto no fim.
+ * Atrasado ainda na cozinha não pula: fica pela distância, com a etiqueta de atraso.
  */
 export function dispatchList(orders: QueueOrder[], selected: number[], nowMs: number): DispatchRow[] {
   const rows = orders
@@ -52,9 +53,27 @@ export function dispatchList(orders: QueueOrder[], selected: number[], nowMs: nu
       return { row: { ...r, distanceLabel: formatDistance(meters), nearOf: best.number }, meters }
     })
 
-  const late = others.filter((x) => x.row.late)
-  const rest = others.filter((x) => !x.row.late).sort((x, y) => x.meters - y.meters || byAge(x.row.order, y.row.order))
+  const jumps = (row: DispatchRow) => row.late && row.selectable
+  const late = others.filter((x) => jumps(x.row))
+  const rest = others.filter((x) => !jumps(x.row)).sort((x, y) => x.meters - y.meters || byAge(x.row.order, y.row.order))
   return [...chosen, ...late.map((x) => x.row), ...rest.map((x) => x.row)]
+}
+
+/**
+ * Rodapé depois de "Saí com N pedidos". `live` é a fila como o servidor diz; `shown` é a que está na
+ * tela (segura enquanto o dedo não para). `settling` só vale na janela em que o servidor já diz
+ * "na rua" e a tela ainda mostra "pronto"; um pedido desfeito ("Não saiu", ou a Fila) nunca trava.
+ * `out` são os pedidos dessa saída que a tela mostra na rua, para os botões "Avisar".
+ */
+export function leavingState(
+  leaving: number[] | null,
+  live: QueueOrder[],
+  shown: QueueOrder[]
+): { settling: boolean; out: QueueOrder[] } {
+  if (!leaving) return { settling: false, out: [] }
+  const stageIn = (list: QueueOrder[], id: number) => list.find((o) => o.id === id)?.stage
+  const settling = leaving.some((id) => stageIn(live, id) === "OUT" && stageIn(shown, id) === "READY")
+  return { settling, out: shown.filter((o) => leaving.includes(o.id) && o.stage === "OUT") }
 }
 
 export function selectionSummary(orders: QueueOrder[]): { count: number; changeTotal: number; needsCardMachine: boolean } {

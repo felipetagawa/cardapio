@@ -1,6 +1,6 @@
 // tests/unit/dispatch.test.ts
 import { expect, test } from "vitest"
-import { brlShort, dispatchList, joinNumbers, mapsLink, selectionSummary } from "@/app/admin/saida/dispatch"
+import { brlShort, dispatchList, joinNumbers, leavingState, mapsLink, selectionSummary } from "@/app/admin/saida/dispatch"
 import type { QueueOrder } from "@/lib/orders/types"
 const o = (over: Partial<QueueOrder>) => ({
   id: 1, number: 1, stage: "READY", source: "PANEL", createdAt: "2026-10-27T22:00:00.000Z", customerName: null, customerPhone: null,
@@ -69,4 +69,32 @@ test("valores e números para o rodapé", () => {
   expect(joinNumbers([15])).toBe("#15")
   expect(joinNumbers([15, 18])).toBe("#15 e #18")
   expect(joinNumbers([15, 18, 21])).toBe("#15, #18 e #21")
+})
+
+test("atrasado na cozinha não pula na frente dos prontos: fica pela distância, com a etiqueta", () => {
+  // O #20 está na cozinha há 25 min e longe; o #22 está pronto há 10 min, perto do #15.
+  const kitchenFar = o({ ...c, lat: -21.07, lng: -49.72 })
+  const readyNear = o({ id: 22, number: 22, createdAt: "2026-10-27T21:45:00.000Z", lat: -21.0405, lng: -49.6815 })
+  const rows = dispatchList([a, kitchenFar, readyNear], [15], Date.parse("2026-10-27T21:55:00.000Z"))
+  expect(rows.map((r) => r.order.number)).toEqual([15, 22, 20])
+  expect(rows[2]).toMatchObject({ selectable: false, late: true, minutes: 25 })
+  expect(rows[1]).toMatchObject({ selectable: true, late: false })
+})
+
+test("rodapé depois de sair: espera a lista, mostra os avisos e não trava quando um pedido é desfeito", () => {
+  const ready = (x: QueueOrder) => ({ ...x, stage: "READY" as const })
+  const out = (x: QueueOrder) => ({ ...x, stage: "OUT" as const })
+  const leaving = [15, 16]
+  // Saiu: o servidor já diz "na rua", a tela ainda mostra "pronto" (o dedo não parou).
+  expect(leavingState(leaving, [out(a), out(b)], [ready(a), ready(b)])).toEqual({ settling: true, out: [] })
+  // A tela trocou: os dois avisos aparecem.
+  expect(leavingState(leaving, [out(a), out(b)], [out(a), out(b)]).settling).toBe(false)
+  expect(leavingState(leaving, [out(a), out(b)], [out(a), out(b)]).out.map((x) => x.number)).toEqual([15, 16])
+  // "Não saiu" no #15: no servidor já é pronto; a tela ainda segura o "na rua". Nada trava.
+  expect(leavingState(leaving, [ready(a), out(b)], [out(a), out(b)]).settling).toBe(false)
+  // A tela trocou: sobra o aviso do #16, e o #15 pode ser marcado de novo.
+  expect(leavingState(leaving, [ready(a), out(b)], [ready(a), out(b)])).toEqual({ settling: false, out: [out(b)] })
+  // Desfeito antes de a tela chegar a mostrar "na rua": também não trava.
+  expect(leavingState(leaving, [ready(a), ready(b)], [ready(a), ready(b)])).toEqual({ settling: false, out: [] })
+  expect(leavingState(null, [out(a)], [ready(a)])).toEqual({ settling: false, out: [] })
 })

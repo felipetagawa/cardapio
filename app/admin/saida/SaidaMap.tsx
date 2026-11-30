@@ -113,12 +113,8 @@ function LiveMap({ rows, selected, onToggle }: Props) {
 }
 
 function Marker({ row, selected, onToggle }: { row: DispatchRow; selected: boolean; onToggle: (row: DispatchRow) => void }) {
-  const ref = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    // Sem isto, o toque no número também chega ao mapa e vira arrasto ou clique no mapa.
-    if (ref.current) google.maps.OverlayView.preventMapHitsAndGesturesFrom(ref.current)
-  }, [])
-
+  // Sem preventMapHitsAndGesturesFrom: ele para o clique no próprio botão e o onClick do React
+  // nunca chega. O mapa não tem clique próprio e os gestos são "cooperative", então não precisa.
   const { order, selectable, late, minutes } = row
   const circle = selected
     ? "bg-orange-500 text-stone-900"
@@ -130,7 +126,6 @@ function Marker({ row, selected, onToggle }: { row: DispatchRow; selected: boole
 
   return (
     <button
-      ref={ref}
       type="button"
       onClick={() => onToggle(row)}
       aria-pressed={selectable ? selected : undefined}

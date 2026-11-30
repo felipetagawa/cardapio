@@ -8,7 +8,7 @@ import { changeToBring } from "@/lib/domain/pricing"
 import { onTheWayMessage, waLink } from "@/lib/domain/whatsapp"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useQueue } from "../QueueProvider"
-import { brlShort, dispatchList, joinNumbers, mapsLink, selectionSummary, type DispatchRow } from "./dispatch"
+import { brlShort, dispatchList, joinNumbers, leavingState, mapsLink, selectionSummary, type DispatchRow } from "./dispatch"
 import { SaidaMap } from "./SaidaMap"
 import { useSteadyValue } from "./useSteadyValue"
 
@@ -88,9 +88,8 @@ export default function SaidaPage() {
   const out = steady.orders
     .filter((o) => o.stage === "OUT" && !o.pickup)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id)
-  const leftNow = leaving ? out.filter((o) => leaving.includes(o.id)) : []
   // Saiu, mas a lista ainda não trocou (espera o dedo parar): o botão fica "Saiu" e nada é marcável.
-  const settling = leaving !== null && steady.orders.some((o) => leaving.includes(o.id) && o.stage === "READY")
+  const { settling, out: leftNow } = leavingState(leaving, orders, steady.orders)
 
   // Tira da seleção o que deixou de estar pronto (saiu, voltou para a cozinha, foi cancelado).
   useEffect(() => {
