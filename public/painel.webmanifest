@@ -2,7 +2,6 @@
   "name": "Japa Pastel – Painel",
   "short_name": "Japa Pastel",
   "start_url": "/admin",
-  "scope": "/admin",
   "display": "standalone",
   "background_color": "#0c0a09",
   "theme_color": "#0c0a09",
