@@ -276,7 +276,8 @@ export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<Qu
   const now = opts.now ?? new Date()
   return prisma.$transaction(async (tx) => {
     const out: QueueOrder[] = []
-    for (const id of ids) {
+    // Trava as linhas sempre na mesma ordem: duas saídas com pedidos em comum não se travam.
+    for (const id of [...ids].sort((a, b) => a - b)) {
       const row = await loadRow(tx, id)
       const next = applyAction(row.stage as Stage, "dispatch", row.pickup)
       const updated = await tx.order.update({
