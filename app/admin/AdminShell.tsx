@@ -65,7 +65,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             paddingBottom: "var(--admin-nav-h)",
           }}
         >
-          <div className="sticky top-0 z-40 bg-stone-950" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          {/* Faixa da barra de status: um espaço fixo na página e uma tampa fixa na tela, sempre da
+              mesma altura. Os avisos ficam por cima do conteúdo e nunca ocupam lugar: quando
+              aparecem ou somem, nada embaixo do dedo muda de posição. */}
+          <div aria-hidden="true" style={{ height: "env(safe-area-inset-top)" }} />
+          <div
+            aria-hidden="true"
+            className="fixed inset-x-0 top-0 z-40 bg-stone-950"
+            style={{ height: "env(safe-area-inset-top)" }}
+          />
+          <div
+            className="pointer-events-none fixed inset-x-0 z-50 flex flex-col"
+            style={{ top: "env(safe-area-inset-top)" }}
+          >
             <OfflineBanner />
             <SoundBanner />
           </div>
@@ -82,7 +94,10 @@ function OfflineBanner() {
   const { online } = useQueue()
   if (online) return null
   return (
-    <div role="alert" className="flex items-center justify-center gap-2 bg-red-700 px-4 py-3 text-[16px] font-bold text-white">
+    <div
+      role="alert"
+      className="pointer-events-auto flex items-center justify-center gap-2 bg-red-700 px-4 py-3 text-[16px] font-bold text-white shadow-lg"
+    >
       <WifiOff size={18} aria-hidden="true" /> Sem conexão – tentando de novo
     </div>
   )
@@ -96,13 +111,17 @@ function SoundBanner() {
     // Qualquer toque na tela já libera o som; o aviso é só um lembrete.
     const onTouch = () => {
       if (!isAudioReady()) unlockAudio()
-      setTimeout(check, 100)
     }
+    // O aviso some só depois do clique terminar (e nunca no meio do toque): assim o toque que
+    // começou nele não cai no que estava embaixo.
+    const afterClick = () => setTimeout(check, 100)
     check()
     document.addEventListener("pointerdown", onTouch)
+    document.addEventListener("click", afterClick)
     document.addEventListener("visibilitychange", check)
     return () => {
       document.removeEventListener("pointerdown", onTouch)
+      document.removeEventListener("click", afterClick)
       document.removeEventListener("visibilitychange", check)
     }
   }, [])
@@ -112,7 +131,7 @@ function SoundBanner() {
     <button
       type="button"
       onClick={() => unlockAudio()}
-      className="flex min-h-[48px] w-full items-center justify-center gap-2 bg-amber-400 px-4 text-[16px] font-extrabold text-stone-900"
+      className="pointer-events-auto flex min-h-[48px] w-full items-center justify-center gap-2 bg-amber-400 px-4 text-[16px] font-extrabold text-stone-900 shadow-lg"
     >
       <Volume2 size={20} aria-hidden="true" /> Toque para ativar o som
     </button>
