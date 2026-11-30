@@ -3,6 +3,8 @@ import { ValidationError, type OrderInput, type PaymentMethod } from "./types"
 
 const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
 const MAX_QUANTITY = 50
+// Um pastel com mais acréscimos que isso não existe; o limite barra pedidos que gravariam milhões de linhas.
+const MAX_EXTRAS_PER_ITEM = 10
 
 function text(value: unknown): string | null {
   if (typeof value !== "string") return null
@@ -31,7 +33,14 @@ export function parseOrderInput(body: unknown): OrderInput {
       throw new ValidationError(`Quantidade deve ser de 1 a ${MAX_QUANTITY}`)
     }
     const extraIds = item.extraIds ?? []
-    if (!Array.isArray(extraIds) || !extraIds.every(isId)) throw new ValidationError("Acréscimo inválido")
+    if (
+      !Array.isArray(extraIds) ||
+      !extraIds.every(isId) ||
+      extraIds.length > MAX_EXTRAS_PER_ITEM ||
+      new Set(extraIds).size !== extraIds.length
+    ) {
+      throw new ValidationError("Acréscimo inválido")
+    }
     return { productId: item.productId, quantity, extraIds: extraIds as number[] }
   })
 

@@ -7,3 +7,11 @@ test("apara textos e normaliza telefone", () => expect(parseOrderInput({ ...ok, 
 test.each([0, 51, 1.5])("quantidade %s é recusada", (quantity) => expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity, extraIds: [] }] })).toThrow(ValidationError))
 test("pagamento desconhecido é recusado", () => expect(() => parseOrderInput({ ...ok, paymentMethod: "BOLETO" })).toThrow(ValidationError))
 test("itens que não são lista são recusados", () => expect(() => parseOrderInput({ pickup: false, items: "x" })).toThrow(ValidationError))
+test("acréscimo repetido no mesmo pastel é recusado", () => {
+  expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [3, 3] }] })).toThrow("Acréscimo inválido")
+})
+test("mais de 10 acréscimos num pastel é recusado; 10 diferentes passam", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => i + 1)
+  expect(parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: ten }] }).items[0].extraIds).toEqual(ten)
+  expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [...ten, 11] }] })).toThrow("Acréscimo inválido")
+})

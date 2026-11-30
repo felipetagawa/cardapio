@@ -25,7 +25,8 @@ interface CartContextType {
     total: number
 }
 
-const STORAGE_KEY = "cart"
+// "v2": o carrinho guardado pelo site antigo (chave "cart") tem ids de outro cardápio e fica para trás.
+const STORAGE_KEY = "jp_cart_v2"
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 

@@ -108,7 +108,8 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
             cart.flatMap((item) => {
                 const product = productById.get(item.id)
                 if (!product) return []
-                const extras = (item.extras ?? []).flatMap((e) => extraById.get(e.id) ?? [])
+                // Acréscimo guardado num produto que não aceita (doce, bebida) não vai: o servidor recusaria.
+                const extras = product.allowExtras ? (item.extras ?? []).flatMap((e) => extraById.get(e.id) ?? []) : []
                 const unit = product.price + extras.reduce((s, e) => s + e.price, 0)
                 return [{ item, product, extras, lineTotal: unit * item.quantity }]
             }),
@@ -227,7 +228,10 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                 showFormError(data.error ? `Não deu para enviar: ${data.error}` : "Não deu para enviar o pedido. Tente de novo.")
             }
         } catch {
-            showFormError("Sem conexão. Confira a internet e tente de novo.")
+            // A resposta pode ter se perdido depois de o pedido chegar: tentar de novo duplicaria.
+            showFormError(
+                "Não deu para confirmar se o pedido chegou. Ele pode ter chegado: confira no WhatsApp da pastelaria antes de tentar de novo."
+            )
         } finally {
             setSending(false)
         }
@@ -273,6 +277,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                     <CartLine
                         key={line.item.internalId}
                         item={line.item}
+                        name={line.product.name}
                         extras={line.extras}
                         lineTotal={line.lineTotal}
                         allowExtras={line.product.allowExtras && availableExtras.length > 0}
@@ -363,7 +368,8 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             setStreet(filled.street)
                             setNumber(filled.number)
                             setNeighborhood(filled.neighborhood)
-                            setPlace(parsed)
+                            // Número digitado antes, diferente do da sugestão: o ponto da casa não vale.
+                            setPlace(shouldKeepPlace(parsed, filled.number) ? parsed : null)
                         }}
                         placeholder="Rua ou avenida"
                         className={inputClass(!!errors.street)}
@@ -533,6 +539,8 @@ function FieldBox({
 
 interface CartLineProps {
     item: CartItem
+    /** Nome do cadastro atual: é o produto que vai no pedido, não o nome guardado no aparelho. */
+    name: string
     extras: CartExtra[]
     lineTotal: number
     allowExtras: boolean
@@ -542,13 +550,13 @@ interface CartLineProps {
     onUpdateExtras: (internalId: string, extras: CartExtra[]) => void
 }
 
-function CartLine({ item, extras, lineTotal, allowExtras, availableExtras, onQuantity, onRemove, onUpdateExtras }: CartLineProps) {
+function CartLine({ item, name, extras, lineTotal, allowExtras, availableExtras, onQuantity, onRemove, onUpdateExtras }: CartLineProps) {
     const stepper = "w-11 h-11 flex items-center justify-center rounded-lg border border-stone-300 text-stone-800 disabled:opacity-40"
     return (
         <div className="border-b border-stone-200 py-3 last:border-0">
             <div className="flex justify-between gap-3">
                 <div className="min-w-0">
-                    <p className="font-bold">{item.name}</p>
+                    <p className="font-bold">{name}</p>
                     {extras.length > 0 && (
                         <ul className="text-sm text-stone-700 mt-0.5">
                             {extras.map((e) => (
@@ -568,7 +576,7 @@ function CartLine({ item, extras, lineTotal, allowExtras, availableExtras, onQua
                         className={stepper}
                         onClick={() => onQuantity(item.quantity - 1)}
                         disabled={item.quantity <= 1}
-                        aria-label={`Tirar um ${item.name}`}
+                        aria-label={`Tirar um ${name}`}
                     >
                         <Minus size={18} />
                     </button>
@@ -579,7 +587,7 @@ function CartLine({ item, extras, lineTotal, allowExtras, availableExtras, onQua
                         type="button"
                         className={stepper}
                         onClick={() => onQuantity(item.quantity + 1)}
-                        aria-label={`Mais um ${item.name}`}
+                        aria-label={`Mais um ${name}`}
                     >
                         <Plus size={18} />
                     </button>
