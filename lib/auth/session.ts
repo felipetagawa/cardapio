@@ -19,7 +19,8 @@ export async function hmac(secret: string, message: string): Promise<string> {
   return toBase64Url(await crypto.subtle.sign("HMAC", key, encoder.encode(message)))
 }
 
-function sameText(a: string, b: string): boolean {
+/** Compares two strings without stopping at the first difference. */
+export function sameText(a: string, b: string): boolean {
   if (a.length !== b.length) return false
   let diff = 0
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)

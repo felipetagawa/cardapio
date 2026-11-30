@@ -108,6 +108,20 @@ test("5 códigos errados invalidam o código que estava valendo", async () => {
   expect(await prisma.device.count({ where: { name: "Celular da Maria" } })).toBe(0)
 })
 
+test("20 códigos errados ao mesmo tempo: só 5 são conferidos e o código certo já não serve", async () => {
+  await signIn()
+  const code = await newCode()
+  const wrong = code === "000000" ? "111111" : "000000"
+  signOut()
+  const results = await Promise.all(Array.from({ length: 20 }, () => redeem(wrong)))
+  expect(results.every((r) => r.status === 401)).toBe(true)
+  // Cada tentativa segura a linha do código enquanto confere e conta o erro. As 5 primeiras contam;
+  // da 6ª em diante o código já não está valendo e nada é conferido nem contado: fica exatamente 5.
+  expect((await prisma.deviceCode.findFirstOrThrow()).failedAttempts).toBe(5)
+  expect((await redeem(code)).status).toBe(401)
+  expect(await prisma.device.count({ where: { name: "Celular da Maria" } })).toBe(0)
+})
+
 test("código mal digitado avisa e não conta como erro", async () => {
   await signIn()
   await newCode()

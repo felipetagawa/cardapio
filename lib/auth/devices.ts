@@ -5,12 +5,13 @@ import {
   MAX_CODE_ATTEMPTS,
   afterWrongPassword,
   codeExpiresAt,
+  codeUsable,
   generateCode,
   passwordLockMinutesLeft,
   passwordLoginOpen,
   shouldTouchLastSeen,
 } from "./deviceRules"
-import { hashDeviceCode, passwordMatches } from "./session"
+import { hashDeviceCode, passwordMatches, sameText } from "./session"
 
 // Aparelhos liberados para o painel, no banco. As regras puras ficam em deviceRules.ts.
 
@@ -62,26 +63,35 @@ export async function createDeviceCode(deviceName: string, createdByDeviceId: st
   return { code, expiresAt }
 }
 
-const PENDING = (now: Date) => ({ usedAt: null, expiresAt: { gt: now }, failedAttempts: { lt: MAX_CODE_ATTEMPTS } })
+// Conferências de código e de senha rodam uma por vez: cada uma segura a linha (do código ou da
+// configuração) até contar o erro. Assim pedidos chegando juntos não passam do limite de tentativas.
+// A espera de 1 s depois de um erro fica fora daqui (na rota), para nunca dormir segurando a linha.
+const SERIAL_TX = { maxWait: 10_000, timeout: 10_000 }
 
 /**
- * Troca um código pelo aparelho novo. Dois celulares com o mesmo código: o UPDATE condicional
- * (só se ainda não foi usado) deixa passar um só; o outro vê o código já usado.
- * Código errado conta um erro no código que está valendo; com 5 erros ele deixa de valer.
+ * Troca um código pelo aparelho novo. Trava o código que está valendo (achado por "não usado e
+ * com tentativas abaixo do limite", nunca pelo hash), confere, e na mesma transação conta o erro
+ * ou marca como usado e cria o aparelho. Dois celulares com o mesmo código: um só entra.
+ * Com 5 erros o código deixa de valer.
  */
 export async function redeemDeviceCode(code: string, secret: string, now = new Date()): Promise<Device | null> {
   const codeHash = await hashDeviceCode(code, secret)
-  const device = await prisma.$transaction(async (tx) => {
-    const pending = await tx.deviceCode.findFirst({ where: { codeHash, ...PENDING(now) } })
-    if (!pending) return null
-    const claimed = await tx.deviceCode.updateMany({ where: { id: pending.id, ...PENDING(now) }, data: { usedAt: now } })
-    if (claimed.count !== 1) return null
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: number }[]>`
+      SELECT "id" FROM "DeviceCode"
+      WHERE "usedAt" IS NULL AND "failedAttempts" < ${MAX_CODE_ATTEMPTS}
+      ORDER BY "id" DESC LIMIT 1
+      FOR UPDATE`
+    if (locked.length === 0) return null
+    const pending = await tx.deviceCode.findUniqueOrThrow({ where: { id: locked[0].id } })
+    if (!codeUsable(pending, now)) return null
+    if (!sameText(pending.codeHash, codeHash)) {
+      await tx.deviceCode.update({ where: { id: pending.id }, data: { failedAttempts: { increment: 1 } } })
+      return null
+    }
+    await tx.deviceCode.update({ where: { id: pending.id }, data: { usedAt: now } })
     return tx.device.create({ data: { name: pending.deviceName, createdAt: now, lastSeenAt: now } })
-  })
-  if (!device) {
-    await prisma.deviceCode.updateMany({ where: PENDING(now), data: { failedAttempts: { increment: 1 } } })
-  }
-  return device
+  }, SERIAL_TX)
 }
 
 export type PasswordLoginResult =
@@ -92,30 +102,26 @@ export type PasswordLoginResult =
 
 /** Senha do painel: só quando o caminho está aberto e a senha não está bloqueada. */
 export async function loginWithPassword(password: string, deviceName: string, expected: string, secret: string, now = new Date()): Promise<PasswordLoginResult> {
-  if (!(await isPasswordLoginOpen())) return { ok: false, reason: "closed" }
+  // A linha de configuração precisa existir para ser travada.
+  await prisma.$executeRaw`INSERT INTO "StoreSetting" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING`
+  return prisma.$transaction(async (tx): Promise<PasswordLoginResult> => {
+    await tx.$queryRaw`SELECT "id" FROM "StoreSetting" WHERE "id" = 1 FOR UPDATE`
 
-  const setting = await prisma.storeSetting.findUnique({ where: { id: 1 } })
-  const minutes = passwordLockMinutesLeft(setting?.loginLockedUntil ?? null, now)
-  if (minutes > 0) return { ok: false, reason: "locked", minutes }
+    const activeDevices = await tx.device.count({ where: { revokedAt: null } })
+    if (!passwordLoginOpen(activeDevices, process.env.ALLOW_PASSWORD_LOGIN)) return { ok: false, reason: "closed" }
 
-  if (!(await passwordMatches(password, expected, secret))) {
-    const counted = await prisma.storeSetting.upsert({
-      where: { id: 1 },
-      create: { id: 1, loginFailures: 1 },
-      update: { loginFailures: { increment: 1 } },
-    })
-    const next = afterWrongPassword(counted.loginFailures, now)
-    if (next.loginLockedUntil) await prisma.storeSetting.update({ where: { id: 1 }, data: next })
-    return { ok: false, reason: "wrong", lockedNow: next.loginLockedUntil !== null }
-  }
+    const setting = await tx.storeSetting.findUniqueOrThrow({ where: { id: 1 } })
+    const minutes = passwordLockMinutesLeft(setting.loginLockedUntil, now)
+    if (minutes > 0) return { ok: false, reason: "locked", minutes }
 
-  const [device] = await prisma.$transaction([
-    prisma.device.create({ data: { name: deviceName, createdAt: now, lastSeenAt: now } }),
-    prisma.storeSetting.upsert({
-      where: { id: 1 },
-      create: { id: 1 },
-      update: { loginFailures: 0, loginLockedUntil: null },
-    }),
-  ])
-  return { ok: true, device }
+    if (!(await passwordMatches(password, expected, secret))) {
+      const next = afterWrongPassword(setting.loginFailures + 1, now)
+      await tx.storeSetting.update({ where: { id: 1 }, data: next })
+      return { ok: false, reason: "wrong", lockedNow: next.loginLockedUntil !== null }
+    }
+
+    const device = await tx.device.create({ data: { name: deviceName, createdAt: now, lastSeenAt: now } })
+    await tx.storeSetting.update({ where: { id: 1 }, data: { loginFailures: 0, loginLockedUntil: null } })
+    return { ok: true, device }
+  }, SERIAL_TX)
 }
