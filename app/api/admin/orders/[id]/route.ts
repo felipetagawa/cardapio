@@ -2,10 +2,13 @@ import { NextResponse } from "next/server"
 import { parseOrderInput } from "@/lib/orders/input"
 import { getOrder, updateOrder } from "@/lib/orders/service"
 import { parseId, readJson, toErrorResponse } from "@/lib/http"
+import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 type Ctx = { params: { id: string } }
 
 export async function GET(_req: Request, { params }: Ctx) {
+  const denied = await rejectWithoutSession()
+  if (denied) return denied
   try {
     return NextResponse.json({ order: await getOrder(parseId(params.id)) })
   } catch (e) {
@@ -14,6 +17,8 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
+  const denied = await rejectWithoutSession()
+  if (denied) return denied
   try {
     const input = parseOrderInput(await readJson(req))
     return NextResponse.json({ order: await updateOrder(parseId(params.id), input) })

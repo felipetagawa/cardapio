@@ -2,8 +2,11 @@ import { NextResponse } from "next/server"
 import { dispatchOrders } from "@/lib/orders/service"
 import { ValidationError } from "@/lib/orders/types"
 import { readJson, toErrorResponse } from "@/lib/http"
+import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 export async function POST(req: Request) {
+  const denied = await rejectWithoutSession()
+  if (denied) return denied
   try {
     const body = (await readJson(req)) as { orderIds?: unknown } | null
     const ids = body?.orderIds

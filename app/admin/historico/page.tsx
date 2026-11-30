@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/domain/format"
 import type { Stage } from "@/lib/domain/stage"
 import { listHistory } from "@/lib/orders/queue"
 import DateFilter from "../components/DateFilter"
+import { requireSessionPage } from "@/lib/auth/requireSession"
 
 export const dynamic = "force-dynamic"
 
@@ -41,6 +42,7 @@ function dayLabel(day: string) {
 type Search = { from?: string; to?: string }
 
 export default async function HistoryPage({ searchParams }: { searchParams: Search }) {
+  await requireSessionPage("/admin/historico")
   const today = businessDay(new Date())
   const asked = businessDayRange(searchParams.from ?? "", searchParams.to ?? searchParams.from ?? "")
   const from = asked ? searchParams.from! : today

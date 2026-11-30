@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
+    const denied = await rejectWithoutSession()
+    if (denied) return denied
     try {
         const { name, price, description, categoryId } = await req.json()
         const id = parseInt(params.id)
@@ -23,6 +26,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+    const denied = await rejectWithoutSession()
+    if (denied) return denied
     try {
         const id = parseInt(params.id)
 

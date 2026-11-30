@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { applyOrderAction } from "@/lib/orders/service"
 import { ValidationError, type OrderAction } from "@/lib/orders/types"
 import { parseId, readJson, toErrorResponse } from "@/lib/http"
+import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 const ACTIONS: OrderAction[] = [
   "ready", "unready", "dispatch", "undispatch", "deliver", "cancel",
@@ -9,6 +10,8 @@ const ACTIONS: OrderAction[] = [
 ]
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const denied = await rejectWithoutSession()
+  if (denied) return denied
   try {
     const body = (await readJson(req)) as { action?: unknown } | null
     const action = body?.action

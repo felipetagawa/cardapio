@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 export async function GET() {
     try {
@@ -14,6 +15,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+    const denied = await rejectWithoutSession()
+    if (denied) return denied
     try {
         const { name, price, description, categoryId } = await req.json()
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { requireSessionPage } from "@/lib/auth/requireSession"
 import { AdminShell } from "./AdminShell"
 
 export const metadata: Metadata = {
@@ -11,6 +12,8 @@ export const metadata: Metadata = {
   viewport: { width: "device-width", initialScale: 1, viewportFit: "cover" },
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  // Cada página que lê dados confere também (o layout não roda de novo numa navegação).
+  await requireSessionPage("/admin")
   return <AdminShell>{children}</AdminShell>
 }

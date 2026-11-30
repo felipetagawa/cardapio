@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest"
+import { beforeEach, expect, test, vi } from "vitest"
 import prisma from "@/lib/prisma"
 import { POST as create } from "@/app/api/admin/orders/route"
 import { PATCH } from "@/app/api/admin/orders/[id]/route"
@@ -6,10 +6,16 @@ import { POST as act } from "@/app/api/admin/orders/[id]/action/route"
 import { GET as queue } from "@/app/api/admin/queue/route"
 import { PUT as store } from "@/app/api/admin/store/route"
 import { resetOrders } from "./db"
+import { signIn } from "./session"
+
+vi.mock("next/headers", () => import("./session").then((m) => ({ cookies: m.testCookies })))
 
 const json = (method: string, body: unknown) => new Request("http://localhost/x", { method, body: JSON.stringify(body) })
 const item = async () => ({ productId: (await prisma.product.findFirstOrThrow({ where: { name: "Bauru" } })).id, quantity: 1, extraIds: [] })
-beforeEach(resetOrders)
+beforeEach(async () => {
+  await signIn()
+  await resetOrders()
+})
 
 test("lançar, ficar pronto e aparecer na fila", async () => {
   const res = await create(json("POST", { pickup: true, items: [await item()] }))

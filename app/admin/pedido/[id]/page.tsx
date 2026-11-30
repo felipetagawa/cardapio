@@ -6,6 +6,7 @@ import { getOrder } from "@/lib/orders/service"
 import { NotFoundError } from "@/lib/orders/types"
 import { OrderForm } from "../OrderForm"
 import { fromQueueOrder } from "../orderFormState"
+import { requireSessionPage } from "@/lib/auth/requireSession"
 
 export const dynamic = "force-dynamic"
 
@@ -21,6 +22,7 @@ async function findOrder(rawId: string) {
 }
 
 export default async function EditOrderPage({ params }: { params: { id: string } }) {
+  await requireSessionPage(`/admin/pedido/${params.id}`)
   const [order, catalog] = await Promise.all([findOrder(params.id), loadCatalog()])
   if (!order) notFound()
 

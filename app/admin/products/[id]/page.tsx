@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma"
 import ProductForm from "../ProductForm"
 import { notFound } from "next/navigation"
+import { requireSessionPage } from "@/lib/auth/requireSession"
 
 export const revalidate = 0
 
@@ -9,6 +10,7 @@ interface EditProductPageProps {
 }
 
 export default async function EditProductPage({ params }: EditProductPageProps) {
+    await requireSessionPage(`/admin/products/${params.id}`)
     const id = parseInt(params.id)
     if (isNaN(id)) notFound()
 
