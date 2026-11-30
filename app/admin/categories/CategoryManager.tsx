@@ -64,62 +64,62 @@ export default function CategoryManager({ categories }: { categories: Category[]
         }
     }
 
-    return (
-        <div className="max-w-2xl mx-auto">
-            <h2 className="text-2xl font-bold mb-6">Gerenciar Categorias</h2>
+    const field = "min-h-[48px] min-w-0 flex-1 rounded-xl border border-stone-700 bg-stone-950 px-3 text-[17px] text-stone-50 placeholder:text-stone-500"
+    const iconBtn = "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 disabled:opacity-60"
 
-            <div className="bg-white rounded shadow p-4 mb-6">
-                <div className="flex gap-2">
-                    <input
-                        value={newCategoryName}
-                        onChange={e => setNewCategoryName(e.target.value)}
-                        placeholder="Nome da nova categoria..."
-                        className="flex-1 border p-2 rounded"
-                    />
-                    <button
-                        onClick={handleCreate}
-                        disabled={isLoading || !newCategoryName.trim()}
-                        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
-                    >
-                        <Plus size={20} />
-                    </button>
-                </div>
+    return (
+        <div className="flex flex-col gap-4 px-4 py-4">
+            <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Categorias</h1>
+
+            <div className="flex gap-2 rounded-2xl border border-stone-800 bg-stone-900 p-3">
+                <input
+                    value={newCategoryName}
+                    onChange={e => setNewCategoryName(e.target.value)}
+                    placeholder="Nome da nova categoria"
+                    aria-label="Nome da nova categoria"
+                    className={field}
+                />
+                <button
+                    onClick={handleCreate}
+                    disabled={isLoading || !newCategoryName.trim()}
+                    aria-label="Adicionar categoria"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-stone-900 disabled:opacity-60"
+                >
+                    <Plus size={24} strokeWidth={2.8} aria-hidden="true" />
+                </button>
             </div>
 
-            <div className="bg-white rounded shadow divide-y">
+            <ul className="flex flex-col gap-2">
                 {categories.map(cat => (
-                    <div key={cat.id} className="p-4 flex justify-between items-center hover:bg-gray-50">
+                    <li key={cat.id} className="flex items-center justify-between gap-2 rounded-2xl border border-stone-800 bg-stone-900 p-3">
                         {editingId === cat.id ? (
-                            <div className="flex gap-2 flex-1 mr-4">
+                            <div className="flex min-w-0 flex-1 gap-2">
                                 <input
                                     value={editName}
                                     onChange={e => setEditName(e.target.value)}
-                                    className="flex-1 border p-1 rounded"
+                                    aria-label="Novo nome da categoria"
+                                    className={field}
                                     autoFocus
                                 />
-                                <button onClick={handleUpdate} disabled={isLoading} className="text-green-600"><Save size={20} /></button>
-                                <button onClick={() => setEditingId(null)} className="text-gray-500"><X size={20} /></button>
+                                <button onClick={handleUpdate} disabled={isLoading} aria-label="Salvar" className={`${iconBtn} bg-orange-500 text-stone-900`}><Save size={20} aria-hidden="true" /></button>
+                                <button onClick={() => setEditingId(null)} aria-label="Cancelar" className={`${iconBtn} text-stone-300`}><X size={20} aria-hidden="true" /></button>
                             </div>
                         ) : (
-                            <span className="font-medium">{cat.name}</span>
+                            <>
+                                <span className="min-w-0 flex-1 truncate text-[17px] font-bold text-stone-50">{cat.name}</span>
+                                <div className="flex gap-2">
+                                    <button onClick={() => startEdit(cat)} aria-label={`Editar ${cat.name}`} className={`${iconBtn} text-stone-100`}>
+                                        <Edit size={20} aria-hidden="true" />
+                                    </button>
+                                    <button onClick={() => handleDelete(cat.id)} aria-label={`Excluir ${cat.name}`} className={`${iconBtn} text-red-300`}>
+                                        <Trash2 size={20} aria-hidden="true" />
+                                    </button>
+                                </div>
+                            </>
                         )}
-
-                        {editingId !== cat.id && (
-                            <div className="flex gap-2">
-                                <button onClick={() => startEdit(cat)} className="text-blue-600 p-1 hover:bg-blue-50 rounded">
-                                    <Edit size={18} />
-                                </button>
-                                <button
-                                    onClick={() => handleDelete(cat.id)}
-                                    className="text-red-600 p-1 hover:bg-red-50 rounded"
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
-                        )}
-                    </div>
+                    </li>
                 ))}
-            </div>
+            </ul>
         </div>
     )
 }

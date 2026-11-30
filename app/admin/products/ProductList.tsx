@@ -1,9 +1,10 @@
 "use client"
 import Link from "next/link"
 import { Product, Category } from "@prisma/client"
-import { Plus, Edit, Trash2 } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { formatBRL } from "@/lib/domain/format"
 
 type ProductWithCategory = Product & { category: Category | null }
 
@@ -32,69 +33,69 @@ export default function ProductList({ products }: { products: ProductWithCategor
     }
 
     return (
-        <div>
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Produtos</h2>
-                <div className="flex gap-2">
-                    <Link
-                        href="/admin/categories"
-                        className="bg-gray-600 text-white px-4 py-2 rounded text-sm hover:bg-gray-700"
-                    >
-                        Gerenciar Categorias
-                    </Link>
-                    <Link
-                        href="/admin/products/new"
-                        className="bg-green-600 text-white px-4 py-2 rounded text-sm hover:bg-green-700 flex items-center gap-2"
-                    >
-                        <Plus size={16} /> Novo Produto
-                    </Link>
-                </div>
+        <div className="flex flex-col gap-4 px-4 py-4">
+            <div className="flex flex-col gap-0.5">
+                <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Produtos</h1>
+                <span className="text-[13px] font-medium text-stone-400">{products.length} cadastrados</span>
             </div>
 
-            <div className="bg-white rounded shadow overflow-hidden">
-                <table className="w-full text-left">
-                    <thead className="bg-gray-100 border-b">
-                        <tr>
-                            <th className="p-3">Nome</th>
-                            <th className="p-3">Categoria</th>
-                            <th className="p-3">Preço</th>
-                            <th className="p-3">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredProducts.length === 0 ? (
-                            <tr>
-                                <td colSpan={4} className="p-8 text-center text-gray-500">
-                                    {searchTerm ? "Nenhum produto encontrado." : "Nenhum produto cadastrado."}
-                                </td>
-                            </tr>
-                        ) : (
-                            filteredProducts.map(product => (
-                                <tr key={product.id} className="border-b hover:bg-gray-50">
-                                    <td className="p-3 font-medium">{product.name}</td>
-                                    <td className="p-3 text-sm text-gray-600">{product.category?.name || "-"}</td>
-                                    <td className="p-3">R$ {product.price.toFixed(2)}</td>
-                                    <td className="p-3 flex gap-2">
-                                        <Link
-                                            href={`/admin/products/${product.id}`}
-                                            className="bg-blue-100 text-blue-700 p-2 rounded hover:bg-blue-200"
-                                        >
-                                            <Edit size={16} />
-                                        </Link>
-                                        <button
-                                            onClick={() => handleDelete(product.id)}
-                                            disabled={isDeleting}
-                                            className="bg-red-100 text-red-700 p-2 rounded hover:bg-red-200"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
+            <div className="grid grid-cols-2 gap-2">
+                <Link
+                    href="/admin/categories"
+                    className="flex min-h-[56px] items-center justify-center rounded-xl border border-stone-700 px-3 text-center text-[16px] font-bold text-stone-100"
+                >
+                    Categorias
+                </Link>
+                <Link
+                    href="/admin/products/new"
+                    className="flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-[17px] font-extrabold text-stone-900"
+                >
+                    <Plus size={20} strokeWidth={2.8} aria-hidden="true" /> Novo produto
+                </Link>
             </div>
-        </div >
+
+            <input
+                type="search"
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                placeholder="Buscar produto ou categoria"
+                aria-label="Buscar produto ou categoria"
+                className="min-h-[48px] w-full rounded-xl border border-stone-700 bg-stone-900 px-3 text-[17px] text-stone-50 placeholder:text-stone-500"
+            />
+
+            <ul className="flex flex-col gap-2">
+                {filteredProducts.length === 0 ? (
+                    <li className="py-10 text-center text-[17px] text-stone-400">
+                        {searchTerm ? "Nenhum produto encontrado." : "Nenhum produto cadastrado."}
+                    </li>
+                ) : (
+                    filteredProducts.map(product => (
+                        <li key={product.id} className="flex items-center gap-2 rounded-2xl border border-stone-800 bg-stone-900 p-3">
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span className="truncate text-[17px] font-bold text-stone-50">{product.name}</span>
+                                <span className="truncate text-[14px] text-stone-400">
+                                    {product.category?.name || "Sem categoria"} · {formatBRL(product.price)}
+                                </span>
+                            </div>
+                            <Link
+                                href={`/admin/products/${product.id}`}
+                                aria-label={`Editar ${product.name}`}
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 text-stone-100"
+                            >
+                                <Pencil size={20} aria-hidden="true" />
+                            </Link>
+                            <button
+                                onClick={() => handleDelete(product.id)}
+                                disabled={isDeleting}
+                                aria-label={`Excluir ${product.name}`}
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 text-red-300 disabled:opacity-60"
+                            >
+                                <Trash2 size={20} aria-hidden="true" />
+                            </button>
+                        </li>
+                    ))
+                )}
+            </ul>
+        </div>
     )
 }

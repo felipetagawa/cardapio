@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client"
+import prisma from "@/lib/prisma"
 import type { PaymentMethod } from "@/lib/domain/format"
 import type { Stage } from "@/lib/domain/stage"
 import type { QueueOrder } from "./types"
@@ -57,4 +58,19 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
       }
     }),
   }
+}
+
+// Histórico de um período, de todas as etapas, do mais novo para o mais antigo.
+// O total soma só o que foi de fato vendido (entregue ou retirado). `to` fica de fora.
+export async function listHistory(range: { from: Date; to: Date }): Promise<{ orders: QueueOrder[]; total: number; count: number }> {
+  const rows = await prisma.order.findMany({
+    where: { createdAt: { gte: range.from, lt: range.to } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: orderInclude,
+  })
+  const orders = rows.map(toQueueOrder)
+  const cents = orders
+    .filter((o) => o.stage === "DELIVERED" || o.stage === "PICKED_UP")
+    .reduce((sum, o) => sum + Math.round(o.total * 100), 0)
+  return { orders, total: cents / 100, count: orders.length }
 }

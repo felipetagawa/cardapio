@@ -20,9 +20,6 @@ const MORE_LINKS = [
   { href: "/admin/extras", label: "Acréscimos" },
 ]
 
-// Telas antigas, de fundo claro, até a Tarefa 15 passar para o visual escuro.
-const LEGACY_PREFIXES = ["/admin/products", "/admin/categories", "/admin/extras", "/admin/orders"]
-
 // Aviso que uma tela deixa para a Fila mostrar ("Pedido #23 na fila · Desfazer"). Fica no estado
 // do painel, e não na URL, para não voltar a aparecer quando a página recarrega.
 export type Notice = { key: number; message: string; undoOrderId: number | null; expiresAt: number }
@@ -54,7 +51,6 @@ function NoticeProvider({ children }: { children: React.ReactNode }) {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/admin"
-  const legacy = LEGACY_PREFIXES.some((p) => pathname.startsWith(p))
   // Lançar/editar tem a própria barra de baixo (total e "Mandar pra fila") e a seta de voltar.
   const orderForm = pathname.startsWith("/admin/pedido")
 
@@ -73,11 +69,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <OfflineBanner />
             <SoundBanner />
           </div>
-          {legacy ? (
-            <div className="min-h-screen bg-gray-100 p-4 text-gray-900">{children}</div>
-          ) : (
-            <div className="mx-auto max-w-xl">{children}</div>
-          )}
+          <div className="mx-auto max-w-xl">{children}</div>
           {/* Espaço do PrintAgent (Tarefa 14): só monta quando PRINTING_ENABLED for true. */}
           {!orderForm && <BottomNav pathname={pathname} />}
         </div>

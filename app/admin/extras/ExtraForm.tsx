@@ -62,59 +62,53 @@ export function ExtraForm({ initialData, onSuccess, onCancel }: ExtraFormProps) 
         }
     }
 
+    const label = "flex flex-col gap-1.5 text-[14px] font-bold text-stone-300"
+    const field = "min-h-[48px] w-full rounded-xl border border-stone-700 bg-stone-900 px-3 text-[17px] font-normal text-stone-50 placeholder:text-stone-500"
+
     return (
-        <form onSubmit={handleSubmit} className="bg-white p-6 rounded shadow-md max-w-lg mx-auto">
-            <h2 className="text-xl font-bold mb-4">{initialData ? "Editar" : "Novo"} Acréscimo</h2>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <h2 className="text-[24px] font-extrabold leading-tight">{initialData ? "Editar" : "Novo"} acréscimo</h2>
 
-            <div className="mb-4">
-                <label className="block text-sm font-bold mb-1">Nome</label>
-                <input
-                    className="w-full border p-2 rounded"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    required
-                />
-            </div>
+            <label className={label}>
+                Nome
+                <input className={field} value={name} onChange={e => setName(e.target.value)} required />
+            </label>
 
-            <div className="mb-4">
-                <label className="block text-sm font-bold mb-1">Preço (R$)</label>
+            <label className={label}>
+                Preço (R$)
                 <input
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
-                    className="w-full border p-2 rounded"
+                    className={field}
                     value={price}
                     onChange={e => setPrice(e.target.value)}
                     required
                 />
-            </div>
+            </label>
 
-            <div className="mb-4">
-                <label className="block text-sm font-bold mb-1">Descrição</label>
-                <input
-                    className="w-full border p-2 rounded"
-                    value={description}
-                    onChange={e => setDescription(e.target.value)}
-                />
-            </div>
+            <label className={label}>
+                Descrição
+                <input className={field} value={description} onChange={e => setDescription(e.target.value)} />
+            </label>
 
-            <div className="mb-4">
-                <label className="block text-sm font-bold mb-1">Categoria</label>
-                <select
-                    className="w-full border p-2 rounded"
-                    value={categoryId}
-                    onChange={e => setCategoryId(e.target.value)}
-                    required
-                >
+            <label className={label}>
+                Categoria
+                <select className={field} value={categoryId} onChange={e => setCategoryId(e.target.value)} required>
                     <option value="">Selecione...</option>
                     {categories.map(cat => (
                         <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                 </select>
-            </div>
+            </label>
 
-            <div className="flex gap-2 justify-end">
-                <button type="button" onClick={onCancel} className="px-4 py-2 text-gray-600">Cancelar</button>
-                <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded">Salvar</button>
+            <div className="grid grid-cols-2 gap-2 pt-2">
+                <button type="button" onClick={onCancel} className="min-h-[56px] rounded-xl border border-stone-700 text-[17px] font-bold text-stone-100">
+                    Cancelar
+                </button>
+                <button type="submit" className="min-h-[56px] rounded-xl bg-orange-500 text-[17px] font-extrabold text-stone-900">
+                    Salvar
+                </button>
             </div>
         </form>
     )

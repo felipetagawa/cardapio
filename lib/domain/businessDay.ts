@@ -12,3 +12,19 @@ const formatter = new Intl.DateTimeFormat("en-CA", {
 export function businessDay(at: Date): string {
   return formatter.format(new Date(at.getTime() - DAY_STARTS_AT_HOURS * 60 * 60 * 1000))
 }
+
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+// Intervalo [from, to) que cobre os dias de trabalho de `first` a `last` (AAAA-MM-DD):
+// das 6h do primeiro até as 6h do dia seguinte ao último. O Brasil não tem horário de verão
+// desde 2019, então o fuso de São Paulo é sempre -03:00. Data inválida ou invertida: null.
+export function businessDayRange(first: string, last: string = first): { from: Date; to: Date } | null {
+  const a = DAY_PATTERN.exec(first)
+  const b = DAY_PATTERN.exec(last)
+  if (!a || !b || last < first) return null
+  const next = new Date(Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3]) + 1)).toISOString().slice(0, 10)
+  const from = new Date(`${first}T0${DAY_STARTS_AT_HOURS}:00:00-03:00`)
+  const to = new Date(`${next}T0${DAY_STARTS_AT_HOURS}:00:00-03:00`)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null
+  return { from, to }
+}

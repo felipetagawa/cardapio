@@ -10,6 +10,16 @@ interface ProductFormProps {
     product?: Product
 }
 
+const GRID_COLUMNS = [
+    { value: "0", label: "0 · Puro" },
+    { value: "1", label: "1 · c/ Mussarela" },
+    { value: "2", label: "2 · c/ Cheddar" },
+    { value: "3", label: "3 · c/ Catupiry" }
+]
+
+const label = "flex flex-col gap-1.5 text-[14px] font-bold text-stone-300"
+const field = "min-h-[48px] w-full rounded-xl border border-stone-700 bg-stone-900 px-3 text-[17px] font-normal text-stone-50 placeholder:text-stone-500"
+
 export default function ProductForm({ categories, product }: ProductFormProps) {
     const router = useRouter()
     const isEditing = !!product
@@ -19,7 +29,9 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
         name: product?.name || "",
         description: product?.description || "",
         price: product?.price?.toString() || "",
-        categoryId: product?.categoryId?.toString() || ""
+        categoryId: product?.categoryId?.toString() || "",
+        gridRow: product?.gridRow || "",
+        gridCol: product?.gridCol?.toString() || ""
     })
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -54,55 +66,56 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
     }
 
     return (
-        <div className="max-w-2xl mx-auto">
-            <Link href="/admin/products" className="flex items-center gap-2 text-gray-500 mb-6 hover:text-gray-700">
-                <ArrowLeft size={20} /> Voltar
+        <div className="flex flex-col gap-4 px-4 py-4">
+            <Link href="/admin/products" className="flex min-h-[44px] items-center gap-2 self-start text-[16px] font-bold text-stone-300">
+                <ArrowLeft size={20} aria-hidden="true" /> Voltar
             </Link>
 
-            <h2 className="text-2xl font-bold mb-6">{isEditing ? "Editar Produto" : "Novo Produto"}</h2>
+            <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{isEditing ? "Editar produto" : "Novo produto"}</h1>
 
-            <form onSubmit={handleSubmit} className="bg-white rounded shadow p-6 space-y-4">
-                <div>
-                    <label className="block mb-1 font-medium">Nome do Produto</label>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <label className={label}>
+                    Nome do produto
                     <input
                         required
                         value={formData.name}
                         onChange={e => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full border p-2 rounded"
+                        className={field}
                         placeholder="Ex: Pastel de Carne"
                     />
-                </div>
+                </label>
 
-                <div>
-                    <label className="block mb-1 font-medium">Descrição</label>
+                <label className={label}>
+                    Descrição
                     <textarea
                         value={formData.description}
                         onChange={e => setFormData({ ...formData, description: e.target.value })}
-                        className="w-full border p-2 rounded h-24"
+                        className={`${field} min-h-[96px] py-3`}
                         placeholder="Ingredientes, detalhes..."
                     />
-                </div>
+                </label>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block mb-1 font-medium">Preço (R$)</label>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className={label}>
+                        Preço (R$)
                         <input
                             required
                             type="number"
+                            inputMode="decimal"
                             step="0.01"
                             value={formData.price}
                             onChange={e => setFormData({ ...formData, price: e.target.value })}
-                            className="w-full border p-2 rounded"
+                            className={field}
                             placeholder="0.00"
                         />
-                    </div>
-                    <div>
-                        <label className="block mb-1 font-medium">Categoria</label>
+                    </label>
+                    <label className={label}>
+                        Categoria
                         <select
                             required
                             value={formData.categoryId}
                             onChange={e => setFormData({ ...formData, categoryId: e.target.value })}
-                            className="w-full border p-2 rounded"
+                            className={field}
                         >
                             <option value="">Selecione...</option>
                             {categories.map(cat => (
@@ -111,15 +124,42 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
                                 </option>
                             ))}
                         </select>
-                    </div>
+                    </label>
                 </div>
+
+                <fieldset className="flex flex-col gap-3 rounded-2xl border border-stone-800 bg-stone-900 p-3.5">
+                    <legend className="px-1 text-[13px] font-bold uppercase tracking-wider text-stone-400">Grade do Lançar</legend>
+                    <p className="text-[14px] text-stone-400">Deixe em branco se o produto não entra na grade de sabores.</p>
+                    <label className={label}>
+                        Linha (recheio)
+                        <input
+                            value={formData.gridRow}
+                            onChange={e => setFormData({ ...formData, gridRow: e.target.value })}
+                            className={field}
+                            placeholder="Ex: Carne moída"
+                        />
+                    </label>
+                    <label className={label}>
+                        Coluna (versão)
+                        <select
+                            value={formData.gridCol}
+                            onChange={e => setFormData({ ...formData, gridCol: e.target.value })}
+                            className={field}
+                        >
+                            <option value="">Sem coluna</option>
+                            {GRID_COLUMNS.map(c => (
+                                <option key={c.value} value={c.value}>{c.label}</option>
+                            ))}
+                        </select>
+                    </label>
+                </fieldset>
 
                 <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-green-600 text-white font-bold py-3 rounded hover:bg-green-700 disabled:opacity-50 mt-6"
+                    className="mt-2 min-h-[56px] w-full rounded-2xl bg-orange-500 text-[19px] font-extrabold text-stone-900 disabled:opacity-60"
                 >
-                    {isEditing ? "Salvar Alterações" : "Criar Produto"}
+                    {isEditing ? "Salvar alterações" : "Criar produto"}
                 </button>
             </form>
         </div>

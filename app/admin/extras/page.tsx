@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react"
 import { ExtraForm } from "./ExtraForm"
 import { Extra, Category } from "@prisma/client"
-import { Trash, Edit } from "lucide-react"
+import { Trash, Edit, Plus } from "lucide-react"
+import { formatBRL } from "@/lib/domain/format"
 import { toast } from "react-toastify"
 
 type ExtraWithCategory = Extra & { category: Category | null }
@@ -56,17 +57,7 @@ export default function ExtrasPage() {
     }
 
     return (
-        <div>
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Gerenciar Acréscimos</h2>
-                <button
-                    onClick={handleCreate}
-                    className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                >
-                    Novo Acréscimo
-                </button>
-            </div>
-
+        <div className="flex flex-col gap-4 px-4 py-4">
             {isFormOpen ? (
                 <ExtraForm
                     initialData={editingExtra}
@@ -74,53 +65,46 @@ export default function ExtrasPage() {
                     onCancel={() => setIsFormOpen(false)}
                 />
             ) : (
-                <div className="bg-white rounded shadow overflow-hidden">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-50 border-b">
-                            <tr>
-                                <th className="p-4 font-bold">Nome</th>
-                                <th className="p-4 font-bold">Preço</th>
-                                <th className="p-4 font-bold">Categoria</th>
-                                <th className="p-4 font-bold text-right">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {extras.map(extra => (
-                                <tr key={extra.id} className="border-b last:border-0 hover:bg-gray-50">
-                                    <td className="p-4">{extra.name}</td>
-                                    <td className="p-4">R$ {extra.price.toFixed(2)}</td>
-                                    <td className="p-4">
-                                        <span className="bg-gray-200 px-2 py-1 rounded text-sm">
-                                            {extra.category?.name || "Sem Categoria"}
-                                        </span>
-                                    </td>
-                                    <td className="p-4 flex gap-2 justify-end">
-                                        <button
-                                            onClick={() => handleEdit(extra)}
-                                            className="text-blue-600 hover:text-blue-800 p-1"
-                                        >
-                                            <Edit size={18} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(extra.id)}
-                                            className="text-red-600 hover:text-red-800 p-1"
-                                        >
-                                            <Trash size={18} />
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
+                <>
+                    <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Acréscimos</h1>
+                    <button
+                        onClick={handleCreate}
+                        className="flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-orange-500 text-[17px] font-extrabold text-stone-900"
+                    >
+                        <Plus size={20} strokeWidth={2.8} aria-hidden="true" /> Novo acréscimo
+                    </button>
 
-                            {extras.length === 0 && (
-                                <tr>
-                                    <td colSpan={4} className="p-8 text-center text-gray-500">
-                                        Nenhum acréscimo cadastrado.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                    <ul className="flex flex-col gap-2">
+                        {extras.map(extra => (
+                            <li key={extra.id} className="flex items-center gap-2 rounded-2xl border border-stone-800 bg-stone-900 p-3">
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <span className="truncate text-[17px] font-bold text-stone-50">{extra.name}</span>
+                                    <span className="truncate text-[14px] text-stone-400">
+                                        {extra.category?.name || "Sem categoria"} · {formatBRL(extra.price)}
+                                    </span>
+                                </div>
+                                <button
+                                    onClick={() => handleEdit(extra)}
+                                    aria-label={`Editar ${extra.name}`}
+                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 text-stone-100"
+                                >
+                                    <Edit size={20} aria-hidden="true" />
+                                </button>
+                                <button
+                                    onClick={() => handleDelete(extra.id)}
+                                    aria-label={`Excluir ${extra.name}`}
+                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 text-red-300"
+                                >
+                                    <Trash size={20} aria-hidden="true" />
+                                </button>
+                            </li>
+                        ))}
+
+                        {extras.length === 0 && (
+                            <li className="py-10 text-center text-[17px] text-stone-400">Nenhum acréscimo cadastrado.</li>
+                        )}
+                    </ul>
+                </>
             )}
         </div>
     )

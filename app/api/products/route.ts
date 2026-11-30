@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { parseProductGrid } from "@/lib/domain/productGrid"
 
 export async function POST(req: Request) {
     try {
         const body = await req.json()
         const { name, description, price, categoryId } = body
+        const grid = parseProductGrid(body)
 
         const product = await prisma.product.create({
             data: {
                 name,
                 description,
                 price,
-                categoryId
+                categoryId,
+                ...grid
             }
         })
         return NextResponse.json(product)

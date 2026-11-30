@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { parseProductGrid } from "@/lib/domain/productGrid"
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
     try {
         const body = await req.json()
         const { name, description, price, categoryId } = body
+        const grid = parseProductGrid(body)
 
         const product = await prisma.product.update({
             where: { id: parseInt(params.id) },
@@ -12,7 +14,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
                 name,
                 description,
                 price,
-                categoryId
+                categoryId,
+                ...grid
             }
         })
         return NextResponse.json(product)
