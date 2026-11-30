@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma"
+import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { TIME_ZONE } from "@/lib/config"
 import { businessDay } from "@/lib/domain/businessDay"
 import { ValidationError } from "@/lib/orders/types"
@@ -72,7 +72,7 @@ export async function printerAction(
       await prisma.$transaction(async (tx) => {
         const open = await tx.printJob.findFirst({ where: { kind: "TEST", status: { in: ["PENDING", "PRINTING"] } } })
         if (!open) await createJob(tx, { orderId: null, businessDay: businessDay(now), kind: "TEST", manual: true, now })
-      })
+      }, TX_OPTIONS)
       return { ok: true }
     case "autoPrint":
       if (typeof value !== "boolean") throw new ValidationError("Informe ligado ou desligado")
@@ -83,7 +83,7 @@ export async function printerAction(
         await tx.printStation.deleteMany()
         const pending = await tx.printJob.findMany({ where: { status: "PENDING" }, select: { id: true } })
         for (const { id } of pending) await closeJob(tx, id, "DISCARDED", now, "estação removida", "PENDING")
-      })
+      }, TX_OPTIONS)
       return { ok: true }
   }
 }

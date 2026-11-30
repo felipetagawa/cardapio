@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto"
 import type { PrintJobKind, PrintStation, Prisma } from "@prisma/client"
-import prisma from "@/lib/prisma"
+import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { hashDeviceCode } from "@/lib/auth/session"
 import { businessDay } from "@/lib/domain/businessDay"
 import { getStoreOpen } from "@/lib/orders/service"
@@ -91,7 +91,7 @@ export async function pairStation(
     await tx.storeSetting.update({ where: { id: 1 }, data: NO_CODE })
     const firmware = info.firmware?.slice(0, FIRMWARE_MAX_LEN) ?? null
     return tx.printStation.create({ data: { tokenHash: hashToken(token), firmware, createdAt: now } })
-  })
+  }, TX_OPTIONS)
   if (!station) throw new PairingError()
   return { stationId: station.id, token }
 }
@@ -235,7 +235,7 @@ async function applyResult({ jobId, outcome, detail }: PollResult, now: Date): P
         })
       }
     }
-  })
+  }, TX_OPTIONS)
 }
 
 /**
@@ -284,7 +284,7 @@ export async function pollStation(station: PrintStation, req: PollRequest, origi
   for (const result of req.results ?? []) await applyResult(result, now)
   await housekeeping(now)
   await heartbeat(station, req, now)
-  const job = req.wantJob ? await prisma.$transaction((tx) => claimJob(tx, station.id, now)) : null
+  const job = req.wantJob ? await prisma.$transaction((tx) => claimJob(tx, station.id, now), TX_OPTIONS) : null
 
   const [storeOpen, active] = await Promise.all([
     getStoreOpen(),

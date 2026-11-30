@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import { Bike, History, ListOrdered, LogOut, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
+import { Bike, History, ListOrdered, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
 import { PrinterBanner } from "./PrinterBanner"
 import { QueueProvider, useQueue } from "./QueueProvider"
 import { isAudioReady, unlockAudio } from "./chime"
@@ -20,6 +20,7 @@ const MORE_LINKS = [
   { href: "/admin/categories", label: "Categorias" },
   { href: "/admin/extras", label: "Acréscimos" },
   { href: "/admin/impressora", label: "Impressora" },
+  { href: "/admin/aparelhos", label: "Aparelhos" },
 ]
 
 // Aviso que uma tela deixa para a Fila mostrar ("Pedido #23 na fila · Desfazer"). Fica no estado
@@ -187,18 +188,8 @@ function BottomNav({ pathname }: { pathname: string }) {
 }
 
 function MoreSheet({ onClose }: { onClose: () => void }) {
-  const router = useRouter()
-  const [leaving, setLeaving] = useState(false)
-
-  const logout = async () => {
-    setLeaving(true)
-    try {
-      await fetch("/api/logout", { method: "POST" })
-    } finally {
-      router.push("/login")
-    }
-  }
-
+  // Sem "Sair do painel": sair agora remove o aparelho, e ele só volta com um código novo.
+  // Quem quiser tirar este celular do painel faz isso em Aparelhos, com aviso.
   return (
     <div className="fixed inset-0 z-[35]" onClick={onClose}>
       <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
@@ -224,15 +215,6 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
             {l.label}
           </Link>
         ))}
-        <button
-          type="button"
-          role="menuitem"
-          onClick={logout}
-          disabled={leaving}
-          className="mt-2 flex min-h-[56px] items-center gap-2 rounded-xl border border-stone-700 px-4 text-[18px] font-bold text-red-300 disabled:opacity-60"
-        >
-          <LogOut size={20} aria-hidden="true" /> {leaving ? "Saindo…" : "Sair do painel"}
-        </button>
       </div>
     </div>
   )

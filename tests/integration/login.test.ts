@@ -83,6 +83,21 @@ test("5 senhas erradas seguidas bloqueiam a senha por 15 minutos", async () => {
   expect(minutes).toBeGreaterThan(14.9)
   expect(minutes).toBeLessThanOrEqual(15)
 })
+test("20 senhas erradas ao mesmo tempo: só 5 são conferidas e a senha certa fica bloqueada", async () => {
+  const results = await Promise.all(Array.from({ length: 20 }, () => withPassword("errada")))
+  // Uma por vez: as 5 primeiras são conferidas (a 5ª bloqueia); as outras 15 já encontram o bloqueio.
+  expect(results.map((r) => r.status).sort()).toEqual([...Array(5).fill(401), ...Array(15).fill(429)])
+  const right = await withPassword("teste123")
+  expect([right.status, (await right.json()).error]).toEqual([429, "Senha bloqueada por muitas tentativas. Tente de novo em 15 min."])
+  expect(await prisma.device.count()).toBe(0)
+  expect(await prisma.storeSetting.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject({ loginFailures: 0 })
+})
+test("primeira senha errada sem a linha de configuração ainda criada, várias ao mesmo tempo", async () => {
+  const results = await Promise.all(Array.from({ length: 3 }, () => withPassword("errada")))
+  expect(results.map((r) => r.status)).toEqual([401, 401, 401])
+  expect((await prisma.storeSetting.findUniqueOrThrow({ where: { id: 1 } })).loginFailures).toBe(3)
+})
+
 test("passado o bloqueio, a senha certa entra e zera a conta", async () => {
   await prisma.storeSetting.create({ data: { id: 1, loginFailures: 0, loginLockedUntil: new Date(Date.now() - 1000) } })
   expect((await withPassword("teste123")).status).toBe(200)
