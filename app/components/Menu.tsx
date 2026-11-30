@@ -1,110 +1,111 @@
 "use client"
 
-import { Product, Category, Extra } from "@prisma/client"
 import { useState } from "react"
 import { ChevronDown, ChevronUp } from "lucide-react"
+import type { CatalogProduct } from "@/lib/catalog"
+import { matchesQuery } from "@/lib/domain/search"
 import { ProductItem } from "./ProductItem"
 
-type ProductWithCategory = Product & { category: Category | null }
-type ExtraWithCategory = Extra & { category: Category | null }
+// Pastéis primeiro, bebidas no fim. Categoria nova (fora da lista) entra depois, na ordem do cadastro.
+const CATEGORY_ORDER = ["salgados", "especial", "gourmet", "doce", "bebidas"]
 
-interface MenuProps {
-    products: ProductWithCategory[]
-    extras: ExtraWithCategory[]
+type Category = { slug: string; name: string; items: CatalogProduct[] }
+
+function groupByCategory(products: CatalogProduct[]): Category[] {
+    const groups: Category[] = []
+    for (const product of products) {
+        let group = groups.find((g) => g.slug === product.categorySlug)
+        if (!group) {
+            group = { slug: product.categorySlug, name: product.categoryName, items: [] }
+            groups.push(group)
+        }
+        group.items.push(product)
+    }
+    const rank = (slug: string) => {
+        const i = CATEGORY_ORDER.indexOf(slug)
+        return i === -1 ? CATEGORY_ORDER.length : i
+    }
+    return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g.slug) - rank(b.g.slug) || a.i - b.i).map(({ g }) => g)
 }
 
-export function Menu({ products, extras }: MenuProps) {
+interface MenuProps {
+    products: CatalogProduct[]
+    storeOpen: boolean
+}
+
+export function Menu({ products, storeOpen }: MenuProps) {
     const [searchTerm, setSearchTerm] = useState("")
-
-    // Filter products based on search term
-    const filteredProducts = products.filter(product => {
-        if (!searchTerm) return true
-        const term = searchTerm.toLowerCase()
-        return (
-            product.name.toLowerCase().includes(term) ||
-            product.description?.toLowerCase().includes(term) ||
-            product.category?.name.toLowerCase().includes(term)
-        )
-    })
-
-    // Group filtered products by category
-    const categories = filteredProducts.reduce((acc, product) => {
-        // Handle potential missing category relation safely
-        const catName = product.category?.name || "Sem Categoria"
-
-        if (!acc[catName]) {
-            acc[catName] = []
-        }
-        acc[catName].push(product)
-        return acc
-    }, {} as Record<string, ProductWithCategory[]>)
+    const searching = searchTerm.trim() !== ""
+    const categories = groupByCategory(searching ? products.filter((p) => matchesQuery(p.name, searchTerm)) : products)
+    const firstSlug = groupByCategory(products)[0]?.slug
 
     return (
-        <div id="menu" className="max-w-4xl mx-auto px-4 mb-16">
-            <h2 className="text-2xl md:text-3xl font-bold text-center mt-9 mb-6 text-stone-200 drop-shadow-sm uppercase tracking-wide">
-                Conheça nosso menu
+        <div id="menu" className="max-w-4xl mx-auto px-4 mb-8">
+            <h2 className="text-xl md:text-3xl font-bold text-center mt-6 mb-4 text-stone-200 uppercase tracking-wide">
+                Cardápio
             </h2>
 
-            {/* Search Input */}
-            <div className="mb-8 max-w-md mx-auto relative">
+            <div className="mb-6 max-w-md mx-auto">
+                <label htmlFor="menu-search" className="sr-only">
+                    Buscar no cardápio
+                </label>
                 <input
-                    type="text"
-                    placeholder="Buscar item..."
+                    id="menu-search"
+                    type="search"
+                    placeholder="Buscar: frango, queijo, coca..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full p-3 rounded-full border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-900 shadow-sm"
+                    className="w-full min-h-[48px] px-4 rounded-full border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-900 text-base shadow-sm"
                 />
             </div>
 
-            {Object.keys(categories).length === 0 && (
-                <div className="text-center text-stone-400 py-8">
-                    Nenhum produto encontrado.
-                </div>
-            )}
+            {categories.length === 0 && <div className="text-center text-stone-400 py-8">Nenhum produto encontrado.</div>}
 
-            {Object.entries(categories).map(([category, items]) => {
-                return (
-                    <CategorySection
-                        key={category}
-                        title={category}
-                        items={items}
-                        extras={extras} // Pass ALL extras to each category
-                        forceOpen={!!searchTerm} // Auto open if searching
-                    />
-                )
-            })}
+            {categories.map((category) => (
+                <CategorySection
+                    key={category.slug}
+                    title={category.name}
+                    items={category.items}
+                    defaultOpen={category.slug === firstSlug}
+                    forceOpen={searching}
+                    storeOpen={storeOpen}
+                />
+            ))}
         </div>
     )
 }
 
-function CategorySection({ title, items, extras, forceOpen }: { title: string, items: ProductWithCategory[], extras: ExtraWithCategory[], forceOpen?: boolean }) {
-    const [isOpen, setIsOpen] = useState(forceOpen || false) // Default closed as per legacy "hidden" or open? Legacy had "hidden" initially except maybe first? No, default hidden.
+interface CategorySectionProps {
+    title: string
+    items: CatalogProduct[]
+    defaultOpen: boolean
+    forceOpen: boolean
+    storeOpen: boolean
+}
 
-    // Sync open state if forceOpen changes (e.g. user starts searching)
-    if (forceOpen && !isOpen) {
-        setIsOpen(true)
-    }
-
-    // NOTE: User might prefer all open or all closed. Legacy had them starting hidden? 
-    // "category-content mt-4 hidden" -> yes, native HTML was hidden.
+function CategorySection({ title, items, defaultOpen, forceOpen, storeOpen }: CategorySectionProps) {
+    const [isOpen, setIsOpen] = useState(defaultOpen)
+    const open = forceOpen || isOpen
 
     return (
-        <div className="mb-6 border-b border-stone-700 pb-2">
+        <section className="mb-4 border-b border-stone-700 pb-2">
             <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="w-full flex justify-between items-center text-xl font-bold py-2 text-stone-300 hover:text-white transition-colors"
+                type="button"
+                onClick={() => setIsOpen(!open)}
+                aria-expanded={open}
+                className="w-full min-h-[48px] flex justify-between items-center text-xl font-bold py-2 text-stone-300 hover:text-white transition-colors"
             >
                 {title}
-                {isOpen ? <ChevronUp /> : <ChevronDown />}
+                {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
             </button>
 
-            {isOpen && (
-                <div className="mt-4 animate-fadeIn">
-                    {items.map(product => (
-                        <ProductItem key={product.id} product={product} extras={extras} />
+            {open && (
+                <div className="mt-3">
+                    {items.map((product) => (
+                        <ProductItem key={product.id} product={product} canAdd={storeOpen} />
                     ))}
                 </div>
             )}
-        </div>
+        </section>
     )
 }

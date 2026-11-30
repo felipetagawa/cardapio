@@ -1,24 +1,26 @@
-import prisma from "@/lib/prisma"
+import { loadCatalog } from "@/lib/catalog"
+import { getStoreOpen } from "@/lib/orders/service"
+import { Header } from "../components/Header"
 import { Menu } from "../components/Menu"
 import { Footer } from "../components/Footer"
 
-// Revalidate every 60 seconds (SSG with ISR) or use dynamic rendering?
-// Since prices change rarely, 60s is fine. Or 0 for dev.
-export const revalidate = 0
+// Loja aberta/fechada e preços mudam a qualquer hora: sempre buscar na hora.
+export const dynamic = "force-dynamic"
 
 export default async function Home() {
-  const products = await prisma.product.findMany({
-    include: { category: true }
-  })
-
-  const extras = await prisma.extra.findMany({
-    include: { category: true }
-  })
+  const [{ products }, storeOpen] = await Promise.all([loadCatalog(), getStoreOpen()])
 
   return (
-    <main className="min-h-screen">
-      <Menu products={products} extras={extras} />
-      <Footer />
+    <main className={`min-h-screen ${storeOpen ? "pb-24" : "pb-8"}`}>
+      <Header />
+      {!storeOpen && (
+        <div role="status" className="bg-red-600 text-white text-center font-bold text-lg px-4 py-3">
+          Fechado agora
+          <span className="block text-sm font-medium">Dá para ver o cardápio, mas os pedidos estão pausados.</span>
+        </div>
+      )}
+      <Menu products={products} storeOpen={storeOpen} />
+      {storeOpen && <Footer />}
     </main>
   )
 }

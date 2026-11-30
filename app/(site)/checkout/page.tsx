@@ -1,16 +1,18 @@
-import prisma from "@/lib/prisma"
+import { loadCatalog } from "@/lib/catalog"
+import { getStoreOpen } from "@/lib/orders/service"
 import { CheckoutClient } from "../../components/CheckoutClient"
 
-export default async function Checkout() {
-    // Fetch all extras for checkout selection
-    const extras = await prisma.extra.findMany({
-        select: {
-            id: true,
-            name: true,
-            price: true,
-            description: true
-        }
-    })
+// Loja aberta/fechada e preços mudam a qualquer hora: sempre buscar na hora.
+export const dynamic = "force-dynamic"
 
-    return <CheckoutClient availableExtras={extras} />
+export default async function Checkout() {
+    const [{ products, extras }, storeOpen] = await Promise.all([loadCatalog(), getStoreOpen()])
+
+    return (
+        <CheckoutClient
+            products={products.map((p) => ({ id: p.id, name: p.name, price: p.price, allowExtras: p.allowExtras }))}
+            availableExtras={extras}
+            storeOpen={storeOpen}
+        />
+    )
 }

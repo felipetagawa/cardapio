@@ -1,242 +1,659 @@
 "use client"
 
-import { useCart } from "../context/CartContext"
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { toast } from "react-toastify"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { toast } from "react-toastify"
+import { ArrowLeft, CheckCircle2, Minus, Plus, Trash2 } from "lucide-react"
+import { useCart, type CartExtra, type CartItem } from "../context/CartContext"
 import AddressAutocomplete from "./AddressAutocomplete"
 import { CheckoutExtras } from "./CheckoutExtras"
+import { SHOP_WHATSAPP } from "@/lib/config"
+import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
+import { priceOrder } from "@/lib/domain/pricing"
+import { normalizePhoneBR, waLink } from "@/lib/domain/whatsapp"
+import type { ParsedAddress } from "@/lib/maps/parsePlace"
+
+export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean }
 
 interface CheckoutClientProps {
-    availableExtras: { id: number; name: string; price: number; description?: string | null }[]
+    products: CheckoutProduct[]
+    availableExtras: CartExtra[]
+    storeOpen: boolean
 }
 
-export function CheckoutClient({ availableExtras }: CheckoutClientProps) {
-    const { cart, total, clearCart, updateItemExtras } = useCart()
-    const [address, setAddress] = useState("")
-    const [number, setNumber] = useState("")
-    const [complement, setComplement] = useState("")
+// Confirmação do último pedido: volta a aparecer se o cliente recarregar ou voltar do WhatsApp.
+const LAST_ORDER_KEY = "jp_last_order"
+
+type LastOrder = {
+    number: number
+    items: { name: string; quantity: number; extras: string[]; lineTotal: number }[]
+    subtotal: number
+    deliveryFee: number
+    total: number
+    address: string | null
+    neighborhood: string | null
+    paymentMethod: PaymentMethod | null
+    changeFor: number | null
+    message: string
+}
+
+type Field = "name" | "phone" | "street" | "paymentMethod" | "changeFor"
+const FIELD_ORDER: Field[] = ["name", "phone", "street", "paymentMethod", "changeFor"]
+type Errors = Partial<Record<Field, string>>
+
+const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
+
+const inputClass = (invalid: boolean) =>
+    `w-full min-h-[48px] border rounded-lg px-3 text-base text-stone-900 bg-white placeholder:text-stone-400 focus:outline-none focus:ring-2 ${invalid ? "border-red-500 focus:ring-red-500" : "border-stone-300 focus:ring-orange-500"}`
+
+// Aceita "50", "50,00", "R$ 50" ou "1.000,00".
+function parseMoney(raw: string): number | null {
+    let s = raw.replace(/[^\d,.]/g, "")
+    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".")
+    const value = Number(s)
+    return s !== "" && Number.isFinite(value) && value > 0 ? value : null
+}
+
+function readLastOrder(): LastOrder | null {
+    try {
+        const saved = sessionStorage.getItem(LAST_ORDER_KEY)
+        const order = saved ? (JSON.parse(saved) as LastOrder) : null
+        return order && typeof order.number === "number" && Array.isArray(order.items) ? order : null
+    } catch {
+        return null
+    }
+}
+
+export function CheckoutClient({ products, availableExtras, storeOpen }: CheckoutClientProps) {
+    const { cart, ready, clearCart, removeFromCart, updateQuantity, updateItemExtras } = useCart()
+    const [lastOrder, setLastOrder] = useState<LastOrder | null>(null)
+    const [lastOrderChecked, setLastOrderChecked] = useState(false)
+
     const [name, setName] = useState("")
     const [phone, setPhone] = useState("")
-    const [paymentMethod, setPaymentMethod] = useState("")
+    const [street, setStreet] = useState("")
+    const [number, setNumber] = useState("")
+    const [complement, setComplement] = useState("")
+    const [neighborhood, setNeighborhood] = useState("")
+    const [reference, setReference] = useState("")
+    const [place, setPlace] = useState<ParsedAddress | null>(null)
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
     const [changeFor, setChangeFor] = useState("")
-    const router = useRouter()
+
+    const [errors, setErrors] = useState<Errors>({})
+    const [formError, setFormError] = useState<string | null>(null)
+    const [sending, setSending] = useState(false)
+    const fieldRefs = useRef<Partial<Record<Field, HTMLElement | null>>>({})
+    const formErrorRef = useRef<HTMLDivElement>(null)
+    const refFor = (field: Field) => (el: HTMLElement | null) => {
+        fieldRefs.current[field] = el
+    }
+
+    useEffect(() => {
+        setLastOrder(readLastOrder())
+        setLastOrderChecked(true)
+    }, [])
+
+    const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
+    const extraById = useMemo(() => new Map(availableExtras.map((e) => [e.id, e])), [availableExtras])
+
+    // Linhas com preço e acréscimos atuais do cadastro (o servidor recalcula de qualquer jeito).
+    const lines = useMemo(
+        () =>
+            cart.flatMap((item) => {
+                const product = productById.get(item.id)
+                if (!product) return []
+                const extras = (item.extras ?? []).flatMap((e) => extraById.get(e.id) ?? [])
+                const unit = product.price + extras.reduce((s, e) => s + e.price, 0)
+                return [{ item, product, extras, lineTotal: unit * item.quantity }]
+            }),
+        [cart, productById, extraById]
+    )
+
+    // Produto que saiu do cardápio não pode ir no pedido: tira do carrinho e avisa.
+    useEffect(() => {
+        if (!ready) return
+        const gone = cart.filter((item) => !productById.has(item.id))
+        gone.forEach((item) => {
+            removeFromCart(item.internalId!)
+            toast.info(`${item.name} saiu do cardápio e foi tirado do carrinho`, {
+                toastId: `gone-${item.internalId}`,
+                position: "top-center",
+            })
+        })
+    }, [ready, cart, productById, removeFromCart])
+
+    const prices = priceOrder(
+        lines.map((l) => ({
+            unitPrice: l.product.price,
+            extrasPrice: l.extras.reduce((s, e) => s + e.price, 0),
+            quantity: l.item.quantity,
+        })),
+        false
+    )
+
+    const clearError = (field: Field) => {
+        if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }))
+    }
+
+    const validate = (): Errors => {
+        const e: Errors = {}
+        if (!name.trim()) e.name = "Escreva seu nome"
+        if (phone.trim() && !normalizePhoneBR(phone)) e.phone = "Confira o telefone, com DDD"
+        if (!street.trim()) e.street = "Escreva a rua da entrega"
+        if (!paymentMethod) e.paymentMethod = "Escolha como vai pagar"
+        if (paymentMethod === "DINHEIRO" && changeFor.trim()) {
+            const value = parseMoney(changeFor)
+            if (value === null) e.changeFor = "Escreva só o valor, por exemplo 50"
+            else if (value < prices.total) e.changeFor = `O troco precisa ser para ${formatBRL(prices.total)} ou mais`
+        }
+        return e
+    }
+
+    const focusFirstError = (e: Errors) => {
+        const first = FIELD_ORDER.find((f) => e[f])
+        const el = first ? fieldRefs.current[first] : null
+        if (!el) return
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+        el.focus({ preventScroll: true })
+    }
+
+    const showFormError = (message: string) => {
+        setFormError(message)
+        requestAnimationFrame(() => formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))
+    }
 
     const handleFinish = async () => {
-        if (cart.length === 0) return
-        if (!name || !address) {
-            toast.error("Preencha nome e endereço!")
-            return
-        }
-        if (!paymentMethod) {
-            toast.error("Selecione a forma de pagamento!")
+        if (sending || lines.length === 0) return
+        const found = validate()
+        setErrors(found)
+        setFormError(null)
+        if (Object.keys(found).length > 0) {
+            focusFirstError(found)
             return
         }
 
+        const ref = reference.trim()
+        const address =
+            [street.trim(), number.trim(), complement.trim()].filter(Boolean).join(", ") + (ref ? ` (Ref.: ${ref})` : "")
+
+        setSending(true)
         try {
-            const fullAddress = [address, number, complement].filter(Boolean).join(", ")
-
             const response = await fetch("/api/orders", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    items: cart,
-                    total,
-                    customerName: name,
-                    customerPhone: phone,
-                    address: fullAddress,
+                    customerName: name.trim(),
+                    customerPhone: phone.trim() || null,
+                    pickup: false,
+                    address,
+                    neighborhood: neighborhood.trim() || place?.neighborhood || null,
+                    lat: place?.lat ?? null,
+                    lng: place?.lng ?? null,
+                    addressInCity: place?.inCity ?? false,
                     paymentMethod,
-                    changeFor: paymentMethod === "Dinheiro" && changeFor ? parseFloat(changeFor) : undefined,
-                    source: "WEB"
-                })
+                    changeFor: paymentMethod === "DINHEIRO" ? parseMoney(changeFor) : null,
+                    items: lines.map((l) => ({
+                        productId: l.product.id,
+                        quantity: l.item.quantity,
+                        extraIds: l.extras.map((e) => e.id),
+                    })),
+                }),
             })
-
-            if (!response.ok) throw new Error("Erro ao salvar pedido")
-
-            const order = await response.json()
-
-            // Construct WhatsApp Message
-            const cartItems = cart.map((item) => {
-                const extrasText = item.extras && item.extras.length > 0
-                    ? `\\n   + ${item.extras.map(e => e.name).join(", ")}`
-                    : ""
-                return `* ${item.quantity}x ${item.name}${extrasText} | R$ ${(item.price + (item.extras?.reduce((s, e) => s + e.price, 0) || 0)).toFixed(2)}`
-            }).join("\\n")
-
-            // Generate random 6-digit order ID for display
-            const displayOrderId = Math.floor(100000 + Math.random() * 900000)
-
-            const message = encodeURIComponent(
-                `🍴 *NOVO PEDIDO #${displayOrderId}*\\n\\n${cartItems}\\n\\n💰 *Total: R$ ${total.toFixed(2)}*\\n\\n👤 *Cliente:* ${name}${fullAddress ? `\\n📍 *Endereço:* ${fullAddress}` : ''}${paymentMethod ? `\\n💳 *Pagamento:* ${paymentMethod}` : ''}`
-            )
-
-            // Clear cart locally
-            clearCart()
-
-            const phoneDest = "5517997496112"
-
-            window.location.href = `https://wa.me/${phoneDest}?text=${message}`
-
-        } catch (e) {
-            console.error(e)
-            toast.error("Erro ao finalizar. Tente novamente.")
+            const data = await response.json().catch(() => ({}))
+            if (response.status === 201) {
+                const order = data as LastOrder
+                try {
+                    sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order))
+                } catch {
+                    // Sem armazenamento: a confirmação aparece agora, só não volta num recarregar.
+                }
+                setLastOrder(order)
+                clearCart()
+                window.scrollTo(0, 0)
+                return
+            }
+            if (response.status === 409) {
+                showFormError("Fechado agora. A pastelaria não está recebendo pedidos neste momento.")
+            } else {
+                showFormError(data.error ? `Não deu para enviar: ${data.error}` : "Não deu para enviar o pedido. Tente de novo.")
+            }
+        } catch {
+            showFormError("Sem conexão. Confira a internet e tente de novo.")
+        } finally {
+            setSending(false)
         }
     }
 
-    if (cart.length === 0) {
+    if (!ready || !lastOrderChecked) return <div className="min-h-screen" aria-busy="true" />
+
+    if (lines.length === 0) {
+        if (lastOrder) return <OrderReceived order={lastOrder} />
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center">
+            <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center">
                 <h2 className="text-2xl font-bold">Seu carrinho está vazio</h2>
-                <Link href="/" className="mt-4 bg-red-500 text-white px-4 py-2 rounded">
-                    Voltar ao Menu
+                <Link
+                    href="/"
+                    className="mt-4 min-h-[48px] inline-flex items-center bg-orange-600 text-white font-bold px-6 rounded-lg"
+                >
+                    Ver o cardápio
                 </Link>
             </div>
         )
     }
 
     return (
-        <div className="max-w-2xl mx-auto p-4 min-h-screen">
-            <header className="mb-6">
-                <Link href="/" className="flex items-center gap-2 font-bold mb-4">
-                    <ArrowLeft /> Voltar
+        <div className="max-w-2xl mx-auto px-4 pt-3 pb-10 min-h-screen">
+            <header className="mb-4">
+                <Link href="/" className="inline-flex items-center gap-2 font-bold min-h-[44px] pr-3">
+                    <ArrowLeft aria-hidden /> Voltar ao cardápio
                 </Link>
-                <h1 className="text-2xl font-bold">Confirmar Pedido</h1>
+                <h1 className="text-2xl font-bold mt-1">Seu pedido</h1>
             </header>
 
-            <div className="bg-white p-4 rounded shadow mb-6 text-gray-900">
-                <h2 className="font-bold text-lg mb-2">Itens</h2>
-                {cart.map(item => (
-                    <div key={item.internalId || item.id} className="border-b py-3 last:border-0">
-                        <div className="flex justify-between">
-                            <div className="flex-1">
-                                <p className="font-bold">{item.quantity}x {item.name}</p>
-                                {/* Display current extras */}
-                                {item.extras && item.extras.length > 0 && (
-                                    <div className="text-sm text-gray-600 ml-4 mt-1">
-                                        {item.extras.map(e => (
-                                            <p key={e.id}>+ {e.name} (R$ {e.price.toFixed(2)})</p>
-                                        ))}
-                                    </div>
-                                )}
-                                {/* Extras selector */}
-                                <CheckoutExtras
-                                    cartItem={item}
-                                    availableExtras={availableExtras}
-                                    onUpdateExtras={updateItemExtras}
-                                />
-                            </div>
-                            <p className="font-bold">
-                                R$ {((item.price + (item.extras?.reduce((s, e) => s + e.price, 0) || 0)) * item.quantity).toFixed(2)}
-                            </p>
-                        </div>
-                    </div>
-                ))}
-                <div className="flex justify-between font-bold text-xl mt-4 pt-4 border-t">
-                    <span>Total:</span>
-                    <span>R$ {total.toFixed(2)}</span>
+            {!storeOpen && (
+                <div role="status" className="bg-red-600 text-white font-bold rounded-lg px-4 py-3 mb-4">
+                    Fechado agora. Dá para conferir o carrinho, mas os pedidos estão pausados.
                 </div>
-            </div>
+            )}
 
-            <div className="bg-white p-4 rounded shadow mb-6 text-gray-900">
-                <h2 className="font-bold text-lg mb-2">Seus Dados</h2>
+            <section className="bg-white p-4 rounded-lg shadow mb-4 text-stone-900" aria-labelledby="cart-title">
+                <h2 id="cart-title" className="font-bold text-lg mb-1">
+                    Itens
+                </h2>
+                {lines.map((line) => (
+                    <CartLine
+                        key={line.item.internalId}
+                        item={line.item}
+                        extras={line.extras}
+                        lineTotal={line.lineTotal}
+                        allowExtras={line.product.allowExtras && availableExtras.length > 0}
+                        availableExtras={availableExtras}
+                        onQuantity={(q) => updateQuantity(line.item.internalId!, q)}
+                        onRemove={() => removeFromCart(line.item.internalId!)}
+                        onUpdateExtras={updateItemExtras}
+                    />
+                ))}
+                <div className="mt-3 pt-3 border-t border-stone-200 space-y-1">
+                    <div className="flex justify-between text-stone-700">
+                        <span>Itens</span>
+                        <span>{formatBRL(prices.subtotal)}</span>
+                    </div>
+                    <div className="flex justify-between text-stone-700">
+                        <span>Entrega</span>
+                        <span>{prices.deliveryFee > 0 ? formatBRL(prices.deliveryFee) : "grátis"}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-xl pt-1">
+                        <span>Total</span>
+                        <span>{formatBRL(prices.total)}</span>
+                    </div>
+                </div>
+            </section>
 
-                <label className="block mb-2">Nome</label>
-                <input
-                    type="text"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    className="w-full border p-2 rounded mb-4"
-                    placeholder="Seu nome"
-                />
+            <section className="bg-white p-4 rounded-lg shadow mb-4 text-stone-900 space-y-4" aria-labelledby="you-title">
+                <h2 id="you-title" className="font-bold text-lg">
+                    Seus dados
+                </h2>
+                <FieldBox id="name" label="Nome" error={errors.name}>
+                    <input
+                        id="name"
+                        ref={refFor("name")}
+                        type="text"
+                        autoComplete="name"
+                        value={name}
+                        onChange={(e) => {
+                            setName(e.target.value)
+                            clearError("name")
+                        }}
+                        className={inputClass(!!errors.name)}
+                        placeholder="Seu nome"
+                        aria-invalid={!!errors.name}
+                        aria-describedby={errors.name ? "name-error" : undefined}
+                    />
+                </FieldBox>
+                <FieldBox id="phone" label="Telefone (WhatsApp)" optional error={errors.phone}>
+                    <input
+                        id="phone"
+                        ref={refFor("phone")}
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => {
+                            setPhone(e.target.value)
+                            clearError("phone")
+                        }}
+                        className={inputClass(!!errors.phone)}
+                        placeholder="(17) 99999-9999"
+                        aria-invalid={!!errors.phone}
+                        aria-describedby={errors.phone ? "phone-error" : undefined}
+                    />
+                </FieldBox>
+            </section>
 
-                <label className="block mb-2">Telefone (WhatsApp)</label>
-                <input
-                    type="text"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    className="w-full border p-2 rounded mb-4"
-                    placeholder="(11) 99999-9999"
-                />
-
-                <label className="block mb-2">Endereço de Entrega</label>
-                <AddressAutocomplete
-                    value={address}
-                    onChange={setAddress}
-                    placeholder="Rua/Avenida"
-                    className="w-full border p-2 rounded mb-4"
-                />
-
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div>
-                        <label className="block mb-2">Número</label>
+            <section className="bg-white p-4 rounded-lg shadow mb-4 text-stone-900 space-y-4" aria-labelledby="address-title">
+                <div>
+                    <h2 id="address-title" className="font-bold text-lg">
+                        Endereço de entrega
+                    </h2>
+                    <p className="text-sm text-stone-600">Entregamos só em José Bonifácio.</p>
+                </div>
+                <FieldBox id="street" label="Rua" error={errors.street}>
+                    <AddressAutocomplete
+                        id="street"
+                        ref={refFor("street")}
+                        autoComplete="address-line1"
+                        value={street}
+                        onChange={(value) => {
+                            setStreet(value)
+                            setPlace(null)
+                            clearError("street")
+                        }}
+                        onSelect={(parsed) => {
+                            setPlace(parsed)
+                            if (!neighborhood.trim() && parsed.neighborhood) setNeighborhood(parsed.neighborhood)
+                        }}
+                        placeholder="Rua ou avenida"
+                        className={inputClass(!!errors.street)}
+                        aria-invalid={!!errors.street}
+                        aria-describedby={errors.street ? "street-error" : undefined}
+                    />
+                </FieldBox>
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+                    <FieldBox id="number" label="Número">
                         <input
+                            id="number"
                             type="text"
+                            inputMode="numeric"
                             value={number}
-                            onChange={e => setNumber(e.target.value)}
-                            className="w-full border p-2 rounded"
+                            onChange={(e) => setNumber(e.target.value)}
+                            className={inputClass(false)}
                             placeholder="Nº"
                         />
-                    </div>
-                    <div>
-                        <label className="block mb-2">Complemento</label>
+                    </FieldBox>
+                    <FieldBox id="complement" label="Complemento" optional>
                         <input
+                            id="complement"
                             type="text"
+                            autoComplete="address-line2"
                             value={complement}
-                            onChange={e => setComplement(e.target.value)}
-                            className="w-full border p-2 rounded"
-                            placeholder="Apto, Bloco, etc"
+                            onChange={(e) => setComplement(e.target.value)}
+                            className={inputClass(false)}
+                            placeholder="Casa, apto..."
                         />
-                    </div>
+                    </FieldBox>
                 </div>
-            </div>
+                <FieldBox id="neighborhood" label="Bairro" optional>
+                    <input
+                        id="neighborhood"
+                        type="text"
+                        value={neighborhood}
+                        onChange={(e) => setNeighborhood(e.target.value)}
+                        className={inputClass(false)}
+                        placeholder="Ex.: Centro"
+                    />
+                </FieldBox>
+                <FieldBox id="reference" label="Ponto de referência" optional>
+                    <input
+                        id="reference"
+                        type="text"
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                        className={inputClass(false)}
+                        placeholder="Ex.: perto da praça, portão azul"
+                    />
+                </FieldBox>
+            </section>
 
-            <div className="bg-white p-4 rounded shadow mb-6 text-gray-900">
-                <h2 className="font-bold text-lg mb-2">Forma de Pagamento</h2>
-                <div className="grid grid-cols-2 gap-3">
-                    {["Crédito", "Débito", "Dinheiro", "PIX"].map(method => (
+            <section className="bg-white p-4 rounded-lg shadow mb-4 text-stone-900" aria-labelledby="pay-title">
+                <h2 id="pay-title" className="font-bold text-lg mb-2">
+                    Forma de pagamento
+                </h2>
+                <div
+                    ref={refFor("paymentMethod")}
+                    tabIndex={-1}
+                    role="radiogroup"
+                    aria-labelledby="pay-title"
+                    aria-describedby={errors.paymentMethod ? "paymentMethod-error" : undefined}
+                    className="grid grid-cols-3 gap-2 focus:outline-none"
+                >
+                    {PAYMENT_METHODS.map((method) => (
                         <button
                             key={method}
                             type="button"
-                            onClick={() => setPaymentMethod(method)}
-                            className={`p-3 rounded border-2 font-medium transition-all ${paymentMethod === method
-                                ? "border-green-500 bg-green-50 text-green-700"
-                                : "border-gray-200 hover:border-gray-300"
+                            role="radio"
+                            aria-checked={paymentMethod === method}
+                            onClick={() => {
+                                setPaymentMethod(method)
+                                clearError("paymentMethod")
+                                if (method !== "DINHEIRO") clearError("changeFor")
+                            }}
+                            className={`min-h-[52px] rounded-lg border-2 font-semibold transition-colors ${paymentMethod === method
+                                ? "border-green-600 bg-green-50 text-green-800"
+                                : errors.paymentMethod
+                                    ? "border-red-400 text-stone-800"
+                                    : "border-stone-200 text-stone-800"
                                 }`}
                         >
-                            {method}
+                            {paymentLabel(method)}
                         </button>
                     ))}
                 </div>
+                {errors.paymentMethod && (
+                    <p id="paymentMethod-error" className="text-red-600 text-sm font-medium mt-1">
+                        {errors.paymentMethod}
+                    </p>
+                )}
 
-                {paymentMethod === "Dinheiro" && (
+                {paymentMethod === "DINHEIRO" && (
                     <div className="mt-4">
-                        <label className="block mb-2 font-medium">Troco para quanto?</label>
-                        <input
-                            type="number"
-                            value={changeFor}
-                            onChange={e => setChangeFor(e.target.value)}
-                            className="w-full border p-2 rounded"
-                            placeholder="Ex: 50.00"
-                            step="0.01"
-                        />
-                        {changeFor && parseFloat(changeFor) > total && (
-                            <p className="text-sm text-gray-600 mt-1">
-                                Troco: R$ {(parseFloat(changeFor) - total).toFixed(2)}
-                            </p>
-                        )}
+                        <FieldBox id="changeFor" label="Troco para quanto?" optional error={errors.changeFor}>
+                            <input
+                                id="changeFor"
+                                ref={refFor("changeFor")}
+                                type="text"
+                                inputMode="decimal"
+                                value={changeFor}
+                                onChange={(e) => {
+                                    setChangeFor(e.target.value)
+                                    clearError("changeFor")
+                                }}
+                                className={inputClass(!!errors.changeFor)}
+                                placeholder="Ex.: 50"
+                                aria-invalid={!!errors.changeFor}
+                                aria-describedby={errors.changeFor ? "changeFor-error" : undefined}
+                            />
+                        </FieldBox>
                     </div>
                 )}
-            </div>
+            </section>
+
+            {formError && (
+                <div ref={formErrorRef} role="alert" className="bg-red-50 border-2 border-red-500 text-red-700 font-semibold rounded-lg px-4 py-3 mb-4">
+                    {formError}
+                </div>
+            )}
 
             <button
+                type="button"
                 onClick={handleFinish}
-                className="w-full bg-green-500 text-white font-bold py-3 rounded text-lg hover:bg-green-600"
+                disabled={sending || !storeOpen}
+                className="w-full min-h-[56px] bg-green-600 hover:bg-green-700 disabled:bg-stone-500 text-white font-bold rounded-lg text-lg px-4 flex justify-between items-center"
             >
-                Finalizar no WhatsApp
+                <span>{!storeOpen ? "Fechado agora" : sending ? "Enviando..." : "Fazer pedido"}</span>
+                <span>{formatBRL(prices.total)}</span>
             </button>
+        </div>
+    )
+}
 
+function FieldBox({
+    id,
+    label,
+    optional,
+    error,
+    children,
+}: {
+    id: string
+    label: string
+    optional?: boolean
+    error?: string
+    children: React.ReactNode
+}) {
+    return (
+        <div>
+            <label htmlFor={id} className="block mb-1 font-medium">
+                {label} {optional && <span className="text-stone-500 font-normal text-sm">(opcional)</span>}
+            </label>
+            {children}
+            {error && (
+                <p id={`${id}-error`} className="text-red-600 text-sm font-medium mt-1">
+                    {error}
+                </p>
+            )}
+        </div>
+    )
+}
+
+interface CartLineProps {
+    item: CartItem
+    extras: CartExtra[]
+    lineTotal: number
+    allowExtras: boolean
+    availableExtras: CartExtra[]
+    onQuantity: (quantity: number) => void
+    onRemove: () => void
+    onUpdateExtras: (internalId: string, extras: CartExtra[]) => void
+}
+
+function CartLine({ item, extras, lineTotal, allowExtras, availableExtras, onQuantity, onRemove, onUpdateExtras }: CartLineProps) {
+    const stepper = "w-11 h-11 flex items-center justify-center rounded-lg border border-stone-300 text-stone-800 disabled:opacity-40"
+    return (
+        <div className="border-b border-stone-200 py-3 last:border-0">
+            <div className="flex justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="font-bold">{item.name}</p>
+                    {extras.length > 0 && (
+                        <ul className="text-sm text-stone-700 mt-0.5">
+                            {extras.map((e) => (
+                                <li key={e.id}>
+                                    + {e.name} ({formatBRL(e.price)})
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+                <p className="font-bold whitespace-nowrap">{formatBRL(lineTotal)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+                <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        className={stepper}
+                        onClick={() => onQuantity(item.quantity - 1)}
+                        disabled={item.quantity <= 1}
+                        aria-label={`Tirar um ${item.name}`}
+                    >
+                        <Minus size={18} />
+                    </button>
+                    <span className="w-8 text-center font-bold text-lg" aria-live="polite">
+                        {item.quantity}
+                    </span>
+                    <button
+                        type="button"
+                        className={stepper}
+                        onClick={() => onQuantity(item.quantity + 1)}
+                        aria-label={`Mais um ${item.name}`}
+                    >
+                        <Plus size={18} />
+                    </button>
+                </div>
+                {allowExtras && <CheckoutExtras cartItem={item} availableExtras={availableExtras} onUpdateExtras={onUpdateExtras} />}
+                <button
+                    type="button"
+                    onClick={onRemove}
+                    className="min-h-[44px] ml-auto inline-flex items-center gap-1 px-2 text-red-700 font-semibold text-sm"
+                >
+                    <Trash2 size={16} aria-hidden /> Remover
+                </button>
+            </div>
+        </div>
+    )
+}
+
+function OrderReceived({ order }: { order: LastOrder }) {
+    const where = order.address ? (order.neighborhood ? `${order.address} - ${order.neighborhood}` : order.address) : null
+    return (
+        <div className="max-w-2xl mx-auto px-4 pt-6 pb-10 min-h-screen">
+            <div className="text-center">
+                <CheckCircle2 size={56} className="mx-auto text-green-500" aria-hidden />
+                <h1 className="text-3xl font-bold mt-2">Pedido #{order.number} recebido!</h1>
+                <p className="mt-2 text-stone-300">
+                    Seu pedido já está na fila da cozinha. Toque no botão abaixo para mandar o pedido no WhatsApp da
+                    pastelaria. É por lá que a gente fala com você.
+                </p>
+            </div>
+
+            <a
+                href={waLink(SHOP_WHATSAPP, order.message)}
+                className="mt-5 w-full min-h-[60px] bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-bold text-xl rounded-lg flex items-center justify-center px-4"
+            >
+                Enviar no WhatsApp
+            </a>
+
+            <section className="bg-white p-4 rounded-lg shadow mt-5 text-stone-900" aria-labelledby="summary-title">
+                <h2 id="summary-title" className="font-bold text-lg mb-1">
+                    Resumo
+                </h2>
+                <ul>
+                    {order.items.map((item, i) => (
+                        <li key={i} className="flex justify-between gap-3 py-2 border-b border-stone-200 last:border-0">
+                            <span>
+                                <span className="font-semibold">
+                                    {item.quantity}x {item.name}
+                                </span>
+                                {item.extras.map((e) => (
+                                    <span key={e} className="block text-sm text-stone-700">
+                                        + {e}
+                                    </span>
+                                ))}
+                            </span>
+                            <span className="whitespace-nowrap">{formatBRL(item.lineTotal)}</span>
+                        </li>
+                    ))}
+                </ul>
+                <div className="mt-2 pt-2 border-t border-stone-200 space-y-1">
+                    <div className="flex justify-between text-stone-700">
+                        <span>Entrega</span>
+                        <span>{order.deliveryFee > 0 ? formatBRL(order.deliveryFee) : "grátis"}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-xl">
+                        <span>Total</span>
+                        <span>{formatBRL(order.total)}</span>
+                    </div>
+                </div>
+                <dl className="mt-3 space-y-2 text-sm">
+                    {order.paymentMethod && (
+                        <div>
+                            <dt className="font-semibold">Pagamento</dt>
+                            <dd className="text-stone-700">
+                                {paymentLabel(order.paymentMethod)}
+                                {order.changeFor ? ` (troco para ${formatBRL(order.changeFor)})` : ""}
+                            </dd>
+                        </div>
+                    )}
+                    {where && (
+                        <div>
+                            <dt className="font-semibold">Entrega em</dt>
+                            <dd className="text-stone-700">{where}</dd>
+                        </div>
+                    )}
+                </dl>
+            </section>
+
+            <Link href="/" className="mt-5 w-full min-h-[48px] flex items-center justify-center font-bold text-stone-200 underline">
+                Voltar ao cardápio
+            </Link>
         </div>
     )
 }
