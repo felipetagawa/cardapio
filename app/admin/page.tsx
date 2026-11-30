@@ -9,7 +9,7 @@ import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "./AdminShell"
 import { useQueue } from "./QueueProvider"
 import { UndoToast } from "./UndoToast"
-import { QueueCard } from "./fila/QueueCard"
+import { QueueCard, type UndoableAction } from "./fila/QueueCard"
 import { StoreToggle } from "./fila/StoreToggle"
 import { filterAndSort, type QueueFilter } from "./fila/queueView"
 
@@ -41,7 +41,13 @@ function headerTime(ms: number) {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${get("hour")}:${get("minute")}`
 }
 
-type Toast = { key: number; order: QueueOrder }
+type Toast = { key: number; order: QueueOrder; action: UndoableAction }
+
+// "Pronto" volta para a fila; "Retirado" volta a pronto.
+const UNDO: Record<UndoableAction, { label: string; undo: "unready" | "unpickup" }> = {
+  ready: { label: "pronto", undo: "unready" },
+  dispatch: { label: "retirado", undo: "unpickup" },
+}
 
 export default function QueuePage() {
   const { orders, loaded, act } = useQueue()
@@ -65,10 +71,10 @@ export default function QueuePage() {
   const visible = useMemo(() => filterAndSort(orders, filter), [orders, filter])
   const readyToGo = orders.filter((o) => o.stage === "READY" && !o.pickup).length
 
-  const onReady = useCallback(
-    (order: QueueOrder) => {
+  const onDone = useCallback(
+    (order: QueueOrder, action: UndoableAction) => {
       clearNotice()
-      setToast({ key: Date.now(), order })
+      setToast({ key: Date.now(), order, action })
     },
     [clearNotice]
   )
@@ -143,7 +149,7 @@ export default function QueuePage() {
                     {SECTION_TITLES[order.stage]}
                   </h2>
                 )}
-                <QueueCard order={order} nowMs={nowMs ?? Date.parse(order.createdAt)} onReady={onReady} />
+                <QueueCard order={order} nowMs={nowMs ?? Date.parse(order.createdAt)} onDone={onDone} />
               </div>
             )
           })
@@ -176,8 +182,8 @@ export default function QueuePage() {
       {toast && (
         <UndoToast
           key={toast.key}
-          message={`#${toast.order.number} pronto`}
-          onUndo={() => act(toast.order.id, "unready")}
+          message={`#${toast.order.number} ${UNDO[toast.action].label}`}
+          onUndo={() => act(toast.order.id, UNDO[toast.action].undo)}
           onClose={closeToast}
         />
       )}

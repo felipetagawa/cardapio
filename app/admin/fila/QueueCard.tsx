@@ -9,10 +9,13 @@ import type { OrderAction, QueueOrder } from "@/lib/orders/types"
 import { useQueue } from "../QueueProvider"
 import { cardFlags } from "./queueView"
 
+/** Toques que a Fila deixa desfazer por 10 s: "Pronto" e "Retirado". */
+export type UndoableAction = "ready" | "dispatch"
+
 type Props = {
   order: QueueOrder
   nowMs: number
-  onReady: (order: QueueOrder) => void
+  onDone: (order: QueueOrder, action: UndoableAction) => void
 }
 
 const timeFmt = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE })
@@ -33,7 +36,7 @@ const btnPrimaryBlocked = `${btnBase} min-h-[56px] flex-1 px-3 text-[16px] bg-st
 const btnOutline = "border border-stone-700 bg-transparent text-stone-100"
 const btnSmall = `${btnBase} disabled:opacity-60 min-h-[44px] px-3.5 text-[15px] border`
 
-export function QueueCard({ order, nowMs, onReady }: Props) {
+export function QueueCard({ order, nowMs, onDone }: Props) {
   const { act } = useQueue()
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -46,7 +49,7 @@ export function QueueCard({ order, nowMs, onReady }: Props) {
     setError(null)
     try {
       await act(order.id, action)
-      if (action === "ready") onReady(order)
+      if (action === "ready" || action === "dispatch") onDone(order, action)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não deu certo. Tente de novo")
     } finally {

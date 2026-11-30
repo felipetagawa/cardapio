@@ -8,6 +8,7 @@ import { changeToBring } from "@/lib/domain/pricing"
 import { onTheWayMessage, waLink } from "@/lib/domain/whatsapp"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useQueue } from "../QueueProvider"
+import { UndoToast } from "../UndoToast"
 import { earlierDayLabel } from "../fila/queueView"
 import { brlShort, dispatchList, joinNumbers, leavingState, mapsLink, selectionSummary, type DispatchRow } from "./dispatch"
 import { SaidaMap } from "./SaidaMap"
@@ -66,6 +67,8 @@ export default function SaidaPage() {
   const [outBusy, setOutBusy] = useState<{ id: number; action: OutAction } | null>(null)
   const [outDone, setOutDone] = useState<Map<number, OutAction>>(() => new Map())
   const [message, setMessage] = useState<Message | null>(null)
+  // "Entregue" tocado: 10 s para desfazer.
+  const [delivered, setDelivered] = useState<{ key: number; order: QueueOrder } | null>(null)
 
   useEffect(() => {
     setNowMs(Date.now())
@@ -163,6 +166,7 @@ export default function SaidaPage() {
     try {
       await act(order.id, action)
       setOutDone((done) => new Map(done).set(order.id, action))
+      if (action === "deliver") setDelivered({ key: Date.now(), order })
     } catch (e) {
       say(e instanceof Error ? e.message : "Não deu certo. Tente de novo", "error")
     } finally {
@@ -172,8 +176,19 @@ export default function SaidaPage() {
 
   const markNotified = (id: number) => setNotified((s) => new Set(s).add(id))
 
+  const undoDeliver = async (order: QueueOrder) => {
+    await act(order.id, "undeliver")
+    setOutDone((done) => {
+      const next = new Map(done)
+      next.delete(order.id)
+      return next
+    })
+  }
+  const closeDelivered = useCallback(() => setDelivered(null), [])
+
   return (
-    <div className="flex flex-col">
+    // O aviso "Desfazer" fica acima do rodapé fixo da Saída (148 px), não em cima dele.
+    <div className="flex flex-col" style={{ ["--admin-bottom" as string]: "calc(var(--admin-nav-h) + 148px)" }}>
       <header className="flex flex-col gap-2 border-b border-stone-800 px-4 pb-3 pt-4">
         <div className="flex items-center gap-3">
           <Link
@@ -270,6 +285,15 @@ export default function SaidaPage() {
         onNotify={markNotified}
         onCloseLeaving={() => setLeaving(null)}
       />
+
+      {delivered && (
+        <UndoToast
+          key={delivered.key}
+          message={`#${delivered.order.number} entregue`}
+          onUndo={() => undoDeliver(delivered.order)}
+          onClose={closeDelivered}
+        />
+      )}
     </div>
   )
 }
