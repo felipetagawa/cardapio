@@ -100,6 +100,7 @@ model Order {
   doneAt            DateTime?
   items             OrderItem[]
   changes           OrderChange[]
+  printJobs         PrintJob[]
 
   @@unique([businessDay, number])
   @@index([stage])
@@ -119,6 +120,11 @@ model StoreSetting {
   // Senha errada no login do painel: 5 seguidas bloqueiam a senha por 15 minutos.
   loginFailures    Int       @default(0)
   loginLockedUntil DateTime?
+  // Impressão automática e código para parear a estação de impressão.
+  autoPrint            Boolean   @default(true)
+  stationCodeHash      String?
+  stationCodeExpiresAt DateTime?
+  stationCodeFailures  Int       @default(0)
 }
 
 // Celular liberado para abrir o painel. Removido (revokedAt) perde o acesso na hora.
@@ -153,4 +159,58 @@ model OrderItem {
   quantity  Int
   price     Float    // Snapshot of price at time of order
   extras    OrderItemExtra[]
+}
+
+enum PrintJobKind {
+  NEW
+  CHANGED
+  COPY
+  CANCELED
+  TEST
+}
+
+enum PrintJobStatus {
+  PENDING
+  PRINTING
+  PRINTED
+  CHECK
+  FAILED
+  DISCARDED
+}
+
+model PrintJob {
+  id          Int            @id @default(autoincrement())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  orderId     Int?
+  order       Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  openOrderId Int?           @unique // = orderId while PENDING|PRINTING|CHECK|FAILED; null otherwise (one open job per order, enforced by the DB)
+  businessDay String
+  kind        PrintJobKind
+  manual      Boolean        @default(false)
+  status      PrintJobStatus @default(PENDING)
+  attempts    Int            @default(0)
+  notBefore   DateTime       @default(now())
+  stationId   String?
+  claimedAt   DateTime?
+  leaseUntil  DateTime?
+  doneAt      DateTime?
+  reason      String?
+  snapshot    Json? // OrderSnapshot sent to paper, set at claim
+
+  @@index([status, notBefore])
+  @@index([orderId])
+}
+
+model PrintStation {
+  id               String    @id @default(cuid())
+  tokenHash        String    @unique
+  createdAt        DateTime  @default(now())
+  lastSeenAt       DateTime?
+  firmware         String?
+  wifiRssi         Int?
+  uptimeS          Int?
+  printerConnected Boolean   @default(false)
+  printerState     String? // "ok" | "paper_out" | "cover_open" | "off"
+  lastError        String?
 }

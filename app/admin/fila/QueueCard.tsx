@@ -2,10 +2,11 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ArrowUp, Check, Clock, MapPin, Pencil, Printer, Store, Undo2, X } from "lucide-react"
-import { PRINTING_ENABLED, TIME_ZONE } from "@/lib/config"
+import { ArrowUp, Check, Clock, LoaderCircle, MapPin, Pencil, Printer, Store, Undo2, X } from "lucide-react"
+import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
 import type { OrderAction, QueueOrder } from "@/lib/orders/types"
+import { printBadge, printButton, type PrintBadge, type PrintTone } from "@/lib/printing/view"
 import { useQueue } from "../QueueProvider"
 import { cardFlags } from "./queueView"
 
@@ -35,12 +36,27 @@ const btnPrimary = `${btnBase} min-h-[56px] flex-1 px-4 text-[19px] font-extrabo
 const btnPrimaryBlocked = `${btnBase} min-h-[56px] flex-1 px-3 text-[16px] bg-stone-800 text-stone-300`
 const btnOutline = "border border-stone-700 bg-transparent text-stone-100"
 const btnSmall = `${btnBase} disabled:opacity-60 min-h-[44px] px-3.5 text-[15px] border`
+// Rodapé com três botões (com estação de impressão): colunas iguais e ícone em cima do texto, para
+// "Completar", "Imprimir" e "Cancelar" caberem numa linha num iPhone de 375 px.
+const btnFooter =
+  "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-[15px] font-bold leading-tight disabled:cursor-not-allowed disabled:opacity-60"
+
+const PRINT_TONES: Record<PrintTone, string> = {
+  muted: "border border-stone-600 text-stone-300",
+  info: "bg-stone-800 text-stone-100",
+  ok: "border border-green-800 text-green-300",
+  warn: "border border-amber-600 bg-amber-950 text-amber-200",
+  error: "border border-red-700 bg-red-950 text-red-200",
+}
 
 export function QueueCard({ order, nowMs, onDone }: Props) {
-  const { act } = useQueue()
+  const { act, printer } = useQueue()
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const [error, setError] = useState<string | null>(null)
   const flags = cardFlags(order, nowMs)
+  const badge = printBadge(order, printer)
+  const canPrint = printButton(order, printer)
+  const footerBtn = canPrint ? btnFooter : btnSmall
   const isDraft = order.stage === "DRAFT"
 
   const run = async (action: OrderAction) => {
@@ -102,7 +118,33 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
         </span>
       </div>
 
-      <FlagRow order={order} nothingToFry={flags.nothingToFry} />
+      <FlagRow order={order} nothingToFry={flags.nothingToFry} badge={badge} />
+
+      {badge && badge.actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {badge.actions.includes("confirm") && (
+            <button
+              type="button"
+              onClick={() => run("printed")}
+              disabled={busy !== null}
+              className={`${btnSmall} border-amber-600 text-amber-200`}
+            >
+              <Check size={16} strokeWidth={2.6} aria-hidden="true" /> {busy === "printed" ? "Salvando…" : "Já saiu"}
+            </button>
+          )}
+          {badge.actions.includes("retry") && (
+            <button
+              type="button"
+              onClick={() => run("reprint")}
+              disabled={busy !== null}
+              className={`${btnSmall} border-stone-600 text-stone-100`}
+            >
+              <Printer size={16} aria-hidden="true" />{" "}
+              {busy === "reprint" ? "Enviando…" : badge.actions.includes("confirm") ? "Imprimir de novo" : "Tentar de novo"}
+            </button>
+          )}
+        </div>
+      )}
 
       {order.items.length > 0 && (
         <ul className="flex flex-col gap-1 text-[20px] font-semibold leading-snug text-stone-50">
@@ -174,12 +216,14 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
         </p>
       )}
 
-      <div className="flex flex-wrap gap-3 border-t border-stone-800 pt-3">
-        <Link href={`/admin/pedido/${order.id}`} className={`${btnSmall} ${isDraft ? "border-stone-500 text-stone-50" : "border-stone-700 text-stone-200"}`}>
+      <div
+        className={`border-t border-stone-800 pt-3 ${canPrint ? "grid grid-cols-3 gap-2" : "flex flex-wrap gap-3"}`}
+      >
+        <Link href={`/admin/pedido/${order.id}`} className={`${footerBtn} ${isDraft ? "border-stone-500 text-stone-50" : "border-stone-700 text-stone-200"}`}>
           <Pencil size={16} aria-hidden="true" /> {isDraft ? "Completar" : "Editar"}
         </Link>
-        {PRINTING_ENABLED && (
-          <button type="button" onClick={() => run("reprint")} disabled={busy !== null} className={`${btnSmall} border-stone-700 text-stone-200`}>
+        {canPrint && (
+          <button type="button" onClick={() => run("reprint")} disabled={busy !== null} className={`${footerBtn} border-stone-700 text-stone-200`}>
             <Printer size={16} aria-hidden="true" /> Imprimir
           </button>
         )}
@@ -187,16 +231,22 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
           type="button"
           onClick={cancel}
           disabled={busy !== null}
-          className={`${btnSmall} ml-auto border-red-900 text-red-300`}
+          className={`${footerBtn} ${canPrint ? "" : "ml-auto"} border-red-900 text-red-300`}
         >
-          <X size={16} aria-hidden="true" /> {busy === "cancel" ? "Cancelando…" : "Cancelar"}
+          {/* Na coluna estreita, "Cancelando…" não cabe: o ícone gira e o texto fica. */}
+          {busy === "cancel" && canPrint ? (
+            <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <X size={16} aria-hidden="true" />
+          )}{" "}
+          {busy === "cancel" && !canPrint ? "Cancelando…" : "Cancelar"}
         </button>
       </div>
     </article>
   )
 }
 
-function FlagRow({ order, nothingToFry }: { order: QueueOrder; nothingToFry: boolean }) {
+function FlagRow({ order, nothingToFry, badge }: { order: QueueOrder; nothingToFry: boolean; badge: PrintBadge | null }) {
   const noPayment = (order.stage === "READY" || order.stage === "OUT") && !order.paymentMethod
   const tags: [string, string][] = []
   if (order.source === "WEB") tags.push(["PELO LINK", "border border-sky-700 text-sky-300"])
@@ -205,8 +255,7 @@ function FlagRow({ order, nothingToFry }: { order: QueueOrder; nothingToFry: boo
   if (noPayment) tags.push(["Sem pagamento", "bg-red-950 text-red-300"])
   if (!order.pickup && order.addressNeedsCheck) tags.push(["Confirmar endereço", "bg-orange-950 text-orange-300"])
   if (nothingToFry) tags.push(["Nada para fritar", "bg-stone-800 text-stone-200"])
-  if (PRINTING_ENABLED && !order.printed) tags.push(["Não impresso", "border border-stone-600 text-stone-300"])
-  if (tags.length === 0) return null
+  if (tags.length === 0 && !badge) return null
   return (
     <div className="flex flex-wrap gap-2">
       {tags.map(([label, cls]) => (
@@ -214,6 +263,11 @@ function FlagRow({ order, nothingToFry }: { order: QueueOrder; nothingToFry: boo
           {label}
         </Tag>
       ))}
+      {badge && (
+        <Tag className={PRINT_TONES[badge.tone]}>
+          <Printer size={12} strokeWidth={2.6} aria-hidden="true" /> {badge.label}
+        </Tag>
+      )}
     </div>
   )
 }

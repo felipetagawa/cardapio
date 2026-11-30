@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { Bike, History, ListOrdered, LogOut, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
+import { PrinterBanner } from "./PrinterBanner"
 import { QueueProvider, useQueue } from "./QueueProvider"
 import { isAudioReady, unlockAudio } from "./chime"
 
@@ -18,6 +19,7 @@ const MORE_LINKS = [
   { href: "/admin/products", label: "Produtos" },
   { href: "/admin/categories", label: "Categorias" },
   { href: "/admin/extras", label: "Acréscimos" },
+  { href: "/admin/impressora", label: "Impressora" },
 ]
 
 // Aviso que uma tela deixa para a Fila mostrar ("Pedido #23 na fila · Desfazer"). Fica no estado
@@ -79,10 +81,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             style={{ top: "env(safe-area-inset-top)" }}
           >
             <OfflineBanner />
+            <PrinterBanner />
             <SoundBanner />
           </div>
           <div className="mx-auto max-w-xl">{children}</div>
-          {/* Espaço do PrintAgent (Tarefa 14): só monta quando PRINTING_ENABLED for true. */}
           {!orderForm && <BottomNav pathname={pathname} />}
         </div>
       </NoticeProvider>

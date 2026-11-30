@@ -51,6 +51,13 @@ export type QueueOrder = {
   total: number
   pinned: boolean
   printed: boolean
+  /** Trabalho de impressão mais recente que não foi descartado; null quando não há nenhum. */
+  print: {
+    status: "PENDING" | "PRINTING" | "PRINTED" | "CHECK" | "FAILED"
+    kind: "NEW" | "CHANGED" | "COPY" | "CANCELED" | "TEST"
+    manual: boolean
+    reason: string | null
+  } | null
   altered: boolean
   everChanged: boolean
   lastChange: { summary: string; at: string } | null

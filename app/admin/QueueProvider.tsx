@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { QUEUE_POLL_MS } from "@/lib/config"
 import { ACTIVE_STAGES } from "@/lib/domain/stage"
 import type { OrderAction, QueueOrder } from "@/lib/orders/types"
+// Só o tipo: admin.ts usa o Prisma e não pode ir para o navegador.
+import type { PrinterStatus } from "@/lib/printing/admin"
 import { shouldChime } from "./fila/queueView"
 import { playChime } from "./chime"
 
@@ -12,6 +14,8 @@ type QueueState = {
   isOpen: boolean
   online: boolean
   loaded: boolean
+  /** Situação da estação de impressão, que vem junto com a fila; null até a primeira resposta. */
+  printer: PrinterStatus | null
   refresh(): Promise<void>
   act(id: number, action: OrderAction): Promise<void>
   /** Põe na lista um pedido que acabou de ser gravado, sem esperar a próxima consulta. */
@@ -21,19 +25,19 @@ type QueueState = {
 const QueueContext = createContext<QueueState | null>(null)
 
 const FAILURES_BEFORE_OFFLINE = 2
-const REQUEST_TIMEOUT_MS = 8000
+export const REQUEST_TIMEOUT_MS = 8000
 
-function timeoutSignal(ms: number): AbortSignal {
+export function timeoutSignal(ms: number): AbortSignal {
   const controller = new AbortController()
   setTimeout(() => controller.abort(), ms)
   return controller.signal
 }
 
-function goToLogin() {
+export function goToLogin() {
   window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
 }
 
-async function errorMessage(res: Response): Promise<string> {
+export async function errorMessage(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: unknown }
     if (typeof body.error === "string" && body.error) return body.error
@@ -46,6 +50,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
   const [online, setOnline] = useState(true)
   const [loaded, setLoaded] = useState(false)
+  const [printer, setPrinter] = useState<PrinterStatus | null>(null)
 
   const lastOrders = useRef<QueueOrder[] | null>(null)
   const failures = useRef(0)
@@ -78,10 +83,11 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
         })
         if (res.status === 401) return goToLogin()
         if (!res.ok) throw new Error(`queue ${res.status}`)
-        const body = (await res.json()) as { orders: QueueOrder[]; isOpen: boolean }
+        const body = (await res.json()) as { orders: QueueOrder[]; isOpen: boolean; printer?: PrinterStatus }
         failures.current = 0
         setOnline(true)
         setIsOpen(body.isOpen)
+        setPrinter(body.printer ?? null)
         setLoaded(true)
         if (startedAt !== mutations.current) return
         if (shouldChime(lastOrders.current, body.orders)) playChime()
@@ -156,8 +162,8 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ orders, isOpen, online, loaded, refresh, act, upsert }),
-    [orders, isOpen, online, loaded, refresh, act, upsert]
+    () => ({ orders, isOpen, online, loaded, printer, refresh, act, upsert }),
+    [orders, isOpen, online, loaded, printer, refresh, act, upsert]
   )
   return <QueueContext.Provider value={value}>{children}</QueueContext.Provider>
 }

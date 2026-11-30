@@ -9,5 +9,8 @@ test.each([
   ["/api/orders", "POST", null],
   ["/login", "GET", null],
   ["/api/login", "POST", null],
+  // A estação de impressão não tem cookie: cada rota confere o token dela.
+  ["/api/station/poll", "POST", null],
+  ["/api/station/pair", "POST", null],
   ["/", "GET", null],
 ])("%s %s → %s", (path, method, out) => expect(isProtected(path, method)).toBe(out))

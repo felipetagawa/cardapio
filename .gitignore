@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# estação de impressão simulada e build do teste BLE
+.estacao-simulada.json
+tools/mac-ble/build/
+
+# firmware da estação de impressão (build local do arduino-cli)
+/firmware/estacao/build/
+/firmware/.arduino/

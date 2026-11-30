@@ -11,6 +11,7 @@ export const orderInclude = {
   },
   changes: { orderBy: { id: "desc" }, take: 1 },
   _count: { select: { changes: true } },
+  printJobs: { where: { status: { not: "DISCARDED" } }, orderBy: { id: "desc" }, take: 1 },
 } satisfies Prisma.OrderInclude
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>
@@ -22,6 +23,7 @@ export function isAltered(o: { itemsChangedAt: Date | null; changeSeenAt: Date |
 
 export function toQueueOrder(o: OrderRow): QueueOrder {
   const last = o.changes[0] ?? null
+  const job = o.printJobs[0] ?? null
   return {
     id: o.id,
     number: o.number,
@@ -46,6 +48,15 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
     total: o.total,
     pinned: o.pinnedAt !== null,
     printed: o.printedAt !== null,
+    print: job
+      ? {
+          // orderInclude deixa os descartados de fora.
+          status: job.status as NonNullable<QueueOrder["print"]>["status"],
+          kind: job.kind,
+          manual: job.manual,
+          reason: job.reason,
+        }
+      : null,
     altered: isAltered(o),
     everChanged: o._count.changes > 0,
     lastChange: last ? { summary: last.summary, at: last.createdAt.toISOString() } : null,

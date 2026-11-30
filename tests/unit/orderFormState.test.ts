@@ -127,7 +127,7 @@ test("pedido do link sem ponto no mapa guarda o bairro ao ser editado", () => {
     id: 8, number: 4, businessDay: "2026-11-29", stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z",
     customerName: "Bia", customerPhone: null, pickup: false, address: "Rua das Flores, 5", neighborhood: "Centro",
     lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
-    subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null,
+    subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, print: null, altered: false, everChanged: false, lastChange: null,
     items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 17 }],
   } as QueueOrder
   const s = fromQueueOrder(order)

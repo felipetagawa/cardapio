@@ -13,7 +13,9 @@ import {
   type StageAction,
 } from "@/lib/domain/stage"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
+import { syncPrintJobs, type OrderPrintState, type PrintEvent } from "@/lib/printing/jobs"
 import { isAltered, orderInclude, toQueueOrder, type OrderRow } from "./queue"
+import { snapshotOfRow } from "./snapshot"
 import {
   ChangeNotSeenError,
   NotFoundError,
@@ -94,20 +96,21 @@ function snapshotOfResolved(items: ResolvedItem[], address: string | null, note:
   }
 }
 
-function snapshotOfRow(o: OrderRow): OrderSnapshot {
-  return {
-    lines: o.items.map((i) => ({
-      name: i.product.name,
-      quantity: i.quantity,
-      extras: i.extras.map((e) => e.extra.name),
-    })),
-    address: o.address,
-    note: o.note,
-  }
-}
-
 const needsCheck = (i: OrderInput) =>
   !i.pickup && i.address != null && (i.lat == null || !i.addressInCity)
+
+const printState = (o: { id: number; stage: string; printedAt: Date | null; businessDay: string }): OrderPrintState => ({
+  id: o.id,
+  stage: o.stage as Stage,
+  printedAt: o.printedAt,
+  businessDay: o.businessDay,
+})
+
+function printEventOf(action: OrderAction): PrintEvent | null {
+  if (action === "reprint") return { manual: "print" }
+  if (action === "printed") return { manual: "confirm" }
+  return (STAGE_ACTIONS as string[]).includes(action) ? {} : null
+}
 
 function isUniqueViolation(e: unknown) {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
@@ -160,9 +163,9 @@ export async function createOrder(
             ...prices,
             items: { create: itemCreates(items) },
           },
-          include: orderInclude,
         })
-        return toQueueOrder(created)
+        await syncPrintJobs(tx, null, printState(created), {}, now)
+        return toQueueOrder(await loadRow(tx, created.id, { lock: false }))
       })
     } catch (e) {
       if (isUniqueViolation(e) && attempt < MAX_NUMBER_RETRIES) continue
@@ -223,9 +226,9 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
         ...(diff.reprint && before.printedAt !== null ? { printedAt: null } : {}),
         items: { create: itemCreates(items) },
       },
-      include: orderInclude,
     })
-    return toQueueOrder(updated)
+    await syncPrintJobs(tx, printState(before), printState(updated), { reprint: diff.reprint }, now)
+    return toQueueOrder(await loadRow(tx, id, { lock: false }))
   })
 }
 
@@ -267,8 +270,10 @@ export async function applyOrderAction(id: number, action: OrderAction, opts: Op
           break
       }
     }
-    const updated = await tx.order.update({ where: { id }, data, include: orderInclude })
-    return toQueueOrder(updated)
+    const updated = await tx.order.update({ where: { id }, data })
+    const event = printEventOf(action)
+    if (event) await syncPrintJobs(tx, printState(row), printState(updated), event, now)
+    return toQueueOrder(await loadRow(tx, id, { lock: false }))
   })
 }
 
@@ -283,9 +288,9 @@ export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<Qu
       const updated = await tx.order.update({
         where: { id },
         data: { stage: next, ...(next === "OUT" ? { outAt: now } : { doneAt: now }) },
-        include: orderInclude,
       })
-      out.push(toQueueOrder(updated))
+      await syncPrintJobs(tx, printState(row), printState(updated), {}, now)
+      out.push(toQueueOrder(await loadRow(tx, id, { lock: false })))
     }
     return out
   })
