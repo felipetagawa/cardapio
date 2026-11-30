@@ -1,0 +1,307 @@
+import { Prisma } from "@prisma/client"
+import prisma from "@/lib/prisma"
+import { businessDay } from "@/lib/domain/businessDay"
+import { describeChanges, type OrderSnapshot } from "@/lib/domain/changes"
+import { priceOrder } from "@/lib/domain/pricing"
+import {
+  ACTIVE_STAGES,
+  ItemsLockedError,
+  applyAction,
+  isComplete,
+  resolveStageAfterEdit,
+  type Stage,
+  type StageAction,
+} from "@/lib/domain/stage"
+import { normalizePhoneBR } from "@/lib/domain/whatsapp"
+import { orderInclude, toQueueOrder, type OrderRow } from "./queue"
+import {
+  ChangeNotSeenError,
+  NotFoundError,
+  ValidationError,
+  type OrderAction,
+  type OrderInput,
+  type QueueOrder,
+} from "./types"
+
+type Tx = Prisma.TransactionClient
+type Opts = { now?: Date }
+
+const STAGE_ACTIONS: StageAction[] = ["ready", "unready", "dispatch", "undispatch", "deliver", "cancel"]
+const MAX_NUMBER_RETRIES = 3
+
+type ResolvedItem = {
+  productId: number
+  quantity: number
+  unitPrice: number
+  name: string
+  extras: { id: number; name: string; price: number }[]
+}
+
+async function resolveItems(tx: Tx, input: OrderInput): Promise<ResolvedItem[]> {
+  const productIds = Array.from(new Set(input.items.map((i) => i.productId)))
+  const extraIds = Array.from(new Set(input.items.flatMap((i) => i.extraIds)))
+  const [products, extras] = await Promise.all([
+    tx.product.findMany({ where: { id: { in: productIds } }, include: { category: true } }),
+    tx.extra.findMany({ where: { id: { in: extraIds } } }),
+  ])
+  return input.items.map((item) => {
+    const product = products.find((p) => p.id === item.productId)
+    if (!product) throw new ValidationError(`Produto ${item.productId} não existe`)
+    if (item.extraIds.length > 0 && !product.category.allowExtras) {
+      throw new ValidationError(`${product.name} não aceita acréscimo`)
+    }
+    return {
+      productId: product.id,
+      quantity: item.quantity,
+      unitPrice: product.price,
+      name: product.name,
+      extras: item.extraIds.map((id) => {
+        const extra = extras.find((e) => e.id === id)
+        if (!extra) throw new ValidationError(`Acréscimo ${id} não existe`)
+        return { id: extra.id, name: extra.name, price: extra.price }
+      }),
+    }
+  })
+}
+
+function priceItems(items: ResolvedItem[], pickup: boolean) {
+  return priceOrder(
+    items.map((i) => ({
+      unitPrice: i.unitPrice,
+      extrasPrice: i.extras.reduce((s, e) => s + e.price, 0),
+      quantity: i.quantity,
+    })),
+    pickup
+  )
+}
+
+function itemCreates(items: ResolvedItem[]) {
+  return items.map((i) => ({
+    productId: i.productId,
+    quantity: i.quantity,
+    price: i.unitPrice,
+    extras: { create: i.extras.map((e) => ({ extraId: e.id, price: e.price })) },
+  }))
+}
+
+function snapshotOfResolved(items: ResolvedItem[], address: string | null, note: string | null): OrderSnapshot {
+  return {
+    lines: items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras.map((e) => e.name) })),
+    address,
+    note,
+  }
+}
+
+function snapshotOfRow(o: OrderRow): OrderSnapshot {
+  return {
+    lines: o.items.map((i) => ({
+      name: i.product.name,
+      quantity: i.quantity,
+      extras: i.extras.map((e) => e.extra.name),
+    })),
+    address: o.address,
+    note: o.note,
+  }
+}
+
+const needsCheck = (i: OrderInput) =>
+  !i.pickup && i.address != null && (i.lat == null || !i.addressInCity)
+
+function isUniqueViolation(e: unknown) {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+}
+
+async function loadRow(tx: Tx, id: number): Promise<OrderRow> {
+  const row = await tx.order.findUnique({ where: { id }, include: orderInclude })
+  if (!row) throw new NotFoundError(`Pedido ${id} não existe`)
+  return row
+}
+
+export async function createOrder(
+  input: OrderInput,
+  opts: { source: "PANEL" | "WEB"; now?: Date }
+): Promise<QueueOrder> {
+  const now = opts.now ?? new Date()
+  const day = businessDay(now)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const items = await resolveItems(tx, input)
+        const prices = priceItems(items, input.pickup)
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${day}))`
+        const max = await tx.order.aggregate({ where: { businessDay: day }, _max: { number: true } })
+        const stage: Stage = isComplete({ itemCount: items.length, pickup: input.pickup, address: input.address })
+          ? "QUEUED"
+          : "DRAFT"
+        const created = await tx.order.create({
+          data: {
+            createdAt: now,
+            businessDay: day,
+            number: (max._max.number ?? 0) + 1,
+            stage,
+            source: opts.source,
+            customerName: input.customerName,
+            customerPhone: input.customerPhone,
+            pickup: input.pickup,
+            address: input.address,
+            neighborhood: input.neighborhood,
+            lat: input.lat,
+            lng: input.lng,
+            addressNeedsCheck: needsCheck(input),
+            note: input.note,
+            paymentMethod: input.paymentMethod,
+            changeFor: input.changeFor,
+            paid: input.paid,
+            ...prices,
+            items: { create: itemCreates(items) },
+          },
+          include: orderInclude,
+        })
+        return toQueueOrder(created)
+      })
+    } catch (e) {
+      if (isUniqueViolation(e) && attempt < MAX_NUMBER_RETRIES) continue
+      throw e
+    }
+  }
+}
+
+export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}): Promise<QueueOrder> {
+  const now = opts.now ?? new Date()
+  return prisma.$transaction(async (tx) => {
+    const before = await loadRow(tx, id)
+    const items = await resolveItems(tx, input)
+    const prices = priceItems(items, input.pickup)
+    const diff = describeChanges(snapshotOfRow(before), snapshotOfResolved(items, input.address, input.note))
+    const prev = before.stage as Stage
+
+    if (prev === "OUT" && (before.address !== input.address || before.pickup !== input.pickup)) {
+      throw new ItemsLockedError("Endereço não pode mudar depois que o pedido saiu")
+    }
+    const stage = resolveStageAfterEdit(prev, {
+      complete: isComplete({ itemCount: items.length, pickup: input.pickup, address: input.address }),
+      itemsChanged: diff.itemsChanged,
+    })
+
+    const tracked = prev !== "DRAFT"
+    if (tracked && diff.summary !== "") {
+      await tx.orderChange.create({ data: { orderId: id, createdAt: now, summary: diff.summary } })
+    }
+    await tx.orderItem.deleteMany({ where: { orderId: id } })
+    const updated = await tx.order.update({
+      where: { id },
+      data: {
+        stage,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        pickup: input.pickup,
+        address: input.address,
+        neighborhood: input.neighborhood,
+        lat: input.lat,
+        lng: input.lng,
+        addressNeedsCheck: needsCheck(input),
+        note: input.note,
+        paymentMethod: input.paymentMethod,
+        changeFor: input.changeFor,
+        paid: input.paid,
+        ...prices,
+        ...(tracked && diff.itemsChanged ? { itemsChangedAt: now } : {}),
+        ...(diff.reprint && before.printedAt !== null ? { printedAt: null } : {}),
+        items: { create: itemCreates(items) },
+      },
+      include: orderInclude,
+    })
+    return toQueueOrder(updated)
+  })
+}
+
+export async function applyOrderAction(id: number, action: OrderAction, opts: Opts = {}): Promise<QueueOrder> {
+  const now = opts.now ?? new Date()
+  return prisma.$transaction(async (tx) => {
+    const row = await loadRow(tx, id)
+    const data: Prisma.OrderUpdateInput = {}
+    if ((STAGE_ACTIONS as string[]).includes(action)) {
+      const stageAction = action as StageAction
+      const next = applyAction(row.stage as Stage, stageAction, row.pickup)
+      if (stageAction === "ready") {
+        const altered =
+          row.itemsChangedAt !== null && (row.changeSeenAt === null || row.itemsChangedAt > row.changeSeenAt)
+        if (altered) throw new ChangeNotSeenError("Toque em 'Vi a mudança' antes de marcar como pronto")
+        data.readyAt = now
+      }
+      if (stageAction === "dispatch") {
+        if (next === "OUT") data.outAt = now
+        else data.doneAt = now
+      }
+      if (stageAction === "deliver" || stageAction === "cancel") data.doneAt = now
+      data.stage = next
+    } else {
+      switch (action) {
+        case "pin":
+          data.pinnedAt = row.pinnedAt ? null : now
+          break
+        case "ackChange":
+          data.changeSeenAt = now
+          break
+        case "printed":
+          data.printedAt = now
+          break
+        case "reprint":
+          data.printedAt = null
+          break
+        case "togglePaid":
+          data.paid = !row.paid
+          break
+      }
+    }
+    const updated = await tx.order.update({ where: { id }, data, include: orderInclude })
+    return toQueueOrder(updated)
+  })
+}
+
+export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<QueueOrder[]> {
+  const now = opts.now ?? new Date()
+  return prisma.$transaction(async (tx) => {
+    const out: QueueOrder[] = []
+    for (const id of ids) {
+      const row = await loadRow(tx, id)
+      const next = applyAction(row.stage as Stage, "dispatch", row.pickup)
+      const updated = await tx.order.update({
+        where: { id },
+        data: { stage: next, ...(next === "OUT" ? { outAt: now } : { doneAt: now }) },
+        include: orderInclude,
+      })
+      out.push(toQueueOrder(updated))
+    }
+    return out
+  })
+}
+
+export async function listQueue(): Promise<QueueOrder[]> {
+  const rows = await prisma.order.findMany({
+    where: { stage: { in: ACTIVE_STAGES } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: orderInclude,
+  })
+  return rows.map(toQueueOrder)
+}
+
+export async function findCustomer(phone: string) {
+  const normalized = normalizePhoneBR(phone)
+  if (!normalized) return null
+  const last = await prisma.order.findFirst({
+    where: { customerPhone: normalized, address: { not: null } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  })
+  if (!last || last.address === null) return null
+  return { name: last.customerName, address: last.address, neighborhood: last.neighborhood, lat: last.lat, lng: last.lng }
+}
+
+export async function getStoreOpen(): Promise<boolean> {
+  const row = await prisma.storeSetting.findUnique({ where: { id: 1 } })
+  return row?.isOpen ?? false
+}
+
+export async function setStoreOpen(open: boolean): Promise<void> {
+  await prisma.storeSetting.upsert({ where: { id: 1 }, update: { isOpen: open }, create: { id: 1, isOpen: open } })
+}

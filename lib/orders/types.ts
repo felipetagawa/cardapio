@@ -1,0 +1,64 @@
+import type { PaymentMethod } from "@/lib/domain/format"
+import type { Stage, StageAction } from "@/lib/domain/stage"
+
+export type { PaymentMethod }
+
+export class ValidationError extends Error {}
+export class NotFoundError extends Error {}
+export class StoreClosedError extends Error {}
+export class ChangeNotSeenError extends Error {}
+
+export type OrderInput = {
+  customerName: string | null
+  customerPhone: string | null
+  pickup: boolean
+  address: string | null
+  neighborhood: string | null
+  lat: number | null
+  lng: number | null
+  addressInCity: boolean
+  note: string | null
+  paymentMethod: PaymentMethod | null
+  changeFor: number | null
+  paid: boolean
+  items: { productId: number; quantity: number; extraIds: number[] }[]
+}
+
+export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "reprint" | "togglePaid"
+
+export type QueueOrder = {
+  id: number
+  number: number
+  stage: Stage
+  source: "PANEL" | "WEB"
+  createdAt: string
+  customerName: string | null
+  customerPhone: string | null
+  pickup: boolean
+  address: string | null
+  neighborhood: string | null
+  lat: number | null
+  lng: number | null
+  addressNeedsCheck: boolean
+  note: string | null
+  paymentMethod: PaymentMethod | null
+  changeFor: number | null
+  paid: boolean
+  subtotal: number
+  deliveryFee: number
+  total: number
+  pinned: boolean
+  printed: boolean
+  altered: boolean
+  everChanged: boolean
+  lastChange: { summary: string; at: string } | null
+  items: {
+    productId: number
+    name: string
+    quantity: number
+    extraIds: number[]
+    extras: string[]
+    fryable: boolean
+    lineTotal: number
+  }[]
+}
