@@ -1,0 +1,193 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import { Bike, History, ListOrdered, LogOut, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
+import { QueueProvider, useQueue } from "./QueueProvider"
+import { isAudioReady, unlockAudio } from "./chime"
+
+const TABS = [
+  { href: "/admin", label: "Fila", icon: ListOrdered, match: (p: string) => p === "/admin" },
+  { href: "/admin/pedido/novo", label: "Novo", icon: Plus, match: (p: string) => p.startsWith("/admin/pedido") },
+  { href: "/admin/saida", label: "Saída", icon: Bike, match: (p: string) => p.startsWith("/admin/saida") },
+  { href: "/admin/historico", label: "Histórico", icon: History, match: (p: string) => p.startsWith("/admin/historico") },
+]
+
+const MORE_LINKS = [
+  { href: "/admin/products", label: "Produtos" },
+  { href: "/admin/categories", label: "Categorias" },
+  { href: "/admin/extras", label: "Acréscimos" },
+]
+
+// Telas antigas, de fundo claro, até a Tarefa 15 passar para o visual escuro.
+const LEGACY_PREFIXES = ["/admin/products", "/admin/categories", "/admin/extras", "/admin/orders"]
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "/admin"
+  const legacy = LEGACY_PREFIXES.some((p) => pathname.startsWith(p))
+
+  return (
+    <QueueProvider>
+      <div
+        className="min-h-screen bg-stone-950 text-stone-100"
+        style={{
+          ["--admin-nav-h" as string]: "calc(68px + env(safe-area-inset-bottom))",
+          ["--admin-bottom" as string]: "var(--admin-nav-h)",
+          paddingBottom: "var(--admin-nav-h)",
+        }}
+      >
+        <div className="sticky top-0 z-40 bg-stone-950" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <OfflineBanner />
+          <SoundBanner />
+        </div>
+        {legacy ? (
+          <div className="min-h-screen bg-gray-100 p-4 text-gray-900">{children}</div>
+        ) : (
+          <div className="mx-auto max-w-xl">{children}</div>
+        )}
+        {/* Espaço do PrintAgent (Tarefa 14): só monta quando PRINTING_ENABLED for true. */}
+        <BottomNav pathname={pathname} />
+      </div>
+    </QueueProvider>
+  )
+}
+
+function OfflineBanner() {
+  const { online } = useQueue()
+  if (online) return null
+  return (
+    <div role="alert" className="flex items-center justify-center gap-2 bg-red-700 px-4 py-3 text-[16px] font-bold text-white">
+      <WifiOff size={18} aria-hidden="true" /> Sem conexão – tentando de novo
+    </div>
+  )
+}
+
+function SoundBanner() {
+  const [ready, setReady] = useState(true)
+
+  useEffect(() => {
+    const check = () => setReady(isAudioReady())
+    // Qualquer toque na tela já libera o som; o aviso é só um lembrete.
+    const onTouch = () => {
+      if (!isAudioReady()) unlockAudio()
+      setTimeout(check, 100)
+    }
+    check()
+    document.addEventListener("pointerdown", onTouch)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      document.removeEventListener("pointerdown", onTouch)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [])
+
+  if (ready) return null
+  return (
+    <button
+      type="button"
+      onClick={() => unlockAudio()}
+      className="flex min-h-[48px] w-full items-center justify-center gap-2 bg-amber-400 px-4 text-[16px] font-extrabold text-stone-900"
+    >
+      <Volume2 size={20} aria-hidden="true" /> Toque para ativar o som
+    </button>
+  )
+}
+
+function BottomNav({ pathname }: { pathname: string }) {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreActive = MORE_LINKS.some((l) => pathname.startsWith(l.href))
+
+  useEffect(() => setMoreOpen(false), [pathname])
+
+  return (
+    <>
+      {moreOpen && <MoreSheet onClose={() => setMoreOpen(false)} />}
+      <nav
+        aria-label="Painel"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-800 bg-stone-950"
+        style={{ height: "var(--admin-nav-h)", paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        {TABS.map(({ href, label, icon: Icon, match }) => {
+          const active = match(pathname)
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-1 text-[13px] font-bold ${
+                active ? "text-orange-400" : "text-stone-400"
+              }`}
+            >
+              <Icon size={24} strokeWidth={active ? 2.6 : 2} aria-hidden="true" />
+              {label}
+            </Link>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          className={`flex flex-col items-center justify-center gap-1 text-[13px] font-bold ${
+            moreActive || moreOpen ? "text-orange-400" : "text-stone-400"
+          }`}
+        >
+          <Menu size={24} aria-hidden="true" />
+          Mais
+        </button>
+      </nav>
+    </>
+  )
+}
+
+function MoreSheet({ onClose }: { onClose: () => void }) {
+  const router = useRouter()
+  const [leaving, setLeaving] = useState(false)
+
+  const logout = async () => {
+    setLeaving(true)
+    try {
+      await fetch("/api/logout", { method: "POST" })
+    } finally {
+      router.push("/login")
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[35]" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
+      <div
+        role="menu"
+        onClick={(e) => e.stopPropagation()}
+        className="absolute inset-x-0 flex flex-col gap-2 rounded-t-3xl border-t border-stone-800 bg-stone-900 p-4"
+        style={{ bottom: "var(--admin-nav-h)" }}
+      >
+        <div className="flex items-center justify-between pb-1">
+          <span className="text-[15px] font-bold uppercase tracking-wider text-stone-400">Mais</span>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center rounded-xl text-stone-300">
+            <X size={22} aria-hidden="true" />
+          </button>
+        </div>
+        {MORE_LINKS.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            role="menuitem"
+            className="flex min-h-[56px] items-center rounded-xl bg-stone-800 px-4 text-[18px] font-bold text-stone-50"
+          >
+            {l.label}
+          </Link>
+        ))}
+        <button
+          type="button"
+          role="menuitem"
+          onClick={logout}
+          disabled={leaving}
+          className="mt-2 flex min-h-[56px] items-center gap-2 rounded-xl border border-stone-700 px-4 text-[18px] font-bold text-red-300 disabled:opacity-60"
+        >
+          <LogOut size={20} aria-hidden="true" /> {leaving ? "Saindo…" : "Sair do painel"}
+        </button>
+      </div>
+    </div>
+  )
+}

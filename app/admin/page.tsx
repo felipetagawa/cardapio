@@ -1,121 +1,165 @@
-import prisma from "@/lib/prisma"
+"use client"
+
 import Link from "next/link"
-import { Printer } from "lucide-react"
-import DateFilter from "./components/DateFilter"
-import { OrderActions } from "./components/OrderActions"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { ArrowRight, Plus } from "lucide-react"
+import { TIME_ZONE } from "@/lib/config"
+import type { Stage } from "@/lib/domain/stage"
+import type { QueueOrder } from "@/lib/orders/types"
+import { useQueue } from "./QueueProvider"
+import { UndoToast } from "./UndoToast"
+import { QueueCard } from "./fila/QueueCard"
+import { StoreToggle } from "./fila/StoreToggle"
+import { filterAndSort, type QueueFilter } from "./fila/queueView"
 
-export const revalidate = 0 // Dynamic
+const FILTERS: { id: QueueFilter; label: string }[] = [
+  { id: "all", label: "Tudo" },
+  { id: "fry", label: "Fritar" },
+  { id: "ready", label: "Prontos" },
+  { id: "out", label: "Na rua" },
+]
 
-interface AdminDashboardProps {
-    searchParams: {
-        startDate?: string
-        endDate?: string
-    }
+const SECTION_TITLES: Partial<Record<Stage, string>> = {
+  DRAFT: "Faltando informação · não fritar ainda",
+  QUEUED: "Fritar · mais antigo primeiro",
+  READY: "Prontos",
+  OUT: "Na rua",
 }
 
-export default async function AdminDashboard({ searchParams }: AdminDashboardProps) {
-    // Default to today
-    const now = new Date()
-    const startOfToday = new Date(now.setHours(0, 0, 0, 0))
-    const endOfToday = new Date(now.setHours(23, 59, 59, 999))
+const headerFmt = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: TIME_ZONE,
+})
 
-    const startDate = searchParams.startDate ? new Date(searchParams.startDate) : startOfToday
-    const endDate = searchParams.endDate ? new Date(searchParams.endDate) : endOfToday
+function headerTime(ms: number) {
+  const parts = headerFmt.formatToParts(new Date(ms))
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ""
+  const weekday = get("weekday").replace("-feira", "")
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${get("hour")}:${get("minute")}`
+}
 
-    const orders = await prisma.order.findMany({
-        orderBy: { createdAt: "desc" },
-        where: {
-            createdAt: {
-                gte: startDate,
-                lte: endDate
-            }
-        },
-        include: { items: true },
-        // Remove 'take: 50' to allow accurate totals for the period
-    })
+type Toast = { key: number; order: QueueOrder }
 
-    const totalRevenue = orders.reduce((acc, order) => acc + order.total, 0)
+export default function QueuePage() {
+  const { orders, loaded, act } = useQueue()
+  const [filter, setFilter] = useState<QueueFilter>("all")
+  const [nowMs, setNowMs] = useState<number | null>(null)
+  const [toast, setToast] = useState<Toast | null>(null)
 
-    return (
-        <div>
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                <h2 className="text-2xl font-bold">Pedidos Recentes</h2>
-                <Link
-                    href="/admin/products"
-                    className="bg-purple-600 text-white px-4 py-2 rounded text-sm hover:bg-purple-700 w-full md:w-auto text-center"
-                >
-                    Gerenciar Produtos
-                </Link>
-            </div>
+  useEffect(() => {
+    setNowMs(Date.now())
+    const timer = setInterval(() => setNowMs(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  // A lista muda a cada consulta; o relógio dos cards acompanha.
+  useEffect(() => setNowMs(Date.now()), [orders])
 
-            <DateFilter />
+  const counts = useMemo(
+    () => Object.fromEntries(FILTERS.map((f) => [f.id, filterAndSort(orders, f.id).length])) as Record<QueueFilter, number>,
+    [orders]
+  )
+  const visible = useMemo(() => filterAndSort(orders, filter), [orders, filter])
+  const readyToGo = orders.filter((o) => o.stage === "READY" && !o.pickup).length
 
-            {/* Total Indicator */}
-            <div className="bg-white p-4 rounded shadow mb-6 border-l-4 border-green-500">
-                <p className="text-gray-500 text-sm">Total do Período</p>
-                <p className="text-2xl font-bold text-green-700">
-                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalRevenue)}
-                </p>
-                <p className="text-xs text-gray-400">
-                    {orders.length} pedidos encontrados
-                </p>
-            </div>
+  const onReady = useCallback((order: QueueOrder) => setToast({ key: Date.now(), order }), [])
+  const closeToast = useCallback(() => setToast(null), [])
 
-            <div className="bg-white rounded shadow text-sm md:text-base">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-100 border-b">
-                            <tr>
-                                <th className="p-3">#</th>
-                                <th className="p-3">Data</th>
-                                <th className="p-3">Cliente</th>
-                                <th className="p-3">Total</th>
-                                <th className="p-3">Status</th>
-                                <th className="p-3">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {orders.length === 0 ? (
-                                <tr>
-                                    <td colSpan={6} className="p-8 text-center text-gray-500">
-                                        Nenhum pedido encontrado neste período.
-                                    </td>
-                                </tr>
-                            ) : (
-                                orders.map(order => (
-                                    <tr key={order.id} className="border-b hover:bg-gray-50">
-                                        <td className="p-3 font-bold">{order.id}</td>
-                                        <td className="p-3">{order.createdAt.toLocaleTimeString('pt-BR')}</td>
-                                        <td className="p-3">
-                                            <p className="font-bold">{order.customerName || "Balcão"}</p>
-                                            <p className="text-xs text-gray-500">{order.address ? "Entrega" : "Retirada"}</p>
-                                        </td>
-                                        <td className="p-3 font-bold text-green-600">
-                                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(order.total)}
-                                        </td>
-                                        <td className="p-3">
-                                            <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs">
-                                                {order.stage}
-                                            </span>
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex gap-2">
-                                                <Link
-                                                    href={`/admin/orders/${order.id}`}
-                                                    className="bg-blue-500 text-white px-3 py-1 rounded text-xs flex items-center gap-1 w-fit hover:bg-blue-600"
-                                                >
-                                                    <Printer size={14} /> Imprimir
-                                                </Link>
-                                                <OrderActions orderId={order.id} />
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+  return (
+    <div
+      className="flex flex-col"
+      style={{ ["--admin-bottom" as string]: "calc(var(--admin-nav-h) + 80px)" }}
+    >
+      <header className="flex flex-col gap-3.5 border-b border-stone-800 px-4 pb-3.5 pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="h-4 text-[13px] font-medium text-stone-400">{nowMs ? headerTime(nowMs) : ""}</span>
+            <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Fila</h1>
+          </div>
+          <StoreToggle />
         </div>
-    )
+        <nav aria-label="Filtrar pedidos" className="grid grid-cols-4 gap-2">
+          {FILTERS.map((f) => {
+            const active = f.id === filter
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${f.label} · ${counts[f.id]}`}
+                onClick={() => setFilter(f.id)}
+                className={`flex min-h-[56px] flex-col items-center justify-center rounded-xl px-1 leading-tight ${
+                  active ? "bg-orange-500 text-stone-900" : "border border-stone-700 text-stone-200"
+                }`}
+              >
+                <span className="text-[20px] font-extrabold tabular-nums">{counts[f.id]}</span>
+                <span className="text-[14px] font-bold">{f.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+        {readyToGo > 0 && (
+          <Link
+            href="/admin/saida"
+            className="flex min-h-[56px] items-center gap-2.5 rounded-2xl border border-sky-700 bg-sky-950 px-4 text-sky-100"
+          >
+            <span className="text-[17px] font-bold">
+              {readyToGo} {readyToGo === 1 ? "pronto" : "prontos"}
+            </span>
+            <span className="ml-auto flex items-center gap-1 text-[16px] font-bold text-sky-300">
+              Sair para entregar <ArrowRight size={18} strokeWidth={2.4} aria-hidden="true" />
+            </span>
+          </Link>
+        )}
+      </header>
+
+      <main className="flex flex-col gap-3 px-4 pb-6 pt-4">
+        {!loaded ? (
+          <p className="py-10 text-center text-[17px] text-stone-400">Carregando a fila…</p>
+        ) : visible.length === 0 ? (
+          <p className="py-10 text-center text-[17px] text-stone-400">
+            {filter === "all" ? "Nenhum pedido na fila." : "Nenhum pedido aqui."}
+          </p>
+        ) : (
+          visible.map((order, i) => {
+            const startsSection = filter === "all" && (i === 0 || visible[i - 1].stage !== order.stage)
+            return (
+              <div key={order.id} className="flex flex-col gap-3">
+                {startsSection && (
+                  <h2 className={`text-[13px] font-bold uppercase tracking-wider text-stone-400 ${i > 0 ? "mt-3" : ""}`}>
+                    {SECTION_TITLES[order.stage]}
+                  </h2>
+                )}
+                <QueueCard order={order} nowMs={nowMs ?? Date.parse(order.createdAt)} onReady={onReady} />
+              </div>
+            )
+          })
+        )}
+      </main>
+
+      <div
+        className="fixed inset-x-0 z-30 border-t border-stone-800 bg-stone-950 px-4 py-3"
+        style={{ bottom: "var(--admin-nav-h)" }}
+      >
+        <Link
+          href="/admin/pedido/novo"
+          className="mx-auto flex min-h-[56px] max-w-md items-center justify-center gap-2.5 rounded-2xl bg-orange-500 text-[20px] font-extrabold text-stone-900"
+        >
+          <Plus size={24} strokeWidth={2.8} aria-hidden="true" /> Novo pedido
+        </Link>
+      </div>
+      {/* Espaço para a lista não ficar escondida atrás do "Novo pedido". */}
+      <div aria-hidden="true" className="h-20 shrink-0" />
+
+      {toast && (
+        <UndoToast
+          key={toast.key}
+          message={`#${toast.order.number} pronto`}
+          onUndo={() => act(toast.order.id, "unready")}
+          onClose={closeToast}
+        />
+      )}
+    </div>
+  )
 }
