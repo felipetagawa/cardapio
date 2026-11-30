@@ -77,6 +77,13 @@ describe("updateOrder", () => {
     await expect(updateOrder(o.id, await input({ address: "Rua B, 20" }), { now })).rejects.toThrow(ItemsLockedError)
     expect(await updateOrder(o.id, await input({ paid: true, paymentMethod: "CARTAO" }), { now })).toMatchObject({ stage: "OUT", paid: true })
   })
+  test("pedido que saiu ignora mapa, bairro e nome, mas troca o pagamento", async () => {
+    const o = await createOrder(await input(), { source: "PANEL", now })
+    await applyOrderAction(o.id, "ready", { now })
+    await dispatchOrders([o.id], { now })
+    const u = await updateOrder(o.id, await input({ lat: -20.1, lng: -48.2, neighborhood: "Outro", customerName: "Beto", paymentMethod: "CARTAO" }), { now })
+    expect(u).toMatchObject({ stage: "OUT", paymentMethod: "CARTAO", lat: -21.05, lng: -49.69, neighborhood: "Centro", customerName: "Ana" })
+  })
   test("pedido alterado só fica pronto depois de 'Vi a mudança'", async () => {
     const o = await createOrder(await input(), { source: "PANEL", now })
     await updateOrder(o.id, await input({ items: [{ productId: await pid("Calabresa"), quantity: 2, extraIds: [] }] }), { now })

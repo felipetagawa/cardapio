@@ -192,19 +192,24 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
       where: { id },
       data: {
         stage,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-        pickup: input.pickup,
-        address: input.address,
-        neighborhood: input.neighborhood,
-        lat: input.lat,
-        lng: input.lng,
-        addressNeedsCheck: needsCheck(input),
+        // Pedido que saiu: só pagamento, troco, "Pago" e observação mudam; o resto fica como está.
+        ...(prev === "OUT"
+          ? {}
+          : {
+              customerName: input.customerName,
+              customerPhone: input.customerPhone,
+              pickup: input.pickup,
+              address: input.address,
+              neighborhood: input.neighborhood,
+              lat: input.lat,
+              lng: input.lng,
+              addressNeedsCheck: needsCheck(input),
+            }),
         note: input.note,
         paymentMethod: input.paymentMethod,
         changeFor: input.changeFor,
         paid: input.paid,
-        ...prices,
+        ...(prev === "OUT" ? {} : prices),
         ...(tracked && diff.itemsChanged ? { itemsChangedAt: now } : {}),
         ...(diff.reprint && before.printedAt !== null ? { printedAt: null } : {}),
         items: { create: itemCreates(items) },
