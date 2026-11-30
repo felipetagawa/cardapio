@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto"
 import type { Device } from "@prisma/client"
-import prisma from "@/lib/prisma"
+import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import {
   MAX_CODE_ATTEMPTS,
   afterWrongPassword,
@@ -66,7 +66,6 @@ export async function createDeviceCode(deviceName: string, createdByDeviceId: st
 // Conferências de código e de senha rodam uma por vez: cada uma segura a linha (do código ou da
 // configuração) até contar o erro. Assim pedidos chegando juntos não passam do limite de tentativas.
 // A espera de 1 s depois de um erro fica fora daqui (na rota), para nunca dormir segurando a linha.
-const SERIAL_TX = { maxWait: 10_000, timeout: 10_000 }
 
 /**
  * Troca um código pelo aparelho novo. Trava o código que está valendo (achado por "não usado e
@@ -91,7 +90,7 @@ export async function redeemDeviceCode(code: string, secret: string, now = new D
     }
     await tx.deviceCode.update({ where: { id: pending.id }, data: { usedAt: now } })
     return tx.device.create({ data: { name: pending.deviceName, createdAt: now, lastSeenAt: now } })
-  }, SERIAL_TX)
+  }, TX_OPTIONS)
 }
 
 export type PasswordLoginResult =
@@ -123,5 +122,5 @@ export async function loginWithPassword(password: string, deviceName: string, ex
     const device = await tx.device.create({ data: { name: deviceName, createdAt: now, lastSeenAt: now } })
     await tx.storeSetting.update({ where: { id: 1 }, data: { loginFailures: 0, loginLockedUntil: null } })
     return { ok: true, device }
-  }, SERIAL_TX)
+  }, TX_OPTIONS)
 }

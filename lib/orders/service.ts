@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client"
-import prisma from "@/lib/prisma"
+import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { businessDay } from "@/lib/domain/businessDay"
 import { describeChanges, type OrderSnapshot } from "@/lib/domain/changes"
 import { priceOrder } from "@/lib/domain/pricing"
@@ -163,7 +163,7 @@ export async function createOrder(
           include: orderInclude,
         })
         return toQueueOrder(created)
-      })
+      }, TX_OPTIONS)
     } catch (e) {
       if (isUniqueViolation(e) && attempt < MAX_NUMBER_RETRIES) continue
       throw e
@@ -226,7 +226,7 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
       include: orderInclude,
     })
     return toQueueOrder(updated)
-  })
+  }, TX_OPTIONS)
 }
 
 export async function applyOrderAction(id: number, action: OrderAction, opts: Opts = {}): Promise<QueueOrder> {
@@ -269,7 +269,7 @@ export async function applyOrderAction(id: number, action: OrderAction, opts: Op
     }
     const updated = await tx.order.update({ where: { id }, data, include: orderInclude })
     return toQueueOrder(updated)
-  })
+  }, TX_OPTIONS)
 }
 
 export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<QueueOrder[]> {
@@ -288,7 +288,7 @@ export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<Qu
       out.push(toQueueOrder(updated))
     }
     return out
-  })
+  }, TX_OPTIONS)
 }
 
 export async function listQueue(): Promise<QueueOrder[]> {
