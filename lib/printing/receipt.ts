@@ -2,7 +2,9 @@ import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
 import { changeToBring } from "@/lib/domain/pricing"
 import type { QueueOrder } from "@/lib/orders/types"
-import type { ReceiptLine } from "@/lib/printing/escpos"
+import { RECEIPT_LOGO } from "@/lib/printing/constants"
+import { SIZE_COLS, type ReceiptLine, type ReceiptText } from "@/lib/printing/escpos"
+import { LOGO } from "@/lib/printing/logo"
 import { COLS } from "@/lib/printing/text"
 
 export type ReceiptKind = "NEW" | "CHANGED" | "COPY" | "CANCELED" | "TEST"
@@ -11,6 +13,7 @@ export type ReceiptOrder = Pick<
   QueueOrder,
   | "number"
   | "createdAt"
+  | "source"
   | "customerName"
   | "pickup"
   | "address"
@@ -19,11 +22,19 @@ export type ReceiptOrder = Pick<
   | "paymentMethod"
   | "changeFor"
   | "paid"
+  | "subtotal"
   | "deliveryFee"
   | "total"
-> & { items: { name: string; quantity: number; extras: string[] }[] }
+> & { items: { name: string; quantity: number; extras: string[]; removals?: string[] }[] }
 
-const SEP = "-".repeat(COLS)
+// Cupom da cozinha (58 mm, 32 colunas). O que importa de longe vem grande: número, entrega ou
+// retirada, itens, o "SEM" e a forma de pagamento.
+
+const FOOTER: ReceiptLine[] = [
+  { text: "Obrigado pela preferência!", align: "center" },
+  { text: "Peça: (17) 99608-0208", align: "center", bold: true },
+  { text: "@japapastel10", align: "center" },
+]
 
 const shortFormat = new Intl.DateTimeFormat("pt-BR", {
   timeZone: TIME_ZONE,
@@ -42,31 +53,75 @@ const fullFormat = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 })
 
-function stamp(fmt: Intl.DateTimeFormat, date: Date): string {
-  return fmt.format(date).replace(",", "")
+const upper = (s: string) => s.toLocaleUpperCase("pt-BR")
+const stamp = (fmt: Intl.DateTimeFormat, date: Date) => fmt.format(date).replace(",", "")
+const rule = (ch: "=" | "-"): ReceiptText => ({ text: ch.repeat(COLS), bold: ch === "=" })
+const logo = (): ReceiptLine[] => (RECEIPT_LOGO ? [{ image: LOGO }] : [])
+const banner = (text: string): ReceiptText => ({ text, size: "big", bold: true, align: "center", invert: true })
+
+/** "Itens               R$ 99,00": texto à esquerda, valor à direita, na largura do tamanho. */
+function pair(left: string, right: string, width = COLS): string {
+  return left + " ".repeat(Math.max(1, width - left.length - right.length)) + right
 }
 
 function paymentLine(order: ReceiptOrder): string {
   switch (order.paymentMethod) {
     case "PIX":
-      return order.paid ? `${paymentLabel("PIX")} - PAGO` : paymentLabel("PIX")
+      return order.paid ? "PIX · PAGO" : "PIX"
     case "CARTAO":
-      return `${paymentLabel("CARTAO")} - levar maquininha`
+      return `${upper(paymentLabel("CARTAO"))} · LEVAR MAQUININHA`
     case "DINHEIRO": {
       const change = changeToBring(order.total, order.changeFor)
-      return change !== null && change > 0
-        ? `${paymentLabel("DINHEIRO")} - levar troco ${formatBRL(change)}`
-        : paymentLabel("DINHEIRO")
+      return change !== null && change > 0 ? `DINHEIRO · TROCO ${formatBRL(change)}` : "DINHEIRO"
     }
     default:
-      return "Pagamento: a combinar"
+      return "PAGAMENTO A COMBINAR"
   }
 }
 
-function whoLine(order: ReceiptOrder): ReceiptLine[] {
-  if (order.pickup) return [{ text: "RETIRADA NO BALCÃO", bold: true }]
-  if (order.customerName) return [{ text: order.customerName, bold: true }]
-  return []
+function header(order: ReceiptOrder): ReceiptLine[] {
+  const origin = order.source === "WEB" ? "Pedido pelo app" : "Lançado no painel"
+  return [
+    { text: `${origin} · ${stamp(shortFormat, new Date(order.createdAt))}`, align: "center" },
+    { text: `#${order.number}`, size: "huge", bold: true, align: "center", invert: true },
+  ]
+}
+
+function who(order: ReceiptOrder): ReceiptLine[] {
+  const lines: ReceiptLine[] = [{ text: order.pickup ? "RETIRADA NO BALCÃO" : "ENTREGA", size: "big", bold: true, align: "center" }]
+  if (order.customerName) lines.push({ text: order.customerName, size: "big", bold: true, align: "center" })
+  return lines
+}
+
+function body(order: ReceiptOrder): ReceiptLine[] {
+  const lines: ReceiptLine[] = [rule("=")]
+  for (const item of order.items) {
+    lines.push({ text: `${item.quantity}x ${item.name}`, size: "tall", bold: true })
+    for (const removal of item.removals ?? []) {
+      lines.push({ text: `   ${upper(`sem ${removal}`)}`, size: "tall", bold: true, invert: true, pre: true })
+    }
+    for (const extra of item.extras) lines.push({ text: `   + ${extra}`, bold: true, pre: true })
+  }
+  lines.push(rule("="))
+  if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })
+
+  if (!order.pickup && (order.address || order.neighborhood)) {
+    lines.push(rule("-"), { text: "ENTREGAR EM:" })
+    if (order.address) lines.push({ text: order.address, size: "tall", bold: true })
+    if (order.neighborhood) lines.push({ text: order.neighborhood, size: "tall", bold: true })
+  }
+
+  lines.push(rule("-"), { text: pair("Itens", formatBRL(order.subtotal)), pre: true })
+  if (!order.pickup) {
+    lines.push({ text: pair("Entrega", order.deliveryFee > 0 ? formatBRL(order.deliveryFee) : "grátis"), pre: true })
+  }
+  lines.push(
+    { text: pair("TOTAL", formatBRL(order.total).replace("R$ ", ""), SIZE_COLS.big), size: "big", bold: true, pre: true },
+    { text: paymentLine(order), size: "tall", bold: true, invert: true },
+    rule("-"),
+    ...FOOTER,
+  )
+  return lines
 }
 
 export function buildReceipt(
@@ -74,60 +129,47 @@ export function buildReceipt(
   kind: Exclude<ReceiptKind, "TEST">,
   opts: { changeSummary?: string | null } = {},
 ): ReceiptLine[] {
-  const time: ReceiptLine = { text: stamp(shortFormat, new Date(order.createdAt)), align: "center" }
-  const number: ReceiptLine = { text: `#${order.number}`, size: "big", bold: true, align: "center" }
-
   if (kind === "CANCELED") {
+    // Curto e sem logo: só para tirar o cupom certo da mesa.
     return [
-      { text: "CANCELADO", size: "big", bold: true, align: "center" },
-      number,
-      ...whoLine(order),
-      time,
-      { text: "Tire o cupom deste pedido da mesa.", align: "center" },
+      banner("CANCELADO"),
+      ...header(order),
+      ...who(order),
+      { text: "Tire o cupom deste pedido da mesa.", align: "center", bold: true },
     ]
   }
 
-  const lines: ReceiptLine[] = []
+  const lines: ReceiptLine[] = [...logo()]
   if (kind === "CHANGED") {
-    lines.push(
-      { text: "ALTERADO", size: "big", bold: true, align: "center" },
-      { text: "JOGUE FORA O CUPOM ANTERIOR", bold: true, align: "center" },
-    )
-    if (opts.changeSummary) lines.push({ text: `Mudou: ${opts.changeSummary}` })
-    lines.push({ text: SEP })
+    lines.push(banner("ALTERADO"), { text: "JOGUE FORA O CUPOM ANTERIOR", bold: true, align: "center" })
+    if (opts.changeSummary) lines.push({ text: `Mudou: ${opts.changeSummary}`, bold: true })
   }
-  if (kind === "COPY") lines.push({ text: "2a VIA", size: "big", bold: true, align: "center" })
-
-  lines.push({ text: "JAPA PASTEL", bold: true, align: "center" }, number, time, { text: SEP })
-  lines.push(...whoLine(order))
-  for (const item of order.items) {
-    lines.push({ text: `${item.quantity}x ${item.name}` })
-    for (const extra of item.extras) lines.push({ text: `   + ${extra}` })
-  }
-  if (order.note) lines.push({ text: `Obs.: ${order.note}` })
-  lines.push({ text: SEP })
-
-  if (!order.pickup) {
-    if (order.address) {
-      lines.push({ text: order.neighborhood ? `${order.address} - ${order.neighborhood}` : order.address })
-    }
-    lines.push({
-      text: order.deliveryFee > 0 ? `Entrega: ${formatBRL(order.deliveryFee)}` : "Entrega: grátis",
-    })
-  }
-  lines.push({ text: `TOTAL: ${formatBRL(order.total)}`, bold: true }, { text: paymentLine(order) })
+  if (kind === "COPY") lines.push(banner("2a VIA"))
+  lines.push(...header(order), ...who(order), ...body(order))
   return lines
 }
 
+/** "Imprimir teste": passa por todos os elementos do cupom, para conferir a impressora de verdade. */
 export function buildTestReceipt(now: Date): ReceiptLine[] {
   return [
-    { text: "JAPA PASTEL", bold: true, align: "center" },
-    { text: "Teste de impressão", align: "center" },
-    { text: stamp(fullFormat, now), align: "center" },
+    ...logo(),
+    banner("TESTE"),
+    { text: `Teste de impressão · ${stamp(fullFormat, now)}`, align: "center" },
+    { text: "#18", size: "huge", bold: true, align: "center", invert: true },
+    { text: "ENTREGA", size: "big", bold: true, align: "center" },
+    { text: "Maria Souza", size: "big", bold: true, align: "center" },
+    rule("="),
+    { text: "2x Pizza", size: "tall", bold: true },
+    { text: "   SEM TOMATE", size: "tall", bold: true, invert: true, pre: true },
+    { text: "   + Bacon", bold: true, pre: true },
+    rule("="),
     { text: "Pão Ação Coração É ô ç" },
-    { text: formatBRL(1234.56) },
-    { text: "#18", size: "big", bold: true, align: "center" },
     { text: "12345678901234567890123456789012" },
-    { text: "Se tudo saiu certo, a impressora está pronta." },
+    { text: pair("Itens", formatBRL(1234.56)), pre: true },
+    { text: pair("TOTAL", "1.234,56", SIZE_COLS.big), size: "big", bold: true, pre: true },
+    { text: "DINHEIRO · TROCO R$ 16,00", size: "tall", bold: true, invert: true },
+    rule("-"),
+    { text: "Se tudo saiu certo, a impressora está pronta.", align: "center" },
+    ...FOOTER,
   ]
 }

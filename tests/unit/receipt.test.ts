@@ -1,41 +1,151 @@
 import { describe, expect, test } from "vitest"
 import { buildReceipt, buildTestReceipt, type ReceiptOrder } from "@/lib/printing/receipt"
-import { renderEscPos } from "@/lib/printing/escpos"
+import { renderEscPos, SIZE_COLS, type ReceiptLine, type ReceiptText } from "@/lib/printing/escpos"
 
 const base: ReceiptOrder = {
   number: 18,
   createdAt: "2026-10-27T22:42:00.000Z",
+  source: "WEB",
   customerName: "Maria",
   pickup: false,
   address: "Rua das Flores, 123",
   neighborhood: "Centro",
-  note: "sem cebola",
+  note: "portão azul",
   paymentMethod: "DINHEIRO",
   changeFor: 50,
   paid: false,
+  subtotal: 37,
   deliveryFee: 5,
   total: 42,
   items: [
-    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"] },
+    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"], removals: ["Tomate"] },
     { name: "Calabresa", quantity: 1, extras: [] },
   ],
 }
 
-const texts = (l: { text: string }[]) => l.map((x) => x.text)
-const SEP = "-".repeat(32)
+const textLines = (lines: ReceiptLine[]) => lines.filter((l): l is ReceiptText => "text" in l)
+const texts = (lines: ReceiptLine[]) => textLines(lines).map((l) => l.text)
+const find = (lines: ReceiptLine[], text: string) => textLines(lines).find((l) => l.text === text)
+const EQ = "=".repeat(32)
+const DASH = "-".repeat(32)
 
-// Mede só o texto imprimível: pula os comandos ESC/GS/FS conhecidos e conta bytes até cada 0x0A.
-function physicalLineLengths(bytes: Uint8Array): number[] {
-  const lens: number[] = []
+describe("buildReceipt", () => {
+  test("pedido novo de entrega, na ordem do cupom", () => {
+    const lines = buildReceipt(base, "NEW")
+    expect("image" in lines[0]).toBe(true)
+    expect(texts(lines)).toEqual([
+      "Pedido pelo app · 27/10 19:42",
+      "#18",
+      "ENTREGA",
+      "Maria",
+      EQ,
+      "2x Frango c/ Catupiry",
+      "   SEM TOMATE",
+      "   + Bacon",
+      "1x Calabresa",
+      EQ,
+      "OBS: portão azul",
+      DASH,
+      "ENTREGAR EM:",
+      "Rua das Flores, 123",
+      "Centro",
+      DASH,
+      "Itens                   R$ 37,00",
+      "Entrega                  R$ 5,00",
+      "TOTAL      42,00",
+      "DINHEIRO · TROCO R$ 8,00",
+      DASH,
+      "Obrigado pela preferência!",
+      "Peça: (17) 99608-0208",
+      "@japapastel10",
+    ])
+  })
+
+  test("tamanhos e inverso do que se lê de longe", () => {
+    const lines = buildReceipt(base, "NEW")
+    expect(find(lines, "#18")).toMatchObject({ size: "huge", bold: true, invert: true })
+    expect(find(lines, "ENTREGA")).toMatchObject({ size: "big", bold: true })
+    expect(find(lines, "2x Frango c/ Catupiry")).toMatchObject({ size: "tall", bold: true })
+    expect(find(lines, "   SEM TOMATE")).toMatchObject({ size: "tall", bold: true, invert: true })
+    expect(find(lines, "   + Bacon")).toMatchObject({ bold: true })
+    expect(find(lines, "TOTAL      42,00")).toMatchObject({ size: "big" })
+    expect(find(lines, "DINHEIRO · TROCO R$ 8,00")).toMatchObject({ invert: true })
+    expect(texts(lines).filter((t) => t.length === 32 && t.startsWith("Itens"))).toHaveLength(1)
+  })
+
+  test("lançado no painel, retirada no balcão: sem endereço nem entrega", () => {
+    const t = texts(buildReceipt({ ...base, source: "PANEL", pickup: true, customerName: null }, "NEW"))
+    expect(t[0]).toBe("Lançado no painel · 27/10 19:42")
+    expect(t).toContain("RETIRADA NO BALCÃO")
+    expect(t).not.toContain("ENTREGAR EM:")
+    expect(t.some((x) => x.startsWith("Entrega"))).toBe(false)
+  })
+
+  test("entrega grátis", () => {
+    expect(texts(buildReceipt({ ...base, deliveryFee: 0 }, "NEW"))).toContain("Entrega                   grátis")
+  })
+
+  test("formas de pagamento", () => {
+    const pay = (o: Partial<ReceiptOrder>) => textLines(buildReceipt({ ...base, ...o }, "NEW")).filter((l) => l.invert && l.size === "tall").at(-1)!.text
+    expect(pay({ paymentMethod: "PIX", paid: true })).toBe("PIX · PAGO")
+    expect(pay({ paymentMethod: "PIX", paid: false })).toBe("PIX")
+    expect(pay({ paymentMethod: "CARTAO" })).toBe("CARTÃO · LEVAR MAQUININHA")
+    expect(pay({ paymentMethod: "DINHEIRO", changeFor: null })).toBe("DINHEIRO")
+    expect(pay({ paymentMethod: null })).toBe("PAGAMENTO A COMBINAR")
+  })
+
+  test("ALTERADO: faixa, aviso e resumo depois do logo", () => {
+    const lines = buildReceipt(base, "CHANGED", { changeSummary: "+1 Calabresa (sem tomate)" })
+    expect(texts(lines).slice(0, 3)).toEqual(["ALTERADO", "JOGUE FORA O CUPOM ANTERIOR", "Mudou: +1 Calabresa (sem tomate)"])
+    expect(find(lines, "ALTERADO")).toMatchObject({ size: "big", invert: true })
+    expect(texts(buildReceipt(base, "CHANGED", { changeSummary: null })).some((x) => x.startsWith("Mudou:"))).toBe(false)
+  })
+
+  test("2a VIA", () => {
+    const lines = buildReceipt(base, "COPY")
+    expect(texts(lines)[0]).toBe("2a VIA")
+    expect(find(lines, "2a VIA")).toMatchObject({ size: "big", invert: true })
+  })
+
+  test("CANCELADO: curto, sem logo e sem itens", () => {
+    const lines = buildReceipt(base, "CANCELED")
+    expect(lines.some((l) => "image" in l)).toBe(false)
+    expect(texts(lines)).toEqual(["CANCELADO", "Pedido pelo app · 27/10 19:42", "#18", "ENTREGA", "Maria", "Tire o cupom deste pedido da mesa."])
+  })
+})
+
+describe("buildTestReceipt", () => {
+  test("passa por logo, inverso e todos os tamanhos", () => {
+    const lines = buildTestReceipt(new Date("2026-10-27T22:42:00.000Z"))
+    expect(lines.some((l) => "image" in l)).toBe(true)
+    const sizes = new Set(textLines(lines).map((l) => l.size ?? "normal"))
+    expect([...sizes].sort()).toEqual(["big", "huge", "normal", "tall"])
+    expect(textLines(lines).some((l) => l.invert)).toBe(true)
+    const t = texts(lines)
+    expect(t).toContain("12345678901234567890123456789012")
+    expect(t).toContain("Teste de impressão · 27/10/2026 19:42")
+    expect(t).toContain("   SEM TOMATE")
+  })
+})
+
+// Larguras físicas: pula os comandos conhecidos e conta os bytes de texto até cada 0x0A, guardando o tamanho em vigor.
+function physicalLines(bytes: Uint8Array): { len: number; size: number }[] {
+  const out: { len: number; size: number }[] = []
   let cur = 0
+  let size = 0
   for (let i = 0; i < bytes.length; ) {
     const b = bytes[i]
-    if (b === 0x1b) {
-      i += bytes[i + 1] === 0x40 ? 2 : 3
-    } else if (b === 0x1c) i += 2
-    else if (b === 0x1d) i += 3
-    else if (b === 0x0a) {
-      lens.push(cur)
+    if (b === 0x1b) i += bytes[i + 1] === 0x40 ? 2 : 3
+    else if (b === 0x1c) i += 2
+    else if (b === 0x1d && bytes[i + 1] === 0x76) {
+      const w = bytes[i + 4] | (bytes[i + 5] << 8)
+      const h = bytes[i + 6] | (bytes[i + 7] << 8)
+      i += 8 + w * h
+    } else if (b === 0x1d) {
+      if (bytes[i + 1] === 0x21) size = bytes[i + 2]
+      i += 3
+    } else if (b === 0x0a) {
+      out.push({ len: cur, size })
       cur = 0
       i++
     } else {
@@ -43,95 +153,30 @@ function physicalLineLengths(bytes: Uint8Array): number[] {
       i++
     }
   }
-  return lens
+  return out
 }
 
-describe("buildReceipt", () => {
-  test("pedido novo de entrega", () => {
-    expect(texts(buildReceipt(base, "NEW"))).toEqual([
-      "JAPA PASTEL",
-      "#18",
-      "27/10 19:42",
-      SEP,
-      "Maria",
-      "2x Frango c/ Catupiry",
-      "   + Bacon",
-      "1x Calabresa",
-      "Obs.: sem cebola",
-      SEP,
-      "Rua das Flores, 123 - Centro",
-      "Entrega: R$ 5,00",
-      "TOTAL: R$ 42,00",
-      "Dinheiro - levar troco R$ 8,00",
-    ])
+describe("cupom em bytes", () => {
+  const widthOf = (size: number) => ({ 0x00: 32, 0x01: 32, 0x11: 16, 0x22: 10 })[size]!
+
+  test("nome e endereço compridos e emoji não estouram a largura de nenhum tamanho", () => {
+    const order = {
+      ...base,
+      customerName: "Maria Aparecida dos Santos Oliveira",
+      address: "Avenida Doutor José Bonifácio de Andrada e Silva, 1234, bloco B, apartamento 56",
+      note: "sem cebola 😀 por favor, tocar a campainha duas vezes",
+    }
+    const lines = physicalLines(renderEscPos(buildReceipt(order, "NEW")))
+    for (const l of lines) expect(l.len).toBeLessThanOrEqual(widthOf(l.size))
   })
 
-  test("retirada no balcão sem linha de entrega", () => {
-    const t = texts(buildReceipt({ ...base, pickup: true }, "NEW"))
-    expect(t).toContain("RETIRADA NO BALCÃO")
-    expect(t.some((x) => x.startsWith("Entrega"))).toBe(false)
+  test("logo em GS v 0 e o cupom inteiro abaixo de 16 KB", () => {
+    const bytes = renderEscPos(buildReceipt(base, "NEW"))
+    const at = Array.from(bytes).findIndex((b, i) => b === 0x1d && bytes[i + 1] === 0x76)
+    expect(Array.from(bytes.slice(at, at + 8))).toEqual([0x1d, 0x76, 0x30, 0x00, 40, 0, 112, 0])
+    expect(bytes.length).toBeLessThan(16 * 1024)
+    expect(bytes.length).toBeGreaterThan(4480)
   })
 
-  test("entrega grátis", () => {
-    expect(texts(buildReceipt({ ...base, deliveryFee: 0 }, "NEW"))).toContain("Entrega: grátis")
-  })
-
-  test("formas de pagamento", () => {
-    const pay = (o: Partial<ReceiptOrder>) => texts(buildReceipt({ ...base, ...o }, "NEW")).at(-1)
-    expect(pay({ paymentMethod: "PIX", paid: true })).toBe("Pix - PAGO")
-    expect(pay({ paymentMethod: "PIX", paid: false })).toBe("Pix")
-    expect(pay({ paymentMethod: "CARTAO" })).toBe("Cartão - levar maquininha")
-    expect(pay({ paymentMethod: "DINHEIRO", changeFor: null })).toBe("Dinheiro")
-    expect(pay({ paymentMethod: null })).toBe("Pagamento: a combinar")
-  })
-
-  test("ALTERADO com resumo", () => {
-    const lines = buildReceipt(base, "CHANGED", { changeSummary: "+1 Calabresa, Endereço alterado" })
-    expect(texts(lines).slice(0, 3)).toEqual([
-      "ALTERADO",
-      "JOGUE FORA O CUPOM ANTERIOR",
-      "Mudou: +1 Calabresa, Endereço alterado",
-    ])
-    expect(lines[0].size).toBe("big")
-  })
-
-  test("ALTERADO sem resumo", () => {
-    const t = texts(buildReceipt(base, "CHANGED", { changeSummary: null }))
-    expect(t.some((x) => x.startsWith("Mudou:"))).toBe(false)
-  })
-
-  test("2a VIA", () => {
-    const lines = buildReceipt(base, "COPY")
-    expect(lines[0].text).toBe("2a VIA")
-    expect(lines[0].size).toBe("big")
-  })
-
-  test("CANCELADO", () => {
-    const t = texts(buildReceipt(base, "CANCELED"))
-    expect(t).toContain("CANCELADO")
-    expect(t).toContain("#18")
-    expect(t).toContain("Tire o cupom deste pedido da mesa.")
-    expect(t.some((x) => x.includes("Calabresa"))).toBe(false)
-  })
-
-  test("emoji e endereço de 70 caracteres cabem em 32 colunas", () => {
-    const order = { ...base, note: "sem cebola 😀 por favor", address: "A".repeat(10) + " " + "Rua Comprida ".repeat(5) }
-    expect(order.address.length).toBeGreaterThanOrEqual(70)
-    const lines = buildReceipt(order, "NEW")
-    const bytes = renderEscPos(lines)
-    const lens = physicalLineLengths(bytes)
-    expect(lens.length).toBeGreaterThan(lines.length)
-    expect(Math.max(...lens)).toBeLessThanOrEqual(32)
-    expect(lens.filter((n) => n === 32).length).toBeGreaterThan(0)
-  })
-})
-
-describe("buildTestReceipt", () => {
-  test("régua de 32 e valor em reais", () => {
-    const t = texts(buildTestReceipt(new Date("2026-10-27T22:42:00.000Z")))
-    expect(t).toContain("12345678901234567890123456789012")
-    expect(t).toContain("R$ 1.234,56")
-    expect(t).toContain("27/10/2026 19:42")
-    expect(t).toContain("Teste de impressão")
-  })
+  test("SIZE_COLS", () => expect(SIZE_COLS).toEqual({ normal: 32, tall: 32, big: 16, huge: 10 }))
 })
