@@ -16,7 +16,13 @@ const CHEESE_ROW = [
 ]
 const SPECIAL_DESCRIPTION = "Presunto, mussarela, bacon, catupiry, tomate, ovo, azeitona e orégano."
 const SPECIALS = ["Carne moída", "Carne desfiada", "Calabresa", "Frango", "Palmito", "Pizza"]
-const GOURMET = ["Japapastel", "Samurai", "Ninja", "Godzila", "Kamikaze"]
+const GOURMET = [
+  ["Japapastel", "Carne desfiada, queijo, catupiry, bacon, tomate e ovo."],
+  ["Samurai", "Carne moída, queijo, catupiry, bacon, tomate e cebola."],
+  ["Ninja", "Carne moída, palmito, queijo, catupiry e ovo."],
+  ["Godzila", "Frango, catupiry, queijo, bacon e ovo."],
+  ["Kamikaze", "Calabresa, carne moída, queijo, tomate e ovo."],
+] as const
 const SWEETS = [
   ["BIS Branco", 16],
   ["BIS Preto", 16],
@@ -69,7 +75,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
   const groups: [string, NewProduct[]][] = [
     ["salgados", salgados],
     ["especial", SPECIALS.map((n) => ({ name: `Especial ${n}`, price: 21, description: SPECIAL_DESCRIPTION }))],
-    ["gourmet", GOURMET.map((name) => ({ name, price: 25 }))],
+    ["gourmet", GOURMET.map(([name, description]) => ({ name, price: 25, description }))],
     ["doce", SWEETS.map(([name, price]) => ({ name, price }))],
     ["bebidas", DRINKS.map(([name, price]) => ({ name, price }))],
   ]

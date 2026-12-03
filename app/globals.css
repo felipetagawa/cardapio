@@ -13,3 +13,34 @@
 body {
   @apply text-stone-200 bg-stone-950;
 }
+/* Link do cliente: bordinha de comanda rasgada (papel) e a faixa "massa" dourada dos espaços de foto. */
+@layer components {
+  .jp-torn::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -7px;
+    height: 8px;
+    background:
+      linear-gradient(135deg, transparent 50%, #f3eee5 50%) 0 0 / 14px 8px repeat-x,
+      linear-gradient(225deg, transparent 50%, #f3eee5 50%) 7px 0 / 14px 8px repeat-x;
+  }
+  .jp-crimp {
+    background-image: repeating-linear-gradient(90deg, #dcab4c 0 2px, transparent 2px 9px);
+    opacity: 0.55;
+  }
+  .jp-photo {
+    background: radial-gradient(120% 90% at 80% 10%, #3a1411 0%, #1a0d0b 55%, #120b09 100%);
+  }
+  .jp-tap {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes jp-up {
+  from { transform: translateY(16px); opacity: 0; }
+}
+
+.jp-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
