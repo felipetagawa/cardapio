@@ -13,6 +13,7 @@ import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "../AdminShell"
 import { UndoToast } from "../UndoToast"
+import { DeleteOrderButton } from "../components/DeleteOrderButton"
 import { useQueue } from "../QueueProvider"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
@@ -709,6 +710,13 @@ export function OrderForm({ catalog, initial, editing }: Props) {
             </div>
           )}
         </section>
+
+        {editing && (
+          // Longe do "Mandar pra fila" (que fica no rodapé): só no fim da tela, depois de tudo.
+          <section className="mt-6 border-t border-stone-800 pt-6">
+            <DeleteOrderButton id={editing.id} number={editing.number} variant="full" />
+          </section>
+        )}
       </main>
 
       {/* Espaço para o fim do formulário não ficar atrás do rodapé (e do teclado, quando aberto). */}

@@ -336,3 +336,16 @@ export async function setStoreOpen(open: boolean): Promise<void> {
 export async function getOrder(id: number): Promise<QueueOrder> {
   return toQueueOrder(await loadRow(prisma, id, { lock: false }))
 }
+
+/**
+ * Apaga um pedido de vez (pedido de teste ou lançado errado). O banco leva junto itens,
+ * acréscimos, mudanças e cupons da fila de impressão (ON DELETE CASCADE). Não imprime nada.
+ */
+export async function deleteOrder(id: number): Promise<{ id: number; number: number }> {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.order.findUnique({ where: { id }, select: { id: true, number: true } })
+    if (!row) throw new NotFoundError(`Pedido ${id} não existe`)
+    await tx.order.delete({ where: { id } })
+    return row
+  }, TX_OPTIONS)
+}

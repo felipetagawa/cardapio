@@ -7,6 +7,8 @@ import { formatBRL } from "@/lib/domain/format"
 import type { Stage } from "@/lib/domain/stage"
 import { listHistory } from "@/lib/orders/queue"
 import DateFilter from "../components/DateFilter"
+import { DeleteOrderButton } from "../components/DeleteOrderButton"
+import { NoticeToast } from "../components/NoticeToast"
 import { requireSessionPage } from "@/lib/auth/requireSession"
 
 export const dynamic = "force-dynamic"
@@ -95,10 +97,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
           orders.map((o) => {
             const at = new Date(o.createdAt)
             return (
+              <div key={o.id} className="flex items-stretch gap-2">
               <Link
-                key={o.id}
                 href={`/admin/pedido/${o.id}`}
-                className={`flex min-h-[64px] items-center gap-3 rounded-2xl border border-stone-800 bg-stone-900 px-3.5 py-3 ${
+                className={`flex min-h-[64px] min-w-0 flex-1 items-center gap-3 rounded-2xl border border-stone-800 bg-stone-900 px-3.5 py-3 ${
                   o.stage === "CANCELED" ? "opacity-70" : ""
                 }`}
               >
@@ -120,10 +122,13 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
                 </div>
                 <ChevronRight size={20} className="shrink-0 text-stone-500" aria-hidden="true" />
               </Link>
+              <DeleteOrderButton id={o.id} number={o.number} variant="row" />
+              </div>
             )
           })
         )}
       </main>
+      <NoticeToast />
     </div>
   )
 }

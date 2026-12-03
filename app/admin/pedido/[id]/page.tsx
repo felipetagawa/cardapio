@@ -7,6 +7,7 @@ import { NotFoundError } from "@/lib/orders/types"
 import { OrderForm } from "../OrderForm"
 import { fromQueueOrder } from "../orderFormState"
 import { requireSessionPage } from "@/lib/auth/requireSession"
+import { DeleteOrderButton } from "../../components/DeleteOrderButton"
 
 export const dynamic = "force-dynamic"
 
@@ -34,6 +35,9 @@ export default async function EditOrderPage({ params }: { params: { id: string }
         <Link href="/admin" className="flex min-h-[56px] items-center rounded-2xl bg-orange-500 px-5 text-[18px] font-extrabold text-stone-900">
           Voltar para a fila
         </Link>
+        <div className="mt-6 w-full border-t border-stone-800 pt-6">
+          <DeleteOrderButton id={order.id} number={order.number} variant="full" />
+        </div>
       </div>
     )
   }
