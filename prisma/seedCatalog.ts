@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client"
+import { ingredientsFromDescription } from "../lib/domain/removals"
 
 const FILLINGS = [
   { row: "Carne moída", prices: [15, 17, 17, 17] },
@@ -47,7 +48,7 @@ const EXTRAS = [
   ["Cheddar", 4],
 ] as const
 
-type NewProduct = { name: string; price: number; description?: string; gridRow?: string; gridCol?: number }
+type NewProduct = { name: string; price: number; description?: string; ingredients?: string[]; gridRow?: string; gridCol?: number }
 
 export async function seedCatalog(prisma: PrismaClient): Promise<void> {
   await prisma.orderItemExtra.deleteMany()
@@ -74,8 +75,8 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
   ]
   const groups: [string, NewProduct[]][] = [
     ["salgados", salgados],
-    ["especial", SPECIALS.map((n) => ({ name: `Especial ${n}`, price: 21, description: SPECIAL_DESCRIPTION }))],
-    ["gourmet", GOURMET.map(([name, description]) => ({ name, price: 25, description }))],
+    ["especial", SPECIALS.map((n) => ({ name: `Especial ${n}`, price: 21, description: SPECIAL_DESCRIPTION, ingredients: ingredientsFromDescription(SPECIAL_DESCRIPTION) }))],
+    ["gourmet", GOURMET.map(([name, description]) => ({ name, price: 25, description, ingredients: ingredientsFromDescription(description) }))],
     ["doce", SWEETS.map(([name, price]) => ({ name, price }))],
     ["bebidas", DRINKS.map(([name, price]) => ({ name, price }))],
   ]
