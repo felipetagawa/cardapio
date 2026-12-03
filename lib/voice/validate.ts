@@ -1,0 +1,173 @@
+import type { Catalog } from "@/lib/catalog"
+import type { PaymentMethod } from "@/lib/domain/format"
+import { priceOrder } from "@/lib/domain/pricing"
+import { normalizeRemovals } from "@/lib/domain/removals"
+import { normalizePhoneBR } from "@/lib/domain/whatsapp"
+import { closestProducts } from "./fuzzy"
+
+// Confere a resposta do Gemini contra o cardápio. Nada do modelo entra sem passar por aqui:
+// produto e acréscimo têm de existir, quantidade de 1 a 30, pagamento conhecido.
+
+export class VoiceOutputError extends Error {}
+
+export const MAX_VOICE_QUANTITY = 30
+const MAX_EXTRAS = 10
+
+export type Suggestion = { productId: number; name: string }
+
+export type VoiceProblem =
+  | { kind: "unknownItem"; heard: string; quantity: number; suggestions: Suggestion[] }
+  | { kind: "unknownExtra"; heard: string; productName: string }
+  | { kind: "badQuantity"; heard: string; quantity: number }
+  | { kind: "noItems" }
+  | { kind: "noAddress" }
+  | { kind: "noNumber" }
+  | { kind: "noPayment" }
+  | { kind: "badChange" }
+  | { kind: "badPhone" }
+
+export type VoiceItem = { productId: number; name: string; quantity: number; extraIds: number[]; removals: string[]; heard: string }
+
+export type VoiceAddress = { street: string; number: string; neighborhood: string; reference: string }
+
+export type VoiceResult = {
+  items: VoiceItem[]
+  problems: VoiceProblem[]
+  customerName: string | null
+  /** Como no campo do painel: DDD e número, sem o 55. */
+  phone: string | null
+  pickup: boolean
+  address: VoiceAddress | null
+  paymentMethod: PaymentMethod | null
+  changeFor: number | null
+  paid: boolean
+  note: string | null
+  transcript: string
+}
+
+const PAYMENTS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
+const int = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) ? v : null)
+const orNull = (s: string) => (s === "" ? null : s)
+
+/** Texto da resposta do modelo → objeto. JSON quebrado é erro (o formulário fica como estava). */
+export function parseModelJson(raw: string | undefined): unknown {
+  if (!raw || !raw.trim()) throw new VoiceOutputError("resposta vazia")
+  try {
+    return JSON.parse(raw)
+  } catch {
+    throw new VoiceOutputError("resposta não é JSON")
+  }
+}
+
+export function validateVoiceOrder(raw: unknown, catalog: Catalog): VoiceResult {
+  if (!isObject(raw)) throw new VoiceOutputError("resposta sem o formato esperado")
+  const products = new Map(catalog.products.map((p) => [p.id, p]))
+  const extras = new Map(catalog.extras.map((e) => [e.id, e]))
+  const problems: VoiceProblem[] = []
+  const items: VoiceItem[] = []
+
+  for (const entry of list(raw.items)) {
+    if (!isObject(entry)) continue
+    const heard = text(entry.heard)
+    const quantity = int(entry.quantity)
+    const product = products.get(int(entry.productId) ?? -1)
+    if (!product) {
+      problems.push({
+        kind: "unknownItem",
+        heard: heard || "item",
+        quantity: quantity !== null && quantity >= 1 && quantity <= MAX_VOICE_QUANTITY ? quantity : 1,
+        suggestions: heard ? closestProducts(heard, catalog.products) : [],
+      })
+      continue
+    }
+    if (quantity === null || quantity < 1 || quantity > MAX_VOICE_QUANTITY) {
+      problems.push({ kind: "badQuantity", heard: heard || product.name, quantity: quantity ?? 0 })
+      continue
+    }
+    const extraIds: number[] = []
+    for (const id of list(entry.extraIds)) {
+      const extra = extras.get(int(id) ?? -1)
+      if (!extra || !product.allowExtras) {
+        problems.push({ kind: "unknownExtra", heard: extra?.name ?? String(id), productName: product.name })
+        continue
+      }
+      if (!extraIds.includes(extra.id) && extraIds.length < MAX_EXTRAS) extraIds.push(extra.id)
+    }
+    const removals = product.allowExtras ? normalizeRemovals(entry.removals) : []
+    items.push({ productId: product.id, name: product.name, quantity, extraIds, removals, heard })
+  }
+
+  for (const entry of list(raw.unknown)) {
+    if (!isObject(entry)) continue
+    const heard = text(entry.heard)
+    if (!heard) continue
+    const quantity = int(entry.quantity)
+    problems.push({
+      kind: "unknownItem",
+      heard,
+      quantity: quantity !== null && quantity >= 1 && quantity <= MAX_VOICE_QUANTITY ? quantity : 1,
+      suggestions: closestProducts(heard, catalog.products),
+    })
+  }
+  if (items.length === 0 && !problems.some((p) => p.kind === "unknownItem" || p.kind === "badQuantity")) {
+    problems.push({ kind: "noItems" })
+  }
+
+  const pickup = raw.pickup === true
+  let address: VoiceAddress | null = null
+  if (!pickup) {
+    const a = isObject(raw.address) ? raw.address : {}
+    const street = text(a.street)
+    if (!street) problems.push({ kind: "noAddress" })
+    else {
+      address = { street, number: text(a.number), neighborhood: text(a.neighborhood), reference: text(a.reference) }
+      if (!address.number) problems.push({ kind: "noNumber" })
+    }
+  }
+
+  const said = text(raw.paymentMethod) as PaymentMethod
+  const paymentMethod = PAYMENTS.includes(said) ? said : null
+  if (!paymentMethod) problems.push({ kind: "noPayment" })
+  const paid = paymentMethod === "PIX" && raw.paid === true
+
+  let changeFor: number | null = null
+  const change = typeof raw.changeFor === "number" && Number.isFinite(raw.changeFor) && raw.changeFor > 0 ? raw.changeFor : null
+  if (change !== null) {
+    const total = priceOrder(
+      items.map((i) => ({
+        unitPrice: products.get(i.productId)!.price,
+        extrasPrice: i.extraIds.reduce((s, id) => s + (extras.get(id)?.price ?? 0), 0),
+        quantity: i.quantity,
+      })),
+      pickup,
+    ).total
+    if (paymentMethod === "DINHEIRO" && change >= total) changeFor = change
+    else problems.push({ kind: "badChange" })
+  }
+
+  let phone: string | null = null
+  const spokenPhone = text(raw.phone)
+  if (spokenPhone) {
+    const normalized = normalizePhoneBR(spokenPhone)
+    if (normalized) phone = normalized.startsWith("55") ? normalized.slice(2) : normalized
+    else problems.push({ kind: "badPhone" })
+  }
+
+  return {
+    items,
+    problems,
+    customerName: orNull(text(raw.customerName)),
+    phone,
+    pickup,
+    address,
+    paymentMethod,
+    changeFor,
+    paid,
+    note: orNull(text(raw.note)),
+    transcript: text(raw.transcript),
+  }
+}
