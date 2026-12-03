@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic"
 export default async function NewOrderPage() {
   await requireSessionPage("/admin/pedido/novo")
   const catalog = await loadCatalog()
-  return <OrderForm catalog={catalog} initial={EMPTY_FORM} editing={null} />
+  return <OrderForm catalog={catalog} initial={EMPTY_FORM} editing={null} voiceEnabled={Boolean(process.env.GEMINI_API_KEY)} />
 }

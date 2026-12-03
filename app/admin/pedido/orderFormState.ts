@@ -37,6 +37,7 @@ export type FormAction =
   | { type: "lineQty"; key: string; delta: 1 | -1 }
   | { type: "toggleExtra"; key: string; extraId: number }
   | { type: "setRemovals"; key: string; removals: string[] }
+  | { type: "addLine"; productId: number; quantity: number; extraIds: number[]; removals: string[] }
   | { type: "set"; patch: Partial<FormState> }
   | { type: "useCustomer"; customer: KnownCustomer }
 
@@ -121,6 +122,12 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return { ...state, lines: toggleExtra(state.lines, action.key, action.extraId) }
     case "setRemovals":
       return { ...state, lines: setRemovals(state.lines, action.key, action.removals) }
+    case "addLine":
+      // Pedido por voz: soma numa linha igual (mesmo produto, acréscimos e remoções) se ela existe.
+      return {
+        ...state,
+        lines: addTo(state.lines, makeLine(action.productId, action.extraIds, 1, action.removals), action.quantity),
+      }
     case "set":
       return { ...state, ...action.patch }
     case "useCustomer": {

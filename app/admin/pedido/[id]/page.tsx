@@ -47,6 +47,7 @@ export default async function EditOrderPage({ params }: { params: { id: string }
       catalog={catalog}
       initial={fromQueueOrder(order)}
       editing={{ id: order.id, number: order.number, stage: order.stage }}
+      voiceEnabled={Boolean(process.env.GEMINI_API_KEY)}
     />
   )
 }

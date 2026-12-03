@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react"
 import { X } from "lucide-react"
 import { reportMapsFailure, useMapsLoader } from "@/lib/maps/useMapsLoader"
 import { parsePlace, type ParsedAddress } from "@/lib/maps/parsePlace"
+import { CITY_BOUNDS } from "@/lib/maps/cityBounds"
 
 interface AddressAutocompleteProps {
     value: string
@@ -20,8 +21,6 @@ interface AddressAutocompleteProps {
     "aria-describedby"?: string
 }
 
-// Área de José Bonifácio, para as sugestões virem da cidade primeiro.
-const CITY_BOUNDS = { north: -21.03, south: -21.08, east: -49.68, west: -49.73 }
 
 // O campo é sempre um input comum. Quando o Google carrega, o autocomplete é ligado nele;
 // se o Google falha (loadError), o input é trocado por um novo, limpo, sem o aviso de erro do Google.

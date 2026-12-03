@@ -14,6 +14,8 @@ import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "../AdminShell"
 import { UndoToast } from "../UndoToast"
 import { DeleteOrderButton } from "../components/DeleteOrderButton"
+import { VoiceOrder } from "./VoiceOrder"
+import type { VoiceResult } from "@/lib/voice/validate"
 import { useQueue } from "../QueueProvider"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
@@ -34,9 +36,12 @@ type Props = {
   catalog: Catalog
   initial: FormState
   editing: { id: number; number: number; stage: Stage } | null
+  /** Há chave do Gemini no servidor: mostra "Falar pedido". */
+  voiceEnabled?: boolean
 }
 
 type Customer = KnownCustomer
+type VoiceField = "customerName" | "customerPhone" | "address" | "note" | "payment"
 type Lookup = { digits: string; status: "loading" | "found" | "none" | "error"; data: Customer | null }
 
 const TAB_LABELS: Record<string, string> = {
@@ -135,12 +140,22 @@ function CustomerSlot({
   )
 }
 
-export function OrderForm({ catalog, initial, editing }: Props) {
+export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: Props) {
   const router = useRouter()
   const { upsert } = useQueue()
   const { showNotice } = useNotice()
   // "Desfazer" depois de escolher uma sugestão de endereço: o texto que estava digitado antes.
   const [addressUndo, setAddressUndo] = useState<{ key: number; text: string } | null>(null)
+  // Campos que a voz preencheu: ficam com um contorno até a pessoa mexer neles.
+  const [voiceFilled, setVoiceFilled] = useState<Set<VoiceField>>(new Set())
+  const fromVoice = (f: VoiceField) => (voiceFilled.has(f) ? " ring-2 ring-sky-500/70" : "")
+  const touchedField = (f: VoiceField) =>
+    voiceFilled.has(f) &&
+    setVoiceFilled((prev) => {
+      const next = new Set(prev)
+      next.delete(f)
+      return next
+    })
   const [state, dispatch] = useReducer(formReducer, initial)
   // Etapa do pedido em edição; pode mudar quando a versão atual chega do servidor (abaixo).
   const [stage, setStage] = useState<Stage | null>(editing?.stage ?? null)
@@ -294,6 +309,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
     requested.current = null
     setOtherChange(false)
     setOtherText("")
+    setVoiceFilled(new Set())
     setError(null)
   }
 
@@ -352,6 +368,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   }
 
   const pickPayment = (m: PaymentMethod) => {
+    touchedField("payment")
     // Tocar de novo na forma já escolhida não faz nada (antes apagava o "Pago" sem querer).
     if (state.paymentMethod === m) return
     dispatch({ type: "set", patch: { paymentMethod: m, changeFor: null, paid: false } })
@@ -359,7 +376,54 @@ export function OrderForm({ catalog, initial, editing }: Props) {
     setOtherText("")
   }
 
+  // Pedido por voz: itens entram sempre (somando em linhas iguais); campos só se ainda estão vazios.
+  const applyVoice = (r: VoiceResult): { addressApplied: boolean } => {
+    for (const item of r.items) {
+      dispatch({ type: "addLine", productId: item.productId, quantity: item.quantity, extraIds: item.extraIds, removals: item.removals })
+    }
+    const patch: Partial<FormState> = {}
+    const filled = new Set<VoiceField>()
+    if (r.customerName && !state.customerName.trim()) {
+      patch.customerName = r.customerName
+      filled.add("customerName")
+    }
+    if (r.phone && !state.customerPhone.trim()) {
+      patch.customerPhone = r.phone
+      filled.add("customerPhone")
+    }
+    const addressEmpty = !state.addressText.trim()
+    let addressApplied = false
+    if (r.pickup && addressEmpty && !state.pickup) patch.pickup = true
+    if (!r.pickup && r.address && addressEmpty && !state.pickup) {
+      patch.addressText = r.address.number ? `${r.address.street}, ${r.address.number}` : r.address.street
+      patch.place = null
+      patch.neighborhood = r.address.neighborhood
+      filled.add("address")
+      addressApplied = true
+    }
+    const note = [r.note, r.address?.reference ? `Ref.: ${r.address.reference}` : null].filter(Boolean).join(". ")
+    if (note && !state.note.trim()) {
+      patch.note = note
+      filled.add("note")
+    }
+    if (r.paymentMethod && !state.paymentMethod) {
+      patch.paymentMethod = r.paymentMethod
+      patch.changeFor = r.changeFor
+      patch.paid = r.paid
+      filled.add("payment")
+      const other = r.changeFor !== null && !CHANGE_OPTIONS.includes(r.changeFor)
+      setOtherChange(other)
+      setOtherText(other && r.changeFor ? String(r.changeFor).replace(".", ",") : "")
+    }
+    if (!locked && Object.keys(patch).length > 0) dispatch({ type: "set", patch })
+    setVoiceFilled(filled)
+    return { addressApplied: addressApplied && !locked }
+  }
+  const onVoicePlace = (place: ParsedAddress, text: string) =>
+    dispatch({ type: "set", patch: { addressText: text, place: { ...place, formattedAddress: text }, neighborhood: "" } })
+
   const onAddressText = (text: string) => {
+    touchedField("address")
     // Endereço novo: o bairro guardado era do endereço de antes.
     dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text), neighborhood: "" } })
     // Digitou depois de escolher: o "Desfazer" voltaria por cima do que acabou de digitar.
@@ -444,6 +508,15 @@ export function OrderForm({ catalog, initial, editing }: Props) {
           </p>
         )}
 
+        {!locked && !closed && (
+          <VoiceOrder
+            enabled={voiceEnabled}
+            onApply={applyVoice}
+            onAddItem={(productId, quantity) => dispatch({ type: "addLine", productId, quantity, extraIds: [], removals: [] })}
+            onUsePlace={onVoicePlace}
+          />
+        )}
+
         <section className="flex flex-col gap-2">
           <h2 className={sectionTitle}>Cliente (opcional)</h2>
           <div className="grid grid-cols-2 gap-2">
@@ -454,12 +527,15 @@ export function OrderForm({ catalog, initial, editing }: Props) {
                 inputMode="tel"
                 autoComplete="off"
                 value={state.customerPhone}
-                onChange={(e) => dispatch({ type: "set", patch: { customerPhone: e.target.value } })}
+                onChange={(e) => {
+                  dispatch({ type: "set", patch: { customerPhone: e.target.value } })
+                  touchedField("customerPhone")
+                }}
                 // Reserva: número digitado e campo largado antes da pausa.
                 onBlur={() => wantsLookup && void runLookup(digits)}
                 disabled={locked}
                 placeholder="(17) 9…"
-                className={field}
+                className={field + fromVoice("customerPhone")}
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -469,9 +545,12 @@ export function OrderForm({ catalog, initial, editing }: Props) {
                 autoComplete="off"
                 autoCapitalize="words"
                 value={state.customerName}
-                onChange={(e) => dispatch({ type: "set", patch: { customerName: e.target.value } })}
+                onChange={(e) => {
+                  dispatch({ type: "set", patch: { customerName: e.target.value } })
+                  touchedField("customerName")
+                }}
                 disabled={locked}
-                className={field}
+                className={field + fromVoice("customerName")}
               />
             </label>
           </div>
@@ -593,7 +672,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
                   onClear={onAddressClear}
                   placeholder="Rua e número"
                   autoComplete="off"
-                  className={field}
+                  className={field + fromVoice("address")}
                 />
               )}
               {state.place && (
@@ -614,16 +693,19 @@ export function OrderForm({ catalog, initial, editing }: Props) {
               type="text"
               enterKeyHint="done"
               value={state.note}
-              onChange={(e) => dispatch({ type: "set", patch: { note: e.target.value } })}
+              onChange={(e) => {
+                dispatch({ type: "set", patch: { note: e.target.value } })
+                touchedField("note")
+              }}
               placeholder="Ex.: sem cebola, portão azul"
-              className={field}
+              className={field + fromVoice("note")}
             />
           </label>
         </section>
 
         <section className="flex flex-col gap-2">
           <h2 className={sectionTitle}>Pagamento · pode ficar pra depois</h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid grid-cols-3 gap-2 rounded-xl${fromVoice("payment")}`}>
             {PAYMENTS.map((m) => (
               <button
                 key={m}

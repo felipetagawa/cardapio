@@ -159,3 +159,15 @@ test("tirar ingrediente separa um pastel e volta a juntar", () => {
   expect(turbo.lines.at(-1)).toEqual({ key: "1:9:tomate", productId: 1, quantity: 1, extraIds: [9], removals: ["Tomate"] })
   expect(toOrderInput(turbo).items.at(-1)).toEqual({ productId: 1, quantity: 1, extraIds: [9], removals: ["Tomate"] })
 })
+
+test("pedido por voz: addLine soma numa linha igual e cria a diferente", () => {
+  const typed = run({ type: "bump", productId: 1, delta: 1 })
+  const s = [
+    { type: "addLine" as const, productId: 1, quantity: 2, extraIds: [], removals: [] },
+    { type: "addLine" as const, productId: 1, quantity: 1, extraIds: [], removals: ["tomate"] },
+  ].reduce(formReducer, typed)
+  expect(s.lines).toEqual([
+    { key: "1:", productId: 1, quantity: 3, extraIds: [], removals: [] },
+    { key: "1::tomate", productId: 1, quantity: 1, extraIds: [], removals: ["tomate"] },
+  ])
+})
