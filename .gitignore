@@ -47,3 +47,4 @@ tools/mac-ble/build/
 # firmware da estação de impressão (build local do arduino-cli)
 /firmware/estacao/build/
 /firmware/.arduino/
+tools/voz/audios/
