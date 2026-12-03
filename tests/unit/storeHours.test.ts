@@ -31,9 +31,9 @@ test("tempo até a próxima janela", () => {
   expect(msUntilStationWindow(sp("2026-12-04T03:00:00"))).toBe(14 * 60 * MIN) // sexta 03:00 → 17:00
 })
 
-test("loja aberta ou com cupom na fila: 3 s em qualquer horário", () => {
-  expect(stationPollMs(sp("2026-12-02T10:00:00"), true)).toBe(3000)
-  expect(stationPollMs(sp("2026-12-03T20:00:00"), true)).toBe(3000)
+test("loja aberta ou com cupom na fila: 1,5 s em qualquer horário", () => {
+  expect(stationPollMs(sp("2026-12-02T10:00:00"), true)).toBe(1500)
+  expect(stationPollMs(sp("2026-12-03T20:00:00"), true)).toBe(1500)
 })
 
 test("loja fechada: 60 s na janela, 30 min fora, sem passar das 17:00", () => {

@@ -4,7 +4,9 @@ export const MAX_ATTEMPTS = 3
 export const RETRY_DELAYS_MS = [10_000, 30_000]
 export const PAIR_CODE_TTL_MS = 600_000
 export const PAIR_MAX_FAILURES = 5
-export const STATION_POLL_OPEN_MS = 3_000
+// Loja aberta: 1,5 s entre consultas, para o cupom sair logo depois de o pedido entrar.
+// O firmware aceita até 1 s (net.cpp limita pollMs a ≥ 1000).
+export const STATION_POLL_OPEN_MS = 1_500
 export const STATION_POLL_CLOSED_MS = Number(process.env.STATION_POLL_CLOSED_MS) || 60_000
 // Loja fechada fora da janela de atendimento (lib/domain/storeHours): consulta bem menos, para o
 // banco poder dormir. Nunca passa do começo da próxima janela (ver lib/printing/schedule).

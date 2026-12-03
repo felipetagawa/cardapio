@@ -216,14 +216,14 @@ describe("consulta", () => {
     expect((await station()).lastSeenAt).toEqual(at(22))
   })
 
-  test("pollMs é 3000 com a loja aberta e 60000 fechada sem trabalhos", async () => {
+  test("pollMs é 1500 com a loja aberta e 60000 fechada sem trabalhos", async () => {
     const token = await newStation()
     expect((await pollAs(token)).body.pollMs).toBe(60000)
     await setStoreOpen(true)
-    expect((await pollAs(token)).body.pollMs).toBe(3000)
+    expect((await pollAs(token)).body.pollMs).toBe(1500)
     await setStoreOpen(false)
     await newOrder()
-    expect((await pollAs(token, { wantJob: false })).body.pollMs).toBe(3000)
+    expect((await pollAs(token, { wantJob: false })).body.pollMs).toBe(1500)
   })
 
   test("fora da janela de atendimento, fechada sem trabalhos: 30 min, sem passar das 17:00", async () => {
@@ -234,7 +234,7 @@ describe("consulta", () => {
     expect((await pollAs(token)).body.pollMs).toBe(10 * 60_000)
     vi.setSystemTime(new Date("2026-10-27T20:00:00-03:00"))
     await setStoreOpen(true)
-    expect((await pollAs(token)).body.pollMs).toBe(3000)
+    expect((await pollAs(token)).body.pollMs).toBe(1500)
   })
 
   test("oferece firmware só com loja fechada e sem trabalhos", async () => {

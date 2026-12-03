@@ -19,7 +19,7 @@ export function idlePollMs(at: Date): number {
   return Math.min(STATION_POLL_SLEEP_MS, Math.max(1_000, msUntilStationWindow(at)))
 }
 
-/** Loja aberta ou cupom esperando/imprimindo: 3 s. Senão, o intervalo de loja fechada. */
+/** Loja aberta ou cupom esperando/imprimindo: STATION_POLL_OPEN_MS (1,5 s). Senão, o intervalo de loja fechada. */
 export function stationPollMs(at: Date, busy: boolean): number {
   return busy ? STATION_POLL_OPEN_MS : idlePollMs(at)
 }
