@@ -11,14 +11,14 @@ export function Header({ storeOpen }: { storeOpen: boolean }) {
     return (
         <header className="px-4 pt-5 pb-4 text-center">
             <h1 className="sr-only">Japa Pastel</h1>
-            {/* Logo com fundo preto: "screen" some com o preto e deixa só o neon. */}
+            {/* Logo com fundo preto: "screen" some com o preto e a máscara apaga as bordas do recorte. */}
             <Image
                 src="/assets/japa-wordmark.jpg"
                 alt=""
                 width={640}
                 height={250}
                 priority
-                className="mx-auto w-[min(280px,78vw)] h-auto mix-blend-screen"
+                className="jp-wordmark mx-auto w-[min(280px,78vw)] h-auto mix-blend-screen"
             />
             {storeOpen && (
                 <p className="mt-1 inline-flex items-center gap-2 text-[15px] font-semibold">

@@ -65,3 +65,29 @@ export function msUntilStationWindow(at: Date): number {
   }
   return 7 * DAY_MIN * MINUTE_MS // sem dias de atendimento: não acontece
 }
+
+const DAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"]
+const hourLabel = (hhmm: string) => {
+  const [h, m] = hhmm.split(":")
+  return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`
+}
+
+/**
+ * Texto da faixa "Fechado agora": quando a loja volta a abrir ("Abrimos quinta às 18h").
+ * Dentro do horário de atendimento devolve null: fechada nessa hora é pausa da loja, sem hora certa.
+ */
+export function nextOpeningLabel(at: Date): string | null {
+  const { weekday, minutes } = localTime(at)
+  const opens = toMinutes(STORE_HOURS.opensAt)
+  const closes = toMinutes(STORE_HOURS.closesAt)
+  const time = hourLabel(STORE_HOURS.opensAt)
+  if (STORE_HOURS.days.includes(weekday)) {
+    if (minutes < opens) return `Abrimos hoje às ${time}`
+    if (minutes < closes) return null
+  }
+  for (let d = 1; d <= 7; d++) {
+    const day = (weekday + d) % 7
+    if (STORE_HOURS.days.includes(day)) return d === 1 ? `Abrimos amanhã às ${time}` : `Abrimos ${DAY_NAMES[day]} às ${time}`
+  }
+  return null
+}

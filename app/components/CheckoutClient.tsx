@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { toast } from "react-toastify"
-import { ArrowLeft, MessageCircle, Pencil } from "lucide-react"
+import { ArrowLeft, MessageCircle, Pencil, Plus } from "lucide-react"
 import { useCart, type CartExtra, type CartItem } from "../context/CartContext"
 import AddressAutocomplete from "./AddressAutocomplete"
 import { CheckoutExtras } from "./CheckoutExtras"
@@ -353,8 +353,8 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             onUpdateExtras={updateItemExtras}
                         />
                     ))}
-                    <Link href="/" className="jp-tap inline-flex items-center min-h-[44px] font-semibold text-jp-red-ink">
-                        + Pôr mais itens
+                    <Link href="/" className="jp-tap inline-flex items-center gap-1.5 min-h-[44px] font-semibold text-jp-red-ink">
+                        <Plus size={18} aria-hidden /> Pôr mais itens
                     </Link>
                     <div className="mt-1 pt-2 border-t border-dashed border-jp-paper-line tabular-nums">
                         <div className="flex justify-between py-1 text-[15px]">
@@ -691,7 +691,7 @@ function OrderReceived({ order }: { order: LastOrder }) {
         <div className="min-h-screen bg-jp-paper text-jp-paper-ink">
             <div className="max-w-xl mx-auto px-4 pt-10 pb-10">
                 <h1 className="text-center font-display font-semibold text-[42px] leading-[1.02] tracking-[-0.02em] text-balance">
-                    Pedido #{order.number} <em className="block font-medium italic text-[#237a3b]">recebido!</em>
+                    Pedido #{order.number} recebido!
                 </h1>
                 <p className="mt-3 text-center text-pretty">
                     Seu pedido já está na fila da cozinha. Toque no botão abaixo para mandar o pedido no WhatsApp da

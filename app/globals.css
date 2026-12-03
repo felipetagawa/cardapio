@@ -40,7 +40,15 @@ body {
 }
 
 @keyframes jp-up {
-  from { transform: translateY(16px); opacity: 0; }
+  from { transform: translateY(16px); }
+}
+
+/* O logo é um recorte com fundo preto: as bordas somem aos poucos, sem caixa visível. */
+.jp-wordmark {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent), linear-gradient(transparent, #000 15%, #000 85%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent), linear-gradient(transparent, #000 15%, #000 85%, transparent);
+  mask-composite: intersect;
 }
 
 .jp-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }

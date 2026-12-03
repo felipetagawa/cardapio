@@ -57,3 +57,14 @@ test("limite de sem internet acompanha o intervalo que a estação recebeu", () 
   // Às 16:58 recebeu 2 min: o limite não fica no de 30 min.
   expect(stationOfflineLimitMs(sp("2026-12-03T16:58:00"), false)).toBe(300_000)
 })
+
+import { nextOpeningLabel } from "@/lib/domain/storeHours"
+test.each([
+  ["2026-12-02T23:00:00", "Abrimos amanhã às 18h"], // quarta à noite
+  ["2026-12-03T10:00:00", "Abrimos hoje às 18h"], // quinta de manhã
+  ["2026-12-03T20:00:00", null], // quinta no horário: pausa manual, sem prometer horário
+  ["2026-12-06T23:30:00", "Abrimos quinta às 18h"], // domingo depois de fechar
+  ["2026-12-07T12:00:00", "Abrimos quinta às 18h"], // segunda
+])("%s → %s", (iso, label) => {
+  expect(nextOpeningLabel(sp(iso))).toBe(label)
+})
