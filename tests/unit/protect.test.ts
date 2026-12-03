@@ -13,4 +13,7 @@ test.each([
   ["/api/station/poll", "POST", null],
   ["/api/station/pair", "POST", null],
   ["/", "GET", null],
+  // Diagnóstico da voz confere o próprio token; a rota de voz do painel continua protegida.
+  ["/api/admin/voice-order/diag", "POST", null],
+  ["/api/admin/voice-order", "POST", "api"],
 ])("%s %s → %s", (path, method, out) => expect(isProtected(path, method)).toBe(out))

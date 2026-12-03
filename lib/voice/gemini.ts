@@ -11,22 +11,60 @@ export const VOICE_TIMEOUT_MS = 15_000
 
 export type VoiceUsage = { promptTokens: number; outputTokens: number; totalTokens: number }
 
-/** timeout: demorou demais; busy: 429/5xx do Gemini; failed: outro erro (chave inválida, etc.). */
+/**
+ * timeout: demorou demais; busy: 429/5xx do Gemini; failed: outro erro (chave, cobrança, etc.).
+ * `message` é o que o Google respondeu (status e motivo), já sem a chave.
+ */
 export class VoiceUpstreamError extends Error {
   constructor(public code: "timeout" | "busy" | "failed", message: string) {
     super(message)
   }
 }
 
-function classify(e: unknown): VoiceUpstreamError {
+/** Tira a chave de qualquer texto de erro antes de mostrar ou registrar. */
+export function withoutKey(text: string, apiKey: string): string {
+  return apiKey ? text.split(apiKey).join("[chave]") : text
+}
+
+/** O Google manda um JSON no erro: fica "STATUS (REASON): mensagem". Se não for JSON, o texto como veio. */
+function googleReason(raw: string): string {
+  try {
+    const err = JSON.parse(raw)?.error
+    const reason = (err?.details ?? []).find((d: { reason?: string }) => d?.reason)?.reason
+    if (err?.message) return `${err.status ?? ""}${reason ? ` (${reason})` : ""}: ${err.message}`.trim()
+  } catch {
+    // não era JSON
+  }
+  return `: ${raw}`
+}
+
+export function classifyGeminiError(e: unknown, apiKey = ""): VoiceUpstreamError {
   if (e instanceof VoiceUpstreamError) return e
   if (e instanceof ApiError) {
-    if (e.status === 429 || e.status >= 500) return new VoiceUpstreamError("busy", `Gemini ${e.status}`)
-    return new VoiceUpstreamError("failed", `Gemini ${e.status}: ${e.message}`)
+    const detail = withoutKey(`Gemini ${e.status} ${googleReason(e.message)}`, apiKey).slice(0, 600)
+    if (e.status === 429 || e.status >= 500) return new VoiceUpstreamError("busy", detail)
+    return new VoiceUpstreamError("failed", detail)
   }
   const name = e instanceof Error ? `${e.name} ${e.message}` : String(e)
   if (/abort|timeout|timed out/i.test(name)) return new VoiceUpstreamError("timeout", "Gemini demorou demais")
-  return new VoiceUpstreamError("failed", name)
+  return new VoiceUpstreamError("failed", withoutKey(name, apiKey).slice(0, 600))
+}
+
+/** Teste rápido da chave e do modelo (rota de diagnóstico): uma chamada de texto curtinha. */
+export async function pingGemini(apiKey: string): Promise<{ ok: boolean; model: string; latencyMs: number; error?: string }> {
+  const started = Date.now()
+  try {
+    const ai = new GoogleGenAI({ apiKey })
+    const response = await ai.models.generateContent({
+      model: VOICE_MODEL,
+      contents: "Responda apenas: ok",
+      config: { maxOutputTokens: 16, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL }, httpOptions: { timeout: VOICE_TIMEOUT_MS } },
+    })
+    const answer = (response.text ?? "").trim().toLowerCase()
+    return { ok: answer.includes("ok"), model: VOICE_MODEL, latencyMs: Date.now() - started, ...(answer.includes("ok") ? {} : { error: `resposta inesperada: ${answer.slice(0, 80)}` }) }
+  } catch (e) {
+    return { ok: false, model: VOICE_MODEL, latencyMs: Date.now() - started, error: classifyGeminiError(e, apiKey).message }
+  }
 }
 
 export async function understandOrder(
@@ -71,7 +109,7 @@ export async function understandOrder(
     }
   } catch (e) {
     if (e instanceof VoiceOutputError) throw e
-    throw classify(e)
+    throw classifyGeminiError(e, apiKey)
   } finally {
     clearTimeout(timer)
   }
