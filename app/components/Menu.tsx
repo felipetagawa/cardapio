@@ -61,7 +61,7 @@ export function Menu({ products, extras, storeOpen }: MenuProps) {
     // Tira uma unidade: primeiro da linha sem acréscimos (a que o cardápio pôs), senão da mais recente.
     const decProduct = (productId: number) => {
         const lines = cartRef.current.filter((i) => i.id === productId)
-        const line = lines.find((l) => !l.extras?.length) ?? lines[lines.length - 1]
+        const line = lines.find((l) => !l.extras?.length && !l.removals?.length) ?? lines[lines.length - 1]
         if (line) updateQuantity(line.internalId!, line.quantity - 1)
     }
 

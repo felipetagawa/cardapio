@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react"
 import type { CatalogExtra, CatalogProduct } from "@/lib/catalog"
 import { parseReorder, rebuildCart, REORDER_KEY, type ReorderLine } from "@/lib/domain/reorder"
 import type { CartItem } from "../../context/CartContext"
+import { removalsLabel } from "@/lib/domain/removals"
 
 interface ReorderCardProps {
     products: CatalogProduct[]
@@ -37,9 +38,10 @@ export function ReorderCard({ products, extras, onReorder }: ReorderCardProps) {
             </h2>
             <ul className="mt-1.5 text-[15px] text-jp-muted leading-snug">
                 {shown.map((item) => (
-                    <li key={`${item.id}-${item.extras?.map((e) => e.id).join(".")}`}>
+                    <li key={`${item.id}-${item.extras?.map((e) => e.id).join(".")}-${item.removals?.join(".")}`}>
                         {item.quantity}× {item.name}
                         {item.extras && item.extras.length > 0 && ` + ${item.extras.map((e) => e.name.toLowerCase()).join(", ")}`}
+                        {item.removals && item.removals.length > 0 && `, ${removalsLabel(item.removals).toLocaleLowerCase("pt-BR")}`}
                     </li>
                 ))}
                 {more > 0 && <li>e mais {more === 1 ? "1 item" : `${more} itens`}</li>}

@@ -1,6 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { normalizeRemovals, removalsKey } from "@/lib/domain/removals"
 
 export type CartExtra = { id: number; name: string; price: number }
 
@@ -11,6 +12,8 @@ export interface CartItem {
     price: number
     quantity: number
     extras?: CartExtra[]
+    /** O que o cliente pediu sem ("Tomate"). Faz parte da identidade da linha, como os acréscimos. */
+    removals?: string[]
 }
 
 interface CartContextType {
@@ -21,6 +24,7 @@ interface CartContextType {
     removeFromCart: (internalId: string) => void
     updateQuantity: (internalId: string, quantity: number) => void
     updateItemExtras: (internalId: string, extras: CartExtra[]) => void
+    updateItemRemovals: (internalId: string, removals: string[]) => void
     clearCart: () => void
     total: number
 }
@@ -31,7 +35,9 @@ const STORAGE_KEY = "jp_cart_v2"
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
 const sortExtras = (extras: CartExtra[] = []) => [...extras].sort((a, b) => a.id - b.id)
-const lineId = (productId: number, extras: CartExtra[]) => `${productId}-${JSON.stringify(extras)}`
+// Sem remoções o id é o mesmo de antes (carrinhos já guardados continuam batendo).
+const lineId = (productId: number, extras: CartExtra[], removals: string[] = []) =>
+    `${productId}-${JSON.stringify(extras)}${removals.length ? `-${removalsKey(removals)}` : ""}`
 
 // Junta a linha na que já tem o mesmo produto com os mesmos acréscimos, se houver.
 function mergeLine(cart: CartItem[], line: CartItem): CartItem[] {
@@ -52,7 +58,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 setCart(
                     parsed.map((item) => {
                         const extras = sortExtras(item.extras)
-                        return { ...item, extras, internalId: item.internalId || lineId(item.id, extras) }
+                        const removals = normalizeRemovals(item.removals)
+                        return { ...item, extras, removals, internalId: lineId(item.id, extras, removals) }
                     })
                 )
             }
@@ -83,7 +90,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const addToCart = (item: CartItem) => {
         const extras = sortExtras(item.extras)
-        setCart((prev) => mergeLine(prev, { ...item, extras, internalId: lineId(item.id, extras) }))
+        const removals = normalizeRemovals(item.removals)
+        setCart((prev) => mergeLine(prev, { ...item, extras, removals, internalId: lineId(item.id, extras, removals) }))
     }
 
     const removeFromCart = (internalId: string) => {
@@ -98,21 +106,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setCart((prev) => prev.map((i) => (i.internalId === internalId ? { ...i, quantity } : i)))
     }
 
-    const updateItemExtras = (internalId: string, extras: CartExtra[]) => {
+    // Trocar acréscimos ou remoções muda a identidade da linha: se já existe uma igual, junta nela.
+    const updateLine = (internalId: string, patch: { extras?: CartExtra[]; removals?: string[] }) => {
         setCart((prev) => {
             const line = prev.find((i) => i.internalId === internalId)
             if (!line) return prev
-            const sorted = sortExtras(extras)
-            const newId = lineId(line.id, sorted)
+            const extras = sortExtras(patch.extras ?? line.extras)
+            const removals = normalizeRemovals(patch.removals ?? line.removals)
+            const newId = lineId(line.id, extras, removals)
             const twin = prev.find((i) => i !== line && i.internalId === newId)
             if (twin) {
                 return prev
                     .filter((i) => i !== line)
                     .map((i) => (i === twin ? { ...i, quantity: i.quantity + line.quantity } : i))
             }
-            return prev.map((i) => (i === line ? { ...line, extras: sorted, internalId: newId } : i))
+            return prev.map((i) => (i === line ? { ...line, extras, removals, internalId: newId } : i))
         })
     }
+    const updateItemExtras = (internalId: string, extras: CartExtra[]) => updateLine(internalId, { extras })
+    const updateItemRemovals = (internalId: string, removals: string[]) => updateLine(internalId, { removals })
 
     const clearCart = () => {
         setCart([])
@@ -120,7 +132,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     return (
         <CartContext.Provider
-            value={{ cart, ready, addToCart, removeFromCart, updateQuantity, clearCart, total, updateItemExtras }}
+            value={{ cart, ready, addToCart, removeFromCart, updateQuantity, clearCart, total, updateItemExtras, updateItemRemovals }}
         >
             {children}
         </CartContext.Provider>

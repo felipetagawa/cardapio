@@ -1,10 +1,11 @@
 import type { CatalogExtra } from "@/lib/catalog"
 import type { CartItem } from "@/app/context/CartContext"
+import { normalizeRemovals } from "./removals"
 
 // Último pedido guardado no celular, só com ids: "Pedir de novo" remonta com o cardápio de hoje.
 export const REORDER_KEY = "jp_reorder_v1"
 
-export type ReorderLine = { productId: number; quantity: number; extraIds: number[] }
+export type ReorderLine = { productId: number; quantity: number; extraIds: number[]; removals?: string[] }
 
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0
 
@@ -19,7 +20,7 @@ export function parseReorder(raw: string | null): ReorderLine[] | null {
   if (!Array.isArray(data)) return null
   const lines = data.flatMap((l): ReorderLine[] =>
     l && isId(l.productId) && isId(l.quantity) && Array.isArray(l.extraIds)
-      ? [{ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds.filter(isId) }]
+      ? [{ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds.filter(isId), removals: normalizeRemovals(l.removals) }]
       : [],
   )
   return lines.length ? lines : null
@@ -44,7 +45,8 @@ export function rebuildCart(
       continue
     }
     const lineExtras = product.allowExtras ? line.extraIds.flatMap((id) => extraById.get(id) ?? []) : []
-    items.push({ id: product.id, name: product.name, price: product.price, quantity: line.quantity, extras: lineExtras })
+    const removals = product.allowExtras ? normalizeRemovals(line.removals) : []
+    items.push({ id: product.id, name: product.name, price: product.price, quantity: line.quantity, extras: lineExtras, removals })
   }
   return { items, skipped }
 }

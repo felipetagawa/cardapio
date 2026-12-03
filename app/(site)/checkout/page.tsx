@@ -10,7 +10,7 @@ export default async function Checkout() {
 
     return (
         <CheckoutClient
-            products={products.map((p) => ({ id: p.id, name: p.name, price: p.price, allowExtras: p.allowExtras }))}
+            products={products.map((p) => ({ id: p.id, name: p.name, price: p.price, allowExtras: p.allowExtras, ingredients: p.ingredients }))}
             availableExtras={extras}
             storeOpen={storeOpen}
         />

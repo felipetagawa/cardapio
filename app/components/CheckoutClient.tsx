@@ -7,6 +7,8 @@ import { ArrowLeft, MessageCircle, Pencil, Plus } from "lucide-react"
 import { useCart, type CartExtra, type CartItem } from "../context/CartContext"
 import AddressAutocomplete from "./AddressAutocomplete"
 import { CheckoutExtras } from "./CheckoutExtras"
+import { CheckoutRemovals } from "./CheckoutRemovals"
+import { removalsLabel } from "@/lib/domain/removals"
 import { QtyStepper } from "./menu/QtyStepper"
 import { addressSummary, CUSTOMER_KEY, parseSavedCustomer, type SavedCustomer } from "@/lib/domain/customerProfile"
 import { REORDER_KEY, type ReorderLine } from "@/lib/domain/reorder"
@@ -17,7 +19,7 @@ import { normalizePhoneBR, waLink } from "@/lib/domain/whatsapp"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import { applySuggestion, clearSuggestion, shouldKeepPlace, type AddressFields } from "@/lib/maps/suggestion"
 
-export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean }
+export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean; ingredients: string[] }
 
 interface CheckoutClientProps {
     products: CheckoutProduct[]
@@ -30,7 +32,7 @@ const LAST_ORDER_KEY = "jp_last_order"
 
 type LastOrder = {
     number: number
-    items: { name: string; quantity: number; extras: string[]; lineTotal: number }[]
+    items: { name: string; quantity: number; extras: string[]; removals?: string[]; lineTotal: number }[]
     subtotal: number
     deliveryFee: number
     total: number
@@ -82,7 +84,7 @@ function readLastOrder(): LastOrder | null {
 }
 
 export function CheckoutClient({ products, availableExtras, storeOpen }: CheckoutClientProps) {
-    const { cart, ready, clearCart, removeFromCart, updateQuantity, updateItemExtras } = useCart()
+    const { cart, ready, clearCart, removeFromCart, updateQuantity, updateItemExtras, updateItemRemovals } = useCart()
     const [lastOrder, setLastOrder] = useState<LastOrder | null>(null)
     const [lastOrderChecked, setLastOrderChecked] = useState(false)
 
@@ -161,8 +163,9 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                 if (!product) return []
                 // Acréscimo guardado num produto que não aceita (doce, bebida) não vai: o servidor recusaria.
                 const extras = product.allowExtras ? (item.extras ?? []).flatMap((e) => extraById.get(e.id) ?? []) : []
+                const removals = product.allowExtras ? (item.removals ?? []) : []
                 const unit = product.price + extras.reduce((s, e) => s + e.price, 0)
-                return [{ item, product, extras, lineTotal: unit * item.quantity }]
+                return [{ item, product, extras, removals, lineTotal: unit * item.quantity }]
             }),
         [cart, productById, extraById]
     )
@@ -259,6 +262,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                         productId: l.product.id,
                         quantity: l.item.quantity,
                         extraIds: l.extras.map((e) => e.id),
+                        removals: l.removals,
                     })),
                 }),
             })
@@ -283,7 +287,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                 } satisfies SavedCustomer)
                 storeLocal(
                     REORDER_KEY,
-                    lines.map((l): ReorderLine => ({ productId: l.product.id, quantity: l.item.quantity, extraIds: l.extras.map((e) => e.id) }))
+                    lines.map((l): ReorderLine => ({ productId: l.product.id, quantity: l.item.quantity, extraIds: l.extras.map((e) => e.id), removals: l.removals }))
                 )
                 setLastOrder(order)
                 clearCart()
@@ -348,11 +352,15 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             item={line.item}
                             name={line.product.name}
                             extras={line.extras}
+                            removals={line.removals}
+                            ingredients={line.product.ingredients}
                             lineTotal={line.lineTotal}
                             allowExtras={line.product.allowExtras && availableExtras.length > 0}
+                            allowRemovals={line.product.allowExtras}
                             availableExtras={availableExtras}
                             onQuantity={(q) => updateQuantity(line.item.internalId!, q)}
                             onUpdateExtras={updateItemExtras}
+                            onUpdateRemovals={updateItemRemovals}
                         />
                     ))}
                     <Link href="/" className="jp-tap inline-flex items-center gap-1.5 min-h-[44px] font-semibold text-jp-red-ink">
@@ -657,20 +665,38 @@ interface CartLineProps {
     /** Nome do cadastro atual: é o produto que vai no pedido, não o nome guardado no aparelho. */
     name: string
     extras: CartExtra[]
+    removals: string[]
+    ingredients: string[]
     lineTotal: number
     allowExtras: boolean
+    allowRemovals: boolean
     availableExtras: CartExtra[]
     /** 0 tira a linha do pedido. */
     onQuantity: (quantity: number) => void
     onUpdateExtras: (internalId: string, extras: CartExtra[]) => void
+    onUpdateRemovals: (internalId: string, removals: string[]) => void
 }
 
-function CartLine({ item, name, extras, lineTotal, allowExtras, availableExtras, onQuantity, onUpdateExtras }: CartLineProps) {
+function CartLine({
+    item,
+    name,
+    extras,
+    removals,
+    ingredients,
+    lineTotal,
+    allowExtras,
+    allowRemovals,
+    availableExtras,
+    onQuantity,
+    onUpdateExtras,
+    onUpdateRemovals,
+}: CartLineProps) {
     return (
         <div className="py-3.5 border-b border-dashed border-jp-paper-line">
             <div className="flex justify-between gap-3">
                 <div className="min-w-0">
                     <p className="font-semibold leading-snug">{name}</p>
+                    {removals.length > 0 && <p className="text-[15px] font-semibold text-jp-red-ink">{removalsLabel(removals)}</p>}
                     {extras.length > 0 && (
                         <ul className="text-[15px] text-jp-paper-muted mt-0.5">
                             {extras.map((e) => (
@@ -684,11 +710,12 @@ function CartLine({ item, name, extras, lineTotal, allowExtras, availableExtras,
                 <p className="font-semibold whitespace-nowrap tabular-nums">{formatBRL(lineTotal)}</p>
             </div>
             <div className="flex items-center justify-between gap-2 mt-2">
-                {allowExtras ? (
-                    <CheckoutExtras cartItem={item} availableExtras={availableExtras} onUpdateExtras={onUpdateExtras} />
-                ) : (
-                    <span />
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                    {allowExtras && <CheckoutExtras cartItem={item} availableExtras={availableExtras} onUpdateExtras={onUpdateExtras} />}
+                    {allowRemovals && (
+                        <CheckoutRemovals cartItem={item} name={name} ingredients={ingredients} onUpdateRemovals={onUpdateRemovals} />
+                    )}
+                </div>
                 <QtyStepper quantity={item.quantity} name={name} tone="paper" onDec={() => onQuantity(item.quantity - 1)} onInc={() => onQuantity(item.quantity + 1)} />
             </div>
         </div>
@@ -727,6 +754,9 @@ function OrderReceived({ order }: { order: LastOrder }) {
                                     <span className="font-semibold">
                                         {item.quantity}× {item.name}
                                     </span>
+                                    {item.removals && item.removals.length > 0 && (
+                                        <span className="block text-[15px] font-semibold text-jp-red-ink">{removalsLabel(item.removals)}</span>
+                                    )}
                                     {item.extras.map((e) => (
                                         <span key={e} className="block text-[15px] text-jp-paper-muted">
                                             + {e}
