@@ -15,3 +15,8 @@ test("mais de 10 acréscimos num pastel é recusado; 10 diferentes passam", () =
   expect(parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: ten }] }).items[0].extraIds).toEqual(ten)
   expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [...ten, 11] }] })).toThrow("Acréscimo inválido")
 })
+test("remoções: limpa e guarda; sem o campo, lista vazia; formato errado é recusado", () => {
+  expect(parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [], removals: [" Tomate ", "tomate", "cebola"] }] }).items[0].removals).toEqual(["Tomate", "cebola"])
+  expect(parseOrderInput(ok).items[0].removals).toEqual([])
+  expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [], removals: "tomate" }] })).toThrow("Ingrediente para tirar inválido")
+})

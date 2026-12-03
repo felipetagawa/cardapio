@@ -28,7 +28,7 @@ export type MessageOrder = {
   deliveryFee: number
   total: number
   note: string | null
-  items: { name: string; quantity: number; lineTotal: number; extras: string[] }[]
+  items: { name: string; quantity: number; lineTotal: number; extras: string[]; removals?: string[] }[]
 }
 
 export function shopOrderMessage(o: MessageOrder): string {
@@ -36,6 +36,7 @@ export function shopOrderMessage(o: MessageOrder): string {
 
   for (const item of o.items) {
     lines.push(`* ${item.quantity}x ${item.name} | ${formatBRL(item.lineTotal)}`)
+    for (const removal of item.removals ?? []) lines.push(`   sem ${removal.toLocaleLowerCase("pt-BR")}`)
     for (const extra of item.extras) lines.push(`   + ${extra}`)
   }
   lines.push("")

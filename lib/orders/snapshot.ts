@@ -8,6 +8,7 @@ export function snapshotOfRow(o: OrderRow): OrderSnapshot {
       name: i.product.name,
       quantity: i.quantity,
       extras: i.extras.map((e) => e.extra.name),
+      removals: i.removals,
     })),
     address: o.address,
     note: o.note,
@@ -16,7 +17,7 @@ export function snapshotOfRow(o: OrderRow): OrderSnapshot {
 
 export function snapshotOfOrder(o: Pick<QueueOrder, "items" | "address" | "note">): OrderSnapshot {
   return {
-    lines: o.items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras })),
+    lines: o.items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras, removals: i.removals })),
     address: o.address,
     note: o.note,
   }

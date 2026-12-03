@@ -5,7 +5,7 @@ import { buildMenu, versionLabel } from "@/lib/domain/menuLayout"
 let nextId = 1
 const p = (over: Partial<CatalogProduct>): CatalogProduct => ({
   id: nextId++, name: "x", price: 10, description: null, image: null,
-  categorySlug: "salgados", categoryName: "Salgados", allowExtras: true, gridRow: null, gridCol: null, ...over,
+  categorySlug: "salgados", categoryName: "Salgados", allowExtras: true, ingredients: [], gridRow: null, gridCol: null, ...over,
 })
 const fixture: CatalogProduct[] = [
   p({ name: "Coca-Cola 2 L", categorySlug: "bebidas", categoryName: "Bebidas", allowExtras: false }),

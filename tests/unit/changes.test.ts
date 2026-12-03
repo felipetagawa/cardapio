@@ -15,3 +15,10 @@ test("endereço e observação reimprimem sem mexer nos itens", () => {
     .toEqual({ summary: "Endereço alterado, Obs.: sem cebola", itemsChanged: false, reprint: true })
 })
 test("nada mudou", () => expect(describeChanges(base, base)).toEqual({ summary: "", itemsChanged: false, reprint: false }))
+test("tirar ingrediente conta como item diferente e aparece no resumo", () => {
+  const before = { lines: [{ name: "Pizza", quantity: 1, extras: [] }], address: null, note: null }
+  const after = { lines: [{ name: "Pizza", quantity: 1, extras: [], removals: ["Tomate"] }], address: null, note: null }
+  expect(describeChanges(before, after)).toMatchObject({ summary: "+1 Pizza (sem tomate), -1 Pizza", itemsChanged: true })
+  const both = { lines: [{ name: "Pizza", quantity: 1, extras: ["Bacon"], removals: ["Tomate"] }], address: null, note: null }
+  expect(describeChanges(before, both).summary).toBe("+1 Pizza (+ Bacon, sem tomate), -1 Pizza")
+})

@@ -9,6 +9,8 @@ export type CatalogProduct = {
   categorySlug: string
   categoryName: string
   allowExtras: boolean
+  /** Para "tirar ingrediente". Vazio: só o "Outro". */
+  ingredients: string[]
   gridRow: string | null
   gridCol: number | null
 }
@@ -33,6 +35,7 @@ export async function loadCatalog(): Promise<Catalog> {
       categorySlug: p.category.slug,
       categoryName: p.category.name,
       allowExtras: p.category.allowExtras,
+      ingredients: p.ingredients,
       gridRow: p.gridRow,
       gridCol: p.gridCol,
     })),

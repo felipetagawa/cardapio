@@ -7,7 +7,7 @@ const o = (over: Partial<QueueOrder>): QueueOrder => ({
   id: 1, number: 1, businessDay: "2026-10-27", stage: "QUEUED", source: "PANEL", createdAt: "2026-10-27T23:00:00.000Z", customerName: null, customerPhone: null,
   pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: false, note: null, paymentMethod: null,
   changeFor: null, paid: false, subtotal: 15, deliveryFee: 5, total: 20, pinned: false, printed: true, print: null, altered: false, everChanged: false,
-  lastChange: null, items: [{ productId: 1, name: "Bauru", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 15 }], ...over,
+  lastChange: null, items: [{ productId: 1, name: "Bauru", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 15 }], ...over,
 })
 
 test("rascunho no topo, fixado antes dos outros, prontos depois", () => {
@@ -26,7 +26,7 @@ test("vermelho a partir de 20 minutos", () => {
   expect(cardFlags(o({}), created + 20 * 60e3)).toMatchObject({ minutes: 20, late: true })
 })
 test("só bebida não tem o que fritar", () => {
-  expect(cardFlags(o({ items: [{ productId: 2, name: "Coca-Cola 2 L", quantity: 1, extraIds: [], extras: [], fryable: false, lineTotal: 15 }] }), 0).nothingToFry).toBe(true)
+  expect(cardFlags(o({ items: [{ productId: 2, name: "Coca-Cola 2 L", quantity: 1, extraIds: [], extras: [], removals: [], fryable: false, lineTotal: 15 }] }), 0).nothingToFry).toBe(true)
 })
 test("rascunho mostra o que falta", () => expect(cardFlags(o({ stage: "DRAFT", address: null }), 0).missing).toEqual(["endereço"]))
 test("som: pedido novo sim, primeira carga não, rascunho não", () => {

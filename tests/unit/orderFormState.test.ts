@@ -5,8 +5,8 @@ import type { QueueOrder } from "@/lib/orders/types"
 
 const catalog = {
   products: [
-    { id: 1, name: "Frango c/ Catupiry", price: 17, description: null, image: null, categorySlug: "salgados", categoryName: "Salgados", allowExtras: true, gridRow: "Frango", gridCol: 3 },
-    { id: 2, name: "Coca-Cola lata 350 ml", price: 6, description: null, image: null, categorySlug: "bebidas", categoryName: "Bebidas", allowExtras: false, gridRow: null, gridCol: null },
+    { id: 1, name: "Frango c/ Catupiry", price: 17, description: null, image: null, categorySlug: "salgados", categoryName: "Salgados", allowExtras: true, ingredients: ["Frango", "Catupiry"], gridRow: "Frango", gridCol: 3 },
+    { id: 2, name: "Coca-Cola lata 350 ml", price: 6, description: null, image: null, categorySlug: "bebidas", categoryName: "Bebidas", allowExtras: false, ingredients: [], gridRow: null, gridCol: null },
   ],
   extras: [{ id: 9, name: "Bacon", price: 4 }],
 }
@@ -98,11 +98,11 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
     lat: -21.05, lng: -49.68, addressNeedsCheck: false, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50, paid: false,
     subtotal: 38, deliveryFee: 0, total: 38, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null,
     items: [
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [9], extras: ["Bacon"], fryable: true, lineTotal: 21 },
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 17 },
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 17 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [9], extras: ["Bacon"], removals: [], fryable: true, lineTotal: 21 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 },
     ],
-  } as QueueOrder
+  } as unknown as QueueOrder
   const s = fromQueueOrder(order)
   expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9] }, { key: "1:", productId: 1, quantity: 2, extraIds: [] }])
   expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A, 10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
@@ -128,7 +128,7 @@ test("pedido do link sem ponto no mapa guarda o bairro ao ser editado", () => {
     customerName: "Bia", customerPhone: null, pickup: false, address: "Rua das Flores, 5", neighborhood: "Centro",
     lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
     subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, print: null, altered: false, everChanged: false, lastChange: null,
-    items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], fryable: true, lineTotal: 17 }],
+    items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 }],
   } as QueueOrder
   const s = fromQueueOrder(order)
   expect(s).toMatchObject({ place: null, neighborhood: "Centro" })

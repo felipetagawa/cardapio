@@ -21,7 +21,7 @@ export type OrderInput = {
   paymentMethod: PaymentMethod | null
   changeFor: number | null
   paid: boolean
-  items: { productId: number; quantity: number; extraIds: number[] }[]
+  items: { productId: number; quantity: number; extraIds: number[]; removals?: string[] }[]
 }
 
 export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "reprint" | "togglePaid"
@@ -67,6 +67,8 @@ export type QueueOrder = {
     quantity: number
     extraIds: number[]
     extras: string[]
+    /** O que o cliente pediu sem ("Tomate"). */
+    removals: string[]
     fryable: boolean
     lineTotal: number
   }[]

@@ -1,5 +1,8 @@
+import { removalsKey } from "./removals"
+
 export type OrderSnapshot = {
-  lines: { name: string; quantity: number; extras: string[] }[]
+  /** `removals` falta nos retratos gravados antes de existir "tirar ingrediente". */
+  lines: { name: string; quantity: number; extras: string[]; removals?: string[] }[]
   address: string | null
   note: string | null
 }
@@ -10,8 +13,13 @@ function tally(lines: OrderSnapshot["lines"]): Map<string, Entry> {
   const map = new Map<string, Entry>()
   for (const l of lines) {
     const extras = [...l.extras].sort()
-    const key = `${l.name}|${extras.join("+")}`
-    const label = extras.length > 0 ? `${l.name} (+ ${extras.join(", ")})` : l.name
+    const removals = l.removals ?? []
+    const key = `${l.name}|${extras.join("+")}|${removalsKey(removals)}`
+    const details = [
+      ...(extras.length > 0 ? [`+ ${extras.join(", ")}`] : []),
+      ...removals.map((r) => `sem ${r.toLocaleLowerCase("pt-BR")}`),
+    ]
+    const label = details.length > 0 ? `${l.name} (${details.join(", ")})` : l.name
     const prev = map.get(key)
     map.set(key, { label, quantity: (prev?.quantity ?? 0) + l.quantity })
   }

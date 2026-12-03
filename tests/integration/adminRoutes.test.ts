@@ -52,3 +52,12 @@ test("desfazer retirado pela rota", async () => {
   const res = await act(json("POST", { action: "unpickup" }), params)
   expect([res.status, (await res.json()).order.stage]).toEqual([200, "READY"])
 })
+test("tirar ingrediente: grava, devolve e não vale para bebida", async () => {
+  const pizza = (await prisma.product.findFirstOrThrow({ where: { name: "Pizza" } })).id
+  const res = await create(json("POST", { pickup: true, items: [{ productId: pizza, quantity: 2, extraIds: [], removals: ["Tomate", " tomate "] }] }))
+  const { order } = await res.json()
+  expect(order.items[0]).toMatchObject({ name: "Pizza", quantity: 2, removals: ["Tomate"] })
+  const coca = (await prisma.product.findFirstOrThrow({ where: { name: "Coca-Cola 2 L" } })).id
+  const drink = await create(json("POST", { pickup: true, items: [{ productId: coca, quantity: 1, extraIds: [], removals: ["gelo"] }] }))
+  expect([drink.status, (await drink.json()).error]).toEqual([400, "Coca-Cola 2 L não aceita tirar ingrediente"])
+})

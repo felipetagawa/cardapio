@@ -1,4 +1,5 @@
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
+import { normalizeRemovals } from "@/lib/domain/removals"
 import { ValidationError, type OrderInput, type PaymentMethod } from "./types"
 
 const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
@@ -41,7 +42,10 @@ export function parseOrderInput(body: unknown): OrderInput {
     ) {
       throw new ValidationError("Acréscimo inválido")
     }
-    return { productId: item.productId, quantity, extraIds: extraIds as number[] }
+    if (item.removals !== undefined && item.removals !== null && !Array.isArray(item.removals)) {
+      throw new ValidationError("Ingrediente para tirar inválido")
+    }
+    return { productId: item.productId, quantity, extraIds: extraIds as number[], removals: normalizeRemovals(item.removals) }
   })
 
   let paymentMethod: PaymentMethod | null = null

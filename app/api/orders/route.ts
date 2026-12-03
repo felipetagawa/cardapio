@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         deliveryFee: order.deliveryFee,
         total: order.total,
         message: shopOrderMessage(order),
-        items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras, lineTotal: i.lineTotal })),
+        items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras, removals: i.removals, lineTotal: i.lineTotal })),
         address: order.address,
         neighborhood: order.neighborhood,
         paymentMethod: order.paymentMethod,

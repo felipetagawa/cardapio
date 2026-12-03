@@ -36,3 +36,8 @@ test("mensagem do pedido pelo link", () => {
     "📝 *Obs.:* sem cebola",
   ].join("\n"))
 })
+test("mensagem da loja traz o que o cliente pediu sem", () => {
+  const msg = shopOrderMessage({ number: 3, pickup: true, customerName: null, address: null, neighborhood: null, paymentMethod: null, changeFor: null, deliveryFee: 0, total: 17, note: null,
+    items: [{ name: "Pizza", quantity: 1, lineTotal: 17, extras: ["Bacon"], removals: ["Tomate"] }] })
+  expect(msg).toContain("* 1x Pizza | R$ 17,00\n   sem tomate\n   + Bacon")
+})

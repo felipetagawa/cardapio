@@ -39,6 +39,7 @@ type ResolvedItem = {
   unitPrice: number
   name: string
   extras: { id: number; name: string; price: number }[]
+  removals: string[]
 }
 
 async function resolveItems(tx: Tx, input: OrderInput): Promise<ResolvedItem[]> {
@@ -54,11 +55,16 @@ async function resolveItems(tx: Tx, input: OrderInput): Promise<ResolvedItem[]> 
     if (item.extraIds.length > 0 && !product.category.allowExtras) {
       throw new ValidationError(`${product.name} não aceita acréscimo`)
     }
+    const removals = item.removals ?? []
+    if (removals.length > 0 && !product.category.allowExtras) {
+      throw new ValidationError(`${product.name} não aceita tirar ingrediente`)
+    }
     return {
       productId: product.id,
       quantity: item.quantity,
       unitPrice: product.price,
       name: product.name,
+      removals,
       extras: item.extraIds.map((id) => {
         const extra = extras.find((e) => e.id === id)
         if (!extra) throw new ValidationError(`Acréscimo ${id} não existe`)
@@ -84,13 +90,14 @@ function itemCreates(items: ResolvedItem[]) {
     productId: i.productId,
     quantity: i.quantity,
     price: i.unitPrice,
+    removals: i.removals,
     extras: { create: i.extras.map((e) => ({ extraId: e.id, price: e.price })) },
   }))
 }
 
 function snapshotOfResolved(items: ResolvedItem[], address: string | null, note: string | null): OrderSnapshot {
   return {
-    lines: items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras.map((e) => e.name) })),
+    lines: items.map((i) => ({ name: i.name, quantity: i.quantity, extras: i.extras.map((e) => e.name), removals: i.removals })),
     address,
     note,
   }

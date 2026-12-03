@@ -68,6 +68,7 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
         quantity: i.quantity,
         extraIds: i.extras.map((e) => e.extraId),
         extras: i.extras.map((e) => e.extra.name),
+        removals: i.removals,
         fryable: i.product.category.slug !== "bebidas",
         lineTotal: ((Math.round(i.price * 100) + extrasPrice) * i.quantity) / 100,
       }
