@@ -6,10 +6,12 @@ export const PAIR_CODE_TTL_MS = 600_000
 export const PAIR_MAX_FAILURES = 5
 export const STATION_POLL_OPEN_MS = 3_000
 export const STATION_POLL_CLOSED_MS = Number(process.env.STATION_POLL_CLOSED_MS) || 60_000
-// Logo depois de abrir a loja, a estação ainda pode estar no intervalo de loja fechada: os limites
-// de "sem internet" contam com uma consulta inteira desse intervalo, mais uma folga.
-export const STATION_OFFLINE_OPEN_MS = STATION_POLL_CLOSED_MS + 30_000
-export const STATION_OFFLINE_CLOSED_MS = Math.max(300_000, 2 * STATION_POLL_CLOSED_MS + 30_000)
+// Loja fechada fora da janela de atendimento (lib/domain/storeHours): consulta bem menos, para o
+// banco poder dormir. Nunca passa do começo da próxima janela (ver lib/printing/schedule).
+export const STATION_POLL_SLEEP_MS = 30 * 60_000
+// Folga dos limites de "sem internet" do painel, além do intervalo que a estação recebeu.
+export const STATION_OFFLINE_SLACK_MS = 30_000
+export const STATION_OFFLINE_CLOSED_MIN_MS = 300_000
 export const HEARTBEAT_WRITE_MS = 15_000
 export const CHUNK_SIZE = 100
 export const CHUNK_DELAY_MS = 60

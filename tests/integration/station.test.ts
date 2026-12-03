@@ -24,7 +24,8 @@ vi.mock("@/lib/printing/firmware", () => ({
 }))
 
 // As rotas usam `new Date()`; o relógio fica parado aqui e anda com vi.setSystemTime.
-const now = new Date("2026-10-27T20:00:00-03:00")
+// Quinta 20:00: dentro da janela de atendimento (lib/domain/storeHours).
+const now = new Date("2026-10-29T20:00:00-03:00")
 const at = (s: number) => new Date(now.getTime() + s * 1000)
 const ORIGIN = "https://loja.test"
 
@@ -223,6 +224,17 @@ describe("consulta", () => {
     await setStoreOpen(false)
     await newOrder()
     expect((await pollAs(token, { wantJob: false })).body.pollMs).toBe(3000)
+  })
+
+  test("fora da janela de atendimento, fechada sem trabalhos: 30 min, sem passar das 17:00", async () => {
+    const token = await newStation()
+    vi.setSystemTime(new Date("2026-10-27T20:00:00-03:00")) // terça
+    expect((await pollAs(token)).body.pollMs).toBe(30 * 60_000)
+    vi.setSystemTime(new Date("2026-10-29T16:50:00-03:00")) // quinta, 10 min antes da janela
+    expect((await pollAs(token)).body.pollMs).toBe(10 * 60_000)
+    vi.setSystemTime(new Date("2026-10-27T20:00:00-03:00"))
+    await setStoreOpen(true)
+    expect((await pollAs(token)).body.pollMs).toBe(3000)
   })
 
   test("oferece firmware só com loja fechada e sem trabalhos", async () => {

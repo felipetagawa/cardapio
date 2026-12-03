@@ -2,8 +2,8 @@ import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { TIME_ZONE } from "@/lib/config"
 import { businessDay } from "@/lib/domain/businessDay"
 import { ValidationError } from "@/lib/orders/types"
-import { STATION_OFFLINE_CLOSED_MS, STATION_OFFLINE_OPEN_MS } from "./constants"
 import { closeJob, createJob } from "./jobs"
+import { stationOfflineLimitMs } from "./schedule"
 import { createPairingCode, expireLeases } from "./station"
 
 export type PrinterStatus = {
@@ -45,8 +45,7 @@ export async function getPrinterStatus(now: Date, storeOpen?: boolean): Promise<
     }
   }
   const lastSeen = station.lastSeenAt
-  const limit = isOpen ? STATION_OFFLINE_OPEN_MS : STATION_OFFLINE_CLOSED_MS
-  const online = lastSeen !== null && now.getTime() - lastSeen.getTime() <= limit
+  const online = lastSeen !== null && now.getTime() - lastSeen.getTime() <= stationOfflineLimitMs(lastSeen, isOpen)
   let problem: string | null = null
   if (!online) problem = lastSeen ? `A estação está sem internet desde ${hhmm(lastSeen)}` : "A estação está sem internet"
   else if (station.printerState === "paper_out") problem = "Impressora sem papel"

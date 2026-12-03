@@ -17,12 +17,11 @@ import {
   PAIR_MAX_FAILURES,
   PRINTER_NAME,
   RETRY_DELAYS_MS,
-  STATION_POLL_CLOSED_MS,
-  STATION_POLL_OPEN_MS,
 } from "./constants"
 import { PairingError, StationAuthError } from "./errors"
 import { LATEST_FIRMWARE } from "./firmware"
 import { closeJob, followUpAfterPrint, openJob } from "./jobs"
+import { stationPollMs } from "./schedule"
 
 // A estação de impressão (placa ESP32) fala com o servidor só por aqui: pareia com o código do
 // painel e depois faz uma consulta só para dar sinal de vida, entregar resultados e pegar trabalho.
@@ -295,7 +294,7 @@ export async function pollStation(station: PrintStation, req: PollRequest, origi
   const offer = LATEST_FIRMWARE && idle && firmware !== LATEST_FIRMWARE.version ? LATEST_FIRMWARE : null
 
   return {
-    pollMs: idle ? STATION_POLL_CLOSED_MS : STATION_POLL_OPEN_MS,
+    pollMs: stationPollMs(now, !idle),
     job,
     config: { printerName: PRINTER_NAME, chunkSize: CHUNK_SIZE, chunkDelayMs: CHUNK_DELAY_MS, confirmTimeoutMs: CONFIRM_TIMEOUT_MS },
     firmware: offer

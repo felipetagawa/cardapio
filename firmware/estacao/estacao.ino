@@ -22,7 +22,7 @@ PendingResult results[MAX_RESULTS];
 size_t resultCount = 0;
 
 bool serverOk = false;
-uint32_t lastServerOkAt = 0;
+uint32_t serverFailingSince = 0;  // millis() da primeira falha seguida (ou do início)
 uint32_t nextPollAt = 0;  // millis()
 uint8_t failures = 0;
 uint8_t unauthorized = 0;
@@ -105,7 +105,6 @@ void pollOnce() {
 
   if (status == PollStatus::Ok) {
     serverOk = true;
-    lastServerOkAt = now;
     failures = unauthorized = badRequests = 0;
     otaServerOk();
     if (in.resultCount) {
@@ -126,6 +125,7 @@ void pollOnce() {
     return;
   }
   free(out.job);
+  if (serverOk) serverFailingSince = now;  // conta a partir da primeira falha, não da última consulta boa
   serverOk = false;
 
   if (status == PollStatus::Unauthorized && ++unauthorized >= 3) {
@@ -146,7 +146,7 @@ void pollOnce() {
   if (failures < 255) failures++;
 }
 
-// Com Wi-Fi mas sem servidor há 15 min, reinicia: resolve TLS, DNS ou memória presos sem ninguém
+// Com Wi-Fi mas falhando com o servidor há 15 min, reinicia: resolve TLS, DNS ou memória presos sem ninguém
 // mexer. As anotações ficam guardadas. Também registra a memória livre a cada 10 min.
 void selfCheck(bool online) {
   static uint32_t lastReport = 0;
@@ -158,7 +158,8 @@ void selfCheck(bool online) {
          (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
          (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
   }
-  if (online && now - lastServerOkAt >= SERVER_REBOOT_AFTER_MS) {
+  // Conta só falhas: fora do horário a estação fica 30 min sem consultar, e isso não é problema.
+  if (online && !serverOk && now - serverFailingSince >= SERVER_REBOOT_AFTER_MS) {
     LOGF("[main] 15 min sem servidor com Wi-Fi: reiniciando\n");
     delay(100);
     ESP.restart();
@@ -195,7 +196,7 @@ void setup() {
   netBegin(s.server, s.token);
   wifiBegin(s);
   printerBegin(s.printerAddr);
-  lastServerOkAt = millis();
+  serverFailingSince = millis();
 }
 
 void loop() {

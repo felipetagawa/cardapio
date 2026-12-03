@@ -11,7 +11,8 @@ import { signIn, signOut } from "./session"
 
 vi.mock("next/headers", () => import("./session").then((m) => ({ cookies: m.testCookies })))
 
-const now = new Date("2026-10-27T20:00:00-03:00")
+// Quinta 20:00: dentro da janela de atendimento (lib/domain/storeHours).
+const now = new Date("2026-10-29T20:00:00-03:00")
 const ago = (s: number) => new Date(now.getTime() - s * 1000)
 const post = (body: unknown) => new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body) })
 const station = (data: Record<string, unknown> = {}) =>
@@ -54,6 +55,19 @@ test("loja fechada: vista há 4 min continua online; há 6 min, sem internet", a
   expect((await getPrinterStatus(now)).online).toBe(true)
   await prisma.printStation.update({ where: { id: s.id }, data: { lastSeenAt: ago(360) } })
   expect((await getPrinterStatus(now)).problem).toBe("A estação está sem internet desde 19:54")
+})
+test("fora da janela, estação dormindo 30 min não aparece sem internet", async () => {
+  const tuesday = new Date("2026-10-27T20:00:00-03:00")
+  const before = (min: number) => new Date(tuesday.getTime() - min * 60_000)
+  const s = await station({ lastSeenAt: before(29) })
+  expect((await getPrinterStatus(tuesday)).online).toBe(true)
+  // Loja aberta pelo painel fora do horário: a estação ainda está na espera de 30 min.
+  expect((await getPrinterStatus(tuesday, true)).online).toBe(true)
+  await prisma.printStation.update({ where: { id: s.id }, data: { lastSeenAt: before(32) } })
+  expect((await getPrinterStatus(tuesday, true)).online).toBe(false)
+  expect((await getPrinterStatus(tuesday)).online).toBe(true) // fechada: tolera perder uma consulta
+  await prisma.printStation.update({ where: { id: s.id }, data: { lastSeenAt: before(61) } })
+  expect((await getPrinterStatus(tuesday)).online).toBe(false)
 })
 test("loja aberta informada por quem chama vale no lugar da leitura do banco", async () => {
   await station({ lastSeenAt: ago(100) })

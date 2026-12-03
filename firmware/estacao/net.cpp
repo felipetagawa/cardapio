@@ -118,7 +118,7 @@ bool parsePoll(const String& text, PollOutput& out) {
     return false;
   }
   long pollMs = doc["pollMs"] | (long)DEFAULT_POLL_MS;
-  out.pollMs = constrain(pollMs, 1000L, 600000L);
+  out.pollMs = constrain(pollMs, 1000L, 3600000L);  // até 1 h: fora do horário da loja o servidor pede 30 min
 
   JsonObjectConst config = doc["config"].as<JsonObjectConst>();
   if (!config.isNull()) {

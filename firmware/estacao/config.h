@@ -34,7 +34,7 @@
 #define WIFI_FAILOVER_MS 120000UL        // Wi-Fi conectado, mas 2 min sem chegar ao servidor: troca de rede
 #define WIFI_PROBE_MS 60000UL            // teste da rede da loja estando na reserva: 1 min para o servidor responder
 #define WIFI_PRIMARY_RETRY_MS 600000UL   // na reserva, tenta a rede da loja a cada 10 min
-#define SERVER_REBOOT_AFTER_MS 900000UL  // 15 min com Wi-Fi e sem servidor: reinicia (TLS ou memória presos)
+#define SERVER_REBOOT_AFTER_MS 900000UL  // 15 min com Wi-Fi e o servidor falhando: reinicia (TLS ou memória presos)
 constexpr uint32_t BLE_RETRY_MS[] = {1000, 2000, 5000, 10000, 30000};
 constexpr uint32_t SERVER_RETRY_MS[] = {3000, 5000, 10000, 30000};
 #define KEEPALIVE_STATUS_MS 60000UL      // confere a impressora parada
