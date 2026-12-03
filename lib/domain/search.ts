@@ -23,3 +23,11 @@ export function matchesQuery(name: string, query: string): boolean {
   const n = normalize(name)
   return chunks.every((c) => chunkMatches(n, c))
 }
+
+/** Busca do cardápio do cliente: o termo pode estar no nome, nos ingredientes (descrição) ou na categoria. */
+export function productMatches(
+  p: { name: string; description: string | null; categoryName: string },
+  query: string,
+): boolean {
+  return matchesQuery([p.name, p.description ?? "", p.categoryName].join(" "), query)
+}
