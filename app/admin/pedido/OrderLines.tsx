@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Minus, Plus } from "lucide-react"
 import type { Catalog } from "@/lib/catalog"
 import { formatBRL } from "@/lib/domain/format"
+import { MAX_REMOVALS, MAX_REMOVAL_LEN, normalizeRemovals } from "@/lib/domain/removals"
 import { lineKey, type FormLine } from "./orderFormState"
 
 type Props = {
@@ -12,15 +13,20 @@ type Props = {
   locked: boolean
   onQty: (key: string, delta: 1 | -1) => void
   onToggleExtra: (key: string, extraId: number) => void
+  onSetRemovals: (key: string, removals: string[]) => void
 }
+
+const same = (a: string, b: string) => a.toLocaleLowerCase("pt-BR") === b.toLocaleLowerCase("pt-BR")
 
 const roundBtn =
   "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-700 text-stone-50 active:bg-stone-800"
 
-export function OrderLines({ lines, catalog, locked, onQty, onToggleExtra }: Props) {
-  // Linha com os acréscimos abertos. Turbinar um de "2× Frango" cria outra linha, e o painel segue
-  // o pastel turbinado, para dar para pôr mais de um acréscimo nele.
+export function OrderLines({ lines, catalog, locked, onQty, onToggleExtra, onSetRemovals }: Props) {
+  // Linha com os acréscimos (ou o "Tirar") abertos. Mexer num de "2× Frango" cria outra linha, e o
+  // painel segue esse pastel, para dar para escolher mais de uma coisa nele.
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [mode, setMode] = useState<"extras" | "removals">("extras")
+  const [other, setOther] = useState("")
 
   if (lines.length === 0) {
     return <p className="text-[15px] text-stone-400">Nada ainda. Toque nos sabores acima.</p>
@@ -34,14 +40,40 @@ export function OrderLines({ lines, catalog, locked, onQty, onToggleExtra }: Pro
         const extras = line.extraIds.map((id) => catalog.extras.find((e) => e.id === id)).filter((e) => e !== undefined)
         const unit = (product?.price ?? 0) + extras.reduce((s, e) => s + e.price, 0)
         const canTurbo = !locked && (product?.allowExtras ?? false) && catalog.extras.length > 0
-        const open = canTurbo && openKey === line.key
+        const canRemove = !locked && (product?.allowExtras ?? false)
+        const ingredients = product?.ingredients ?? []
+        const open = canTurbo && openKey === line.key && mode === "extras"
+        const openRemovals = canRemove && openKey === line.key && mode === "removals"
 
         const toggle = (extraId: number) => {
           const next = line.extraIds.includes(extraId)
             ? line.extraIds.filter((id) => id !== extraId)
             : [...line.extraIds, extraId]
           onToggleExtra(line.key, extraId)
-          setOpenKey(lineKey(line.productId, next))
+          setOpenKey(lineKey(line.productId, next, line.removals))
+        }
+        const setRemovals = (next: string[]) => {
+          const clean = normalizeRemovals(next)
+          onSetRemovals(line.key, clean)
+          setOpenKey(lineKey(line.productId, line.extraIds, clean))
+        }
+        const toggleRemoval = (ingredient: string) =>
+          setRemovals(
+            line.removals.some((r) => same(r, ingredient))
+              ? line.removals.filter((r) => !same(r, ingredient))
+              : [...line.removals, ingredient]
+          )
+        const addOther = () => {
+          if (!other.trim()) return
+          setRemovals([...line.removals, other])
+          setOther("")
+        }
+        const chips = [...ingredients, ...line.removals.filter((r) => !ingredients.some((i) => same(i, r)))]
+        const openPanel = (next: "extras" | "removals") => {
+          const already = openKey === line.key && mode === next
+          setMode(next)
+          setOther("")
+          setOpenKey(already ? null : line.key)
         }
 
         return (
@@ -51,6 +83,11 @@ export function OrderLines({ lines, catalog, locked, onQty, onToggleExtra }: Pro
                 <span className="text-[18px] font-bold leading-snug">
                   {line.quantity}× {name}
                 </span>
+                {line.removals.length > 0 && (
+                  <span className="text-[16px] font-extrabold text-red-300">
+                    {line.removals.map((r) => `sem ${r.toLocaleLowerCase("pt-BR")}`).join(", ")}
+                  </span>
+                )}
                 {extras.length > 0 && (
                   <span className="text-[16px] font-bold text-orange-300">
                     + {extras.map((e) => e.name.toLowerCase()).join(", ")}
@@ -69,15 +106,83 @@ export function OrderLines({ lines, catalog, locked, onQty, onToggleExtra }: Pro
                 </>
               )}
             </div>
-            {canTurbo && (
-              <button
-                type="button"
-                onClick={() => setOpenKey(open ? null : line.key)}
-                aria-expanded={open}
-                className="min-h-[44px] self-start rounded-lg border border-dashed border-stone-600 px-3.5 text-[15px] font-semibold text-stone-200"
-              >
-                {open ? "Fechar" : "Turbinar"}
-              </button>
+            {(canTurbo || canRemove) && (
+              <div className="flex gap-2">
+                {canTurbo && (
+                  <button
+                    type="button"
+                    onClick={() => openPanel("extras")}
+                    aria-expanded={open}
+                    className="min-h-[44px] rounded-lg border border-dashed border-stone-600 px-3.5 text-[15px] font-semibold text-stone-200"
+                  >
+                    {open ? "Fechar" : "Turbinar"}
+                  </button>
+                )}
+                {canRemove && (
+                  <button
+                    type="button"
+                    onClick={() => openPanel("removals")}
+                    aria-expanded={openRemovals}
+                    className="min-h-[44px] rounded-lg border border-dashed border-red-800 px-3.5 text-[15px] font-semibold text-red-200"
+                  >
+                    {openRemovals ? "Fechar" : "Tirar"}
+                  </button>
+                )}
+              </div>
+            )}
+            {openRemovals && (
+              <div className="flex flex-col gap-1.5">
+                {line.quantity > 1 && (
+                  <span className="text-[14px] text-stone-400">Vale para 1 dos {line.quantity} pastéis.</span>
+                )}
+                {chips.length > 0 && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {chips.map((ingredient) => {
+                      const on = line.removals.some((r) => same(r, ingredient))
+                      return (
+                        <button
+                          key={ingredient}
+                          type="button"
+                          onClick={() => toggleRemoval(ingredient)}
+                          aria-pressed={on}
+                          disabled={!on && line.removals.length >= MAX_REMOVALS}
+                          className={`min-h-[48px] rounded-lg border px-1 text-[14px] font-bold leading-tight disabled:opacity-40 ${
+                            on ? "border-red-400 bg-red-400 text-stone-900" : "border-stone-600 text-stone-200"
+                          }`}
+                        >
+                          {on ? `sem ${ingredient.toLocaleLowerCase("pt-BR")}` : ingredient}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={other}
+                    maxLength={MAX_REMOVAL_LEN}
+                    enterKeyHint="done"
+                    aria-label="Outro ingrediente para tirar"
+                    placeholder="Outro: ex. cebola"
+                    onChange={(e) => setOther(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        addOther()
+                      }
+                    }}
+                    className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-stone-700 bg-stone-950 px-3 text-[16px] text-stone-50 placeholder:text-stone-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={addOther}
+                    disabled={!other.trim() || line.removals.length >= MAX_REMOVALS}
+                    className="min-h-[48px] rounded-lg border border-stone-600 px-4 text-[15px] font-bold text-stone-100 disabled:opacity-40"
+                  >
+                    Tirar
+                  </button>
+                </div>
+              </div>
             )}
             {open && (
               <div className="flex flex-col gap-1.5">

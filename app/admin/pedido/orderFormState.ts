@@ -3,8 +3,9 @@ import { changeToBring, priceOrder } from "@/lib/domain/pricing"
 import type { Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { OrderInput, PaymentMethod, QueueOrder } from "@/lib/orders/types"
+import { normalizeRemovals, removalsKey } from "@/lib/domain/removals"
 
-export type FormLine = { key: string; productId: number; quantity: number; extraIds: number[] }
+export type FormLine = { key: string; productId: number; quantity: number; extraIds: number[]; removals: string[] }
 
 export type FormState = {
   lines: FormLine[]
@@ -35,6 +36,7 @@ export type FormAction =
   | { type: "bump"; productId: number; delta: 1 | -1 }
   | { type: "lineQty"; key: string; delta: 1 | -1 }
   | { type: "toggleExtra"; key: string; extraId: number }
+  | { type: "setRemovals"; key: string; removals: string[] }
   | { type: "set"; patch: Partial<FormState> }
   | { type: "useCustomer"; customer: KnownCustomer }
 
@@ -54,13 +56,16 @@ export const EMPTY_FORM: FormState = {
   paid: false,
 }
 
-export function lineKey(productId: number, extraIds: number[]): string {
-  return `${productId}:${[...extraIds].sort((a, b) => a - b).join(",")}`
+// Produto + acréscimos + o que foi tirado. Sem remoções a chave é a mesma de antes.
+export function lineKey(productId: number, extraIds: number[], removals: string[] = []): string {
+  const base = `${productId}:${[...extraIds].sort((a, b) => a - b).join(",")}`
+  return removals.length ? `${base}:${removalsKey(removals)}` : base
 }
 
-function makeLine(productId: number, extraIds: number[], quantity: number): FormLine {
+function makeLine(productId: number, extraIds: number[], quantity: number, removals: string[] = []): FormLine {
   const sorted = [...extraIds].sort((a, b) => a - b)
-  return { key: lineKey(productId, sorted), productId, quantity, extraIds: sorted }
+  const clean = normalizeRemovals(removals)
+  return { key: lineKey(productId, sorted, clean), productId, quantity, extraIds: sorted, removals: clean }
 }
 
 // Soma `delta` na linha `key`; cria a linha (no fim, ou logo depois de `after`) se ela não existe.
@@ -86,11 +91,22 @@ function toggleExtra(lines: FormLine[], key: string, extraId: number): FormLine[
   const extraIds = line.extraIds.includes(extraId)
     ? line.extraIds.filter((id) => id !== extraId)
     : [...line.extraIds, extraId]
-  const target = makeLine(line.productId, extraIds, 1)
-  // Linha com várias unidades: só um pastel recebe (ou perde) o acréscimo.
-  if (line.quantity > 1) return addTo(addTo(lines, line, -1), target, 1, key)
-  if (lines.some((l) => l.key === target.key)) return addTo(lines.filter((l) => l.key !== key), target, 1)
-  return lines.map((l) => (l.key === key ? target : l))
+  return moveOne(lines, line, makeLine(line.productId, extraIds, 1, line.removals))
+}
+
+// Um pastel da linha passa a ser `target` (outro acréscimo ou outra remoção). Linha com várias
+// unidades: só um muda; se já existe linha igual a `target`, ele entra nela.
+function moveOne(lines: FormLine[], line: FormLine, target: FormLine): FormLine[] {
+  if (target.key === line.key) return lines
+  if (line.quantity > 1) return addTo(addTo(lines, line, -1), target, 1, line.key)
+  if (lines.some((l) => l.key === target.key)) return addTo(lines.filter((l) => l.key !== line.key), target, 1)
+  return lines.map((l) => (l.key === line.key ? target : l))
+}
+
+function setRemovals(lines: FormLine[], key: string, removals: string[]): FormLine[] {
+  const line = lines.find((l) => l.key === key)
+  if (!line) return lines
+  return moveOne(lines, line, makeLine(line.productId, line.extraIds, 1, removals))
 }
 
 export function formReducer(state: FormState, action: FormAction): FormState {
@@ -103,6 +119,8 @@ export function formReducer(state: FormState, action: FormAction): FormState {
     }
     case "toggleExtra":
       return { ...state, lines: toggleExtra(state.lines, action.key, action.extraId) }
+    case "setRemovals":
+      return { ...state, lines: setRemovals(state.lines, action.key, action.removals) }
     case "set":
       return { ...state, ...action.patch }
     case "useCustomer": {
@@ -191,7 +209,7 @@ function phoneForField(phone: string | null): string {
 export function fromQueueOrder(o: QueueOrder): FormState {
   // Linhas iguais (o link do cliente pode mandar repetidas) viram uma só.
   const lines = o.items.reduce<FormLine[]>(
-    (acc, item) => addTo(acc, makeLine(item.productId, item.extraIds, 1), item.quantity),
+    (acc, item) => addTo(acc, makeLine(item.productId, item.extraIds, 1, item.removals), item.quantity),
     []
   )
   const place: ParsedAddress | null =
@@ -238,6 +256,6 @@ export function toOrderInput(state: FormState): OrderInput {
     paymentMethod: state.paymentMethod,
     changeFor: state.paymentMethod === "DINHEIRO" ? state.changeFor : null,
     paid: state.paid,
-    items: state.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds })),
+    items: state.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds, removals: l.removals })),
   }
 }

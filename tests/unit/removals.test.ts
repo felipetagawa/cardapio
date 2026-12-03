@@ -35,3 +35,11 @@ test("texto 'Sem …'", () => {
   expect(removalsLabel(["Tomate", "cebola"])).toBe("Sem tomate, sem cebola")
   expect(removalsLabel([])).toBe("")
 })
+
+import { parseIngredients } from "@/lib/domain/removals"
+test("campo Ingredientes do editor: vírgulas, maiúscula, repetidos; sem o campo não mexe", () => {
+  expect(parseIngredients(" presunto, Mussarela ,, tomate, Tomate ")).toEqual(["Presunto", "Mussarela", "Tomate"])
+  expect(parseIngredients(["cebola", 3, " ovo "])).toEqual(["Cebola", "Ovo"])
+  expect(parseIngredients("")).toEqual([])
+  expect(parseIngredients(undefined)).toBeUndefined()
+})

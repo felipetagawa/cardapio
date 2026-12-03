@@ -93,8 +93,14 @@ function who(order: ReceiptOrder): ReceiptLine[] {
   return lines
 }
 
+const isRule = (l: ReceiptLine | undefined) => l !== undefined && "text" in l && /^([=-])\1+$/.test(l.text)
+
 function body(order: ReceiptOrder): ReceiptLine[] {
   const lines: ReceiptLine[] = [rule("=")]
+  // Sem observação ou endereço, não sai uma linha "-" colada na "=".
+  const separate = () => {
+    if (!isRule(lines[lines.length - 1])) lines.push(rule("-"))
+  }
   for (const item of order.items) {
     lines.push({ text: `${item.quantity}x ${item.name}`, size: "tall", bold: true })
     for (const removal of item.removals ?? []) {
@@ -106,12 +112,14 @@ function body(order: ReceiptOrder): ReceiptLine[] {
   if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })
 
   if (!order.pickup && (order.address || order.neighborhood)) {
-    lines.push(rule("-"), { text: "ENTREGAR EM:" })
+    separate()
+    lines.push({ text: "ENTREGAR EM:" })
     if (order.address) lines.push({ text: order.address, size: "tall", bold: true })
     if (order.neighborhood) lines.push({ text: order.neighborhood, size: "tall", bold: true })
   }
 
-  lines.push(rule("-"), { text: pair("Itens", formatBRL(order.subtotal)), pre: true })
+  separate()
+  lines.push({ text: pair("Itens", formatBRL(order.subtotal)), pre: true })
   if (!order.pickup) {
     lines.push({ text: pair("Entrega", order.deliveryFee > 0 ? formatBRL(order.deliveryFee) : "grátis"), pre: true })
   }

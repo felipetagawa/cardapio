@@ -180,3 +180,9 @@ describe("cupom em bytes", () => {
 
   test("SIZE_COLS", () => expect(SIZE_COLS).toEqual({ normal: 32, tall: 32, big: 16, huge: 10 }))
 })
+
+test("sem observação nem endereço, nenhuma linha '-' colada na '='", () => {
+  const t = texts(buildReceipt({ ...base, pickup: true, note: null }, "NEW"))
+  const at = t.lastIndexOf(EQ)
+  expect(t[at + 1]).toBe("Itens                   R$ 37,00")
+})

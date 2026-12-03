@@ -14,12 +14,12 @@ const empty: FormState = { lines: [], customerName: "", customerPhone: "", picku
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
 
 test("dois toques na mesma casa = 2 unidades", () => {
-  expect(run({ type: "bump", productId: 1, delta: 1 }, { type: "bump", productId: 1, delta: 1 }).lines).toEqual([{ key: "1:", productId: 1, quantity: 2, extraIds: [] }])
+  expect(run({ type: "bump", productId: 1, delta: 1 }, { type: "bump", productId: 1, delta: 1 }).lines).toEqual([{ key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
 })
 test("turbinar separa uma unidade e desfazer junta de novo", () => {
   const s = run({ type: "bump", productId: 1, delta: 1 }, { type: "bump", productId: 1, delta: 1 }, { type: "toggleExtra", key: "1:", extraId: 9 })
-  expect(s.lines).toEqual([{ key: "1:", productId: 1, quantity: 1, extraIds: [] }, { key: "1:9", productId: 1, quantity: 1, extraIds: [9] }])
-  expect(formReducer(s, { type: "toggleExtra", key: "1:9", extraId: 9 }).lines).toEqual([{ key: "1:", productId: 1, quantity: 2, extraIds: [] }])
+  expect(s.lines).toEqual([{ key: "1:", productId: 1, quantity: 1, extraIds: [], removals: [] }, { key: "1:9", productId: 1, quantity: 1, extraIds: [9], removals: [] }])
+  expect(formReducer(s, { type: "toggleExtra", key: "1:9", extraId: 9 }).lines).toEqual([{ key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
 })
 test("sem endereço: guardar como rascunho", () => {
   expect(formStatus(run({ type: "bump", productId: 1, delta: 1 }), catalog, null)).toMatchObject({ missing: ["endereço"], label: "Guardar como rascunho", subtotal: 17, deliveryFee: 5, total: 22 })
@@ -47,11 +47,11 @@ test("menos até zero tira a linha; menos numa linha que não existe não faz na
 })
 test("bump mexe só na linha sem acréscimo", () => {
   const s = run({ type: "bump", productId: 1, delta: 1 }, { type: "toggleExtra", key: "1:", extraId: 9 }, { type: "bump", productId: 1, delta: 1 })
-  expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9] }, { key: "1:", productId: 1, quantity: 1, extraIds: [] }])
+  expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9], removals: [] }, { key: "1:", productId: 1, quantity: 1, extraIds: [], removals: [] }])
 })
 test("acréscimos ficam em ordem na chave", () => {
   const s = run({ type: "bump", productId: 1, delta: 1 }, { type: "toggleExtra", key: "1:", extraId: 9 }, { type: "toggleExtra", key: "1:9", extraId: 3 })
-  expect(s.lines).toEqual([{ key: "1:3,9", productId: 1, quantity: 1, extraIds: [3, 9] }])
+  expect(s.lines).toEqual([{ key: "1:3,9", productId: 1, quantity: 1, extraIds: [3, 9], removals: [] }])
   expect(lineKey(1, [9, 3])).toBe("1:3,9")
 })
 test("editando um pedido que já estava na fila: salvar", () => {
@@ -104,7 +104,7 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
     ],
   } as unknown as QueueOrder
   const s = fromQueueOrder(order)
-  expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9] }, { key: "1:", productId: 1, quantity: 2, extraIds: [] }])
+  expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9], removals: [] }, { key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
   expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A, 10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
   expect(toOrderInput(s)).toMatchObject({ customerName: "Ana", address: "Rua A, 10", neighborhood: "Centro", lat: -21.05, addressInCity: true, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50 })
   expect(fromQueueOrder({ ...order, lat: null, lng: null, addressNeedsCheck: true }).place).toBeNull()
@@ -142,4 +142,20 @@ test("usar cliente conhecido guarda o bairro e mantém 'confirmar endereço' se 
   expect(toOrderInput(far)).toMatchObject({ addressInCity: false, neighborhood: "Zona rural" })
   const noPoint = formReducer(empty, { type: "useCustomer", customer: { name: null, address: "Rua A, 10", neighborhood: "Centro", lat: null, lng: null, inCity: false } })
   expect(toOrderInput(noPoint)).toMatchObject({ lat: null, neighborhood: "Centro" })
+})
+
+test("tirar ingrediente separa um pastel e volta a juntar", () => {
+  const two = run({ type: "bump", productId: 1, delta: 1 }, { type: "bump", productId: 1, delta: 1 })
+  const s = formReducer(two, { type: "setRemovals", key: "1:", removals: ["Tomate"] })
+  expect(s.lines).toEqual([
+    { key: "1:", productId: 1, quantity: 1, extraIds: [], removals: [] },
+    { key: "1::tomate", productId: 1, quantity: 1, extraIds: [], removals: ["Tomate"] },
+  ])
+  expect(formReducer(s, { type: "setRemovals", key: "1::tomate", removals: [] }).lines).toEqual([
+    { key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] },
+  ])
+  // Turbinar um pastel "sem tomate" mantém o "sem tomate".
+  const turbo = formReducer(s, { type: "toggleExtra", key: "1::tomate", extraId: 9 })
+  expect(turbo.lines.at(-1)).toEqual({ key: "1:9:tomate", productId: 1, quantity: 1, extraIds: [9], removals: ["Tomate"] })
+  expect(toOrderInput(turbo).items.at(-1)).toEqual({ productId: 1, quantity: 1, extraIds: [9], removals: ["Tomate"] })
 })

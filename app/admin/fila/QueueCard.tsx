@@ -151,6 +151,11 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
           {order.items.map((item, i) => (
             <li key={i}>
               <b className="font-extrabold">{item.quantity}×</b> {item.name}
+              {item.removals.map((removal) => (
+                <span key={`sem-${removal}`} className="ml-1.5 inline-block rounded-md bg-red-300 px-1.5 text-[17px] font-extrabold uppercase leading-snug text-stone-950">
+                  sem {removal}
+                </span>
+              ))}
               {item.extras.map((extra) => (
                 <span key={extra} className="text-orange-300"> + {extra}</span>
               ))}

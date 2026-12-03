@@ -20,6 +20,26 @@ export function ingredientsFromDescription(description: string | null): string[]
     .map(capitalize)
 }
 
+/**
+ * Campo "Ingredientes" do editor de produto: "Presunto, tomate, cebola" ou uma lista.
+ * `undefined` (campo não enviado) não mexe no que está gravado.
+ */
+export function parseIngredients(raw: unknown): string[] | undefined {
+  if (raw === undefined) return undefined
+  const parts = typeof raw === "string" ? raw.split(",") : Array.isArray(raw) ? raw : []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of parts) {
+    if (typeof part !== "string") continue
+    const text = capitalize(part.trim().replace(/\s+/g, " ").slice(0, MAX_REMOVAL_LEN).trim())
+    const key = text.toLocaleLowerCase("pt-BR")
+    if (!text || seen.has(key)) continue
+    seen.add(key)
+    out.push(text)
+  }
+  return out.slice(0, 30)
+}
+
 /** Lista limpa, na ordem em que veio: sem espaços sobrando, vazios e repetidos (sem olhar maiúscula). */
 export function normalizeRemovals(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []

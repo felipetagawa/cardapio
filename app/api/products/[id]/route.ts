@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
 import { parseProductGrid } from "@/lib/domain/productGrid"
+import { parseIngredients } from "@/lib/domain/removals"
 import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
@@ -10,6 +11,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
         const body = await req.json()
         const { name, description, price, categoryId } = body
         const grid = parseProductGrid(body)
+        const ingredients = parseIngredients(body.ingredients)
 
         const product = await prisma.product.update({
             where: { id: parseInt(params.id) },
@@ -18,6 +20,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
                 description,
                 price,
                 categoryId,
+                ...(ingredients !== undefined ? { ingredients } : {}),
                 ...grid
             }
         })

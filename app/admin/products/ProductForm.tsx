@@ -28,6 +28,7 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
     const [formData, setFormData] = useState({
         name: product?.name || "",
         description: product?.description || "",
+        ingredients: (product?.ingredients ?? []).join(", "),
         price: product?.price?.toString() || "",
         categoryId: product?.categoryId?.toString() || "",
         gridRow: product?.gridRow || "",
@@ -93,6 +94,19 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
                         className={`${field} min-h-[96px] py-3`}
                         placeholder="Ingredientes, detalhes..."
                     />
+                </label>
+
+                <label className={label}>
+                    Ingredientes
+                    <input
+                        value={formData.ingredients}
+                        onChange={e => setFormData({ ...formData, ingredients: e.target.value })}
+                        className={field}
+                        placeholder="Ex: Presunto, mussarela, tomate"
+                    />
+                    <span className="text-[13px] font-normal text-stone-400">
+                        Separados por vírgula. Viram os botões de &quot;Tirar&quot; (sem tomate, sem cebola) no pedido.
+                    </span>
                 </label>
 
                 <div className="grid grid-cols-2 gap-3">

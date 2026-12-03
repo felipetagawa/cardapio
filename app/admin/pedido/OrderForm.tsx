@@ -554,6 +554,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
             locked={locked}
             onQty={(key, delta) => dispatch({ type: "lineQty", key, delta })}
             onToggleExtra={(key, extraId) => dispatch({ type: "toggleExtra", key, extraId })}
+              onSetRemovals={(key, removals) => dispatch({ type: "setRemovals", key, removals })}
           />
         </section>
 
