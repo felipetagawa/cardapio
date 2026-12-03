@@ -12,6 +12,7 @@ import { ACTIVE_STAGES, type Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "../AdminShell"
+import { UndoToast } from "../UndoToast"
 import { useQueue } from "../QueueProvider"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
@@ -137,6 +138,8 @@ export function OrderForm({ catalog, initial, editing }: Props) {
   const router = useRouter()
   const { upsert } = useQueue()
   const { showNotice } = useNotice()
+  // "Desfazer" depois de escolher uma sugestão de endereço: o texto que estava digitado antes.
+  const [addressUndo, setAddressUndo] = useState<{ key: number; text: string } | null>(null)
   const [state, dispatch] = useReducer(formReducer, initial)
   // Etapa do pedido em edição; pode mudar quando a versão atual chega do servidor (abaixo).
   const [stage, setStage] = useState<Stage | null>(editing?.stage ?? null)
@@ -355,14 +358,23 @@ export function OrderForm({ catalog, initial, editing }: Props) {
     setOtherText("")
   }
 
-  const onAddressText = (text: string) =>
+  const onAddressText = (text: string) => {
     // Endereço novo: o bairro guardado era do endereço de antes.
     dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text), neighborhood: "" } })
+    // Digitou depois de escolher: o "Desfazer" voltaria por cima do que acabou de digitar.
+    setAddressUndo(null)
+  }
   const onAddressPick = (place: ParsedAddress) => {
     // Na tela do painel o endereço é um campo só: rua e número, sem cidade e CEP.
     const short = place.route ? (place.streetNumber ? `${place.route}, ${place.streetNumber}` : place.route) : place.formattedAddress
     const picked = { ...place, formattedAddress: short }
     dispatch({ type: "set", patch: { addressText: short, place: picked, neighborhood: "" } })
+    // Tocou na sugestão errada: "Desfazer" volta ao que estava digitado antes (state é o de antes da escolha).
+    setAddressUndo({ key: Date.now(), text: state.addressText })
+  }
+  const onAddressClear = () => {
+    dispatch({ type: "set", patch: { addressText: "", place: null, neighborhood: "" } })
+    setAddressUndo(null)
   }
 
   const itemCount = state.lines.reduce((s, l) => s + l.quantity, 0)
@@ -576,6 +588,7 @@ export function OrderForm({ catalog, initial, editing }: Props) {
                   value={state.addressText}
                   onChange={onAddressText}
                   onSelect={onAddressPick}
+                  onClear={onAddressClear}
                   placeholder="Rua e número"
                   autoComplete="off"
                   className={field}
@@ -741,6 +754,18 @@ export function OrderForm({ catalog, initial, editing }: Props) {
           </button>
         </div>
       </div>
+
+      {addressUndo && (
+        // O aviso fica logo acima do rodapé desta tela (e do teclado, quando aberto).
+        <div style={{ ["--admin-bottom" as string]: `${keyboard + (footerRef.current?.offsetHeight ?? 140)}px` }}>
+          <UndoToast
+            key={addressUndo.key}
+            message="Endereço trocado"
+            onUndo={() => dispatch({ type: "set", patch: { addressText: addressUndo.text, place: null, neighborhood: "" } })}
+            onClose={() => setAddressUndo(null)}
+          />
+        </div>
+      )}
     </div>
   )
 }

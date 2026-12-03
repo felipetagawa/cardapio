@@ -18,3 +18,10 @@ export function applySuggestion(fields: AddressFields, suggestion: ParsedAddress
 export function shouldKeepPlace(suggestion: ParsedAddress, typedNumber: string): boolean {
   return suggestion.streetNumber === null || typedNumber.trim() === suggestion.streetNumber
 }
+
+// Tocou no × da rua: a rua fica vazia e o número e o bairro voltam ao que eram antes da sugestão
+// (o que o cliente tinha digitado fica; o que só a sugestão pôs sai).
+export function clearSuggestion(fields: AddressFields, beforePick: AddressFields | null): AddressFields {
+  if (!beforePick) return { ...fields, street: "" }
+  return { street: "", number: beforePick.number, neighborhood: beforePick.neighborhood }
+}

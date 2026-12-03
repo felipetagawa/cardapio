@@ -1,6 +1,7 @@
 "use client"
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react"
+import { X } from "lucide-react"
 import { reportMapsFailure, useMapsLoader } from "@/lib/maps/useMapsLoader"
 import { parsePlace, type ParsedAddress } from "@/lib/maps/parsePlace"
 
@@ -9,6 +10,8 @@ interface AddressAutocompleteProps {
     onChange: (address: string) => void
     /** Chamado quando o cliente escolhe uma sugestão do Google. */
     onSelect?: (address: ParsedAddress) => void
+    /** Tocou no × do campo: o texto já foi apagado (onChange("")); quem usa desfaz o que a sugestão preencheu. */
+    onClear?: () => void
     placeholder?: string
     className?: string
     id?: string
@@ -23,7 +26,7 @@ const CITY_BOUNDS = { north: -21.03, south: -21.08, east: -49.68, west: -49.73 }
 // O campo é sempre um input comum. Quando o Google carrega, o autocomplete é ligado nele;
 // se o Google falha (loadError), o input é trocado por um novo, limpo, sem o aviso de erro do Google.
 const AddressAutocomplete = forwardRef<HTMLInputElement, AddressAutocompleteProps>(function AddressAutocomplete(
-    { value, onChange, onSelect, placeholder = "Digite o endereço", className = "", ...inputProps },
+    { value, onChange, onSelect, onClear, placeholder = "Digite o endereço", className = "", ...inputProps },
     ref
 ) {
     const inputRef = useRef<HTMLInputElement>(null)
@@ -76,17 +79,41 @@ const AddressAutocomplete = forwardRef<HTMLInputElement, AddressAutocompleteProp
         }
     }, [loadError])
 
+    // × dentro do campo: apaga tudo de uma vez (no celular, apagar letra por letra um endereço
+    // longo escolhido sem querer era o único jeito). O foco fica no campo para digitar de novo.
+    const clear = () => {
+        onChange("")
+        onClear?.()
+        document.querySelectorAll<HTMLElement>(".pac-container").forEach((el) => (el.style.display = "none"))
+        inputRef.current?.focus()
+    }
+
     return (
-        <input
-            key={loadError ? "plain" : "maps"}
-            ref={inputRef}
-            type="text"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            className={className}
-            {...inputProps}
-        />
+        <div className="relative w-full">
+            <input
+                key={loadError ? "plain" : "maps"}
+                ref={inputRef}
+                type="text"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
+                className={className}
+                style={value ? { paddingRight: "3rem" } : undefined}
+                {...inputProps}
+            />
+            {value && (
+                <button
+                    type="button"
+                    aria-label="Limpar endereço"
+                    // Sem isto o toque tira o foco do campo antes de apagar.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={clear}
+                    className="absolute inset-y-0 right-0 flex w-12 min-h-[44px] items-center justify-center text-current opacity-60 [touch-action:manipulation] active:opacity-100"
+                >
+                    <X size={20} aria-hidden="true" />
+                </button>
+            )}
+        </div>
     )
 })
 

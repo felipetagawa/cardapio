@@ -30,3 +30,16 @@ test("outro número depois de sugestão com número perde o ponto", () => {
 test("número digitado depois de sugestão sem número mantém o ponto", () => {
   expect(shouldKeepPlace(suggestion({ streetNumber: null }), "120")).toBe(true)
 })
+
+import { clearSuggestion } from "@/lib/maps/suggestion"
+test("limpar a rua tira o número e o bairro que só a sugestão pôs", () => {
+  const picked = applySuggestion(empty, suggestion())
+  expect(clearSuggestion(picked, empty)).toEqual({ street: "", number: "", neighborhood: "" })
+})
+test("limpar a rua mantém o número que o cliente já tinha digitado", () => {
+  const before = { street: "Rua Sete", number: "12", neighborhood: "" }
+  expect(clearSuggestion(applySuggestion(before, suggestion()), before)).toEqual({ street: "", number: "12", neighborhood: "" })
+})
+test("limpar sem sugestão escolhida só apaga a rua", () => {
+  expect(clearSuggestion({ street: "Rua X", number: "5", neighborhood: "Centro" }, null)).toEqual({ street: "", number: "5", neighborhood: "Centro" })
+})

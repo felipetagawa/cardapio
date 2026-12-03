@@ -29,6 +29,9 @@ export function useMapsLoader(): { isLoaded: boolean; loadError: Error | undefin
     id: "google-maps",
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "",
     libraries: LIBRARIES,
+    // Sugestões em português ("Brasil", "R." etc.), com preferência por resultados do Brasil.
+    language: "pt-BR",
+    region: "BR",
   })
   const [reported, setReported] = useState<Error | undefined>(failure)
 

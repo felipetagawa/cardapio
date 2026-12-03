@@ -15,7 +15,7 @@ import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format
 import { priceOrder } from "@/lib/domain/pricing"
 import { normalizePhoneBR, waLink } from "@/lib/domain/whatsapp"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
-import { applySuggestion, shouldKeepPlace } from "@/lib/maps/suggestion"
+import { applySuggestion, clearSuggestion, shouldKeepPlace, type AddressFields } from "@/lib/maps/suggestion"
 
 export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean }
 
@@ -94,6 +94,8 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
     const [neighborhood, setNeighborhood] = useState("")
     const [reference, setReference] = useState("")
     const [place, setPlace] = useState<ParsedAddress | null>(null)
+    // Como estavam número e bairro antes de escolher uma sugestão: o × da rua volta para eles.
+    const beforePick = useRef<AddressFields | null>(null)
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
     const [changeFor, setChangeFor] = useState("")
 
@@ -461,12 +463,20 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                                         clearError("street")
                                     }}
                                     onSelect={(parsed) => {
+                                        beforePick.current = { street, number, neighborhood }
                                         const filled = applySuggestion({ street, number, neighborhood }, parsed)
                                         setStreet(filled.street)
                                         setNumber(filled.number)
                                         setNeighborhood(filled.neighborhood)
                                         // Número digitado antes, diferente do da sugestão: o ponto da casa não vale.
                                         setPlace(shouldKeepPlace(parsed, filled.number) ? parsed : null)
+                                    }}
+                                    onClear={() => {
+                                        const cleared = clearSuggestion({ street, number, neighborhood }, beforePick.current)
+                                        beforePick.current = null
+                                        setNumber(cleared.number)
+                                        setNeighborhood(cleared.neighborhood)
+                                        setPlace(null)
                                     }}
                                     placeholder="Rua ou avenida"
                                     className={inputClass(!!errors.street)}
