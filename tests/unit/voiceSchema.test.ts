@@ -44,3 +44,12 @@ test("modo de um sabor: pede só o sabor, sem endereço nem pagamento", () => {
   expect(prompt).toContain('"nome":"Calabresa"')
   expect(buildVoicePrompt({ products: [], extras: [] }, "order")).toBe(buildVoicePrompt({ products: [], extras: [] }))
 })
+
+test("modo print: conversa do WhatsApp, balões da loja não são pedido, nome do contato, mesmas regras", () => {
+  const prompt = buildVoicePrompt({ products: [], extras: [] }, "print")
+  expect(prompt).toMatch(/WhatsApp/)
+  expect(prompt).toMatch(/balões à direita/)
+  expect(prompt).toMatch(/nome do contato no topo/)
+  expect(prompt).toMatch(/'um' ou 'uma' = 1/)
+  expect(prompt).not.toMatch(/O áudio é o atendente/)
+})

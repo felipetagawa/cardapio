@@ -69,9 +69,22 @@ export async function pingGemini(apiKey: string): Promise<{ ok: boolean; model: 
   }
 }
 
-export async function understandOrder(
+export type VoiceMedia = { data: Buffer; mimeType: string }
+
+/** Um áudio (pedido falado ou só o sabor). */
+export function understandOrder(
   audio: Buffer,
   mimeType: string,
+  catalog: Catalog,
+  apiKey: string,
+  mode: VoiceMode = "order",
+): Promise<{ raw: unknown; usage: VoiceUsage }> {
+  return understandMedia([{ data: audio, mimeType }], catalog, apiKey, mode)
+}
+
+/** Áudio ou imagens (prints) + o prompt do modo → JSON do esquema. */
+export async function understandMedia(
+  media: VoiceMedia[],
   catalog: Catalog,
   apiKey: string,
   mode: VoiceMode = "order",
@@ -84,7 +97,10 @@ export async function understandOrder(
       contents: [
         {
           role: "user",
-          parts: [{ inlineData: { mimeType, data: audio.toString("base64") } }, { text: buildVoicePrompt(catalog, mode) }],
+          parts: [
+            ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data.toString("base64") } })),
+            { text: buildVoicePrompt(catalog, mode) },
+          ],
         },
       ],
       config: {
