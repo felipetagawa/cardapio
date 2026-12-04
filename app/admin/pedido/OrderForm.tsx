@@ -430,6 +430,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     setAddressUndo(null)
   }
   const onAddressPick = (place: ParsedAddress) => {
+    touchedField("address")
     // Na tela do painel o endereço é um campo só: rua e número, sem cidade e CEP.
     const short = place.route ? (place.streetNumber ? `${place.route}, ${place.streetNumber}` : place.route) : place.formattedAddress
     const picked = { ...place, formattedAddress: short }
@@ -438,6 +439,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     setAddressUndo({ key: Date.now(), text: state.addressText })
   }
   const onAddressClear = () => {
+    touchedField("address")
     dispatch({ type: "set", patch: { addressText: "", place: null, neighborhood: "" } })
     setAddressUndo(null)
   }
@@ -565,7 +567,12 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
               <CustomerSlot
                 lookup={current}
                 addressText={state.addressText}
-                onUse={(c) => dispatch({ type: "useCustomer", customer: c })}
+                onUse={(c) => {
+                  // O endereço passa a ser o do cliente: "Entender de novo" não pode apagá-lo.
+                  touchedField("address")
+                  touchedField("pickup")
+                  dispatch({ type: "useCustomer", customer: c })
+                }}
               />
             </div>
           )}

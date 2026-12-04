@@ -454,23 +454,6 @@ export function VoiceOrder(props: Props) {
           {result.transcript && <p className="text-[14px] italic leading-snug text-stone-400">“{result.transcript}”</p>}
           {retryButton}
 
-          {address?.status === "checking" && (
-            <p className="flex items-center gap-2 text-[15px] text-stone-300">
-              <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Conferindo o endereço no mapa…
-            </p>
-          )}
-          {address?.status === "good" && (
-            <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold ${address.place.inCity ? "text-sky-300" : "text-orange-300"}`}>
-              <MapPin size={16} aria-hidden="true" />
-              {address.place.inCity ? `Achado no mapa${address.place.neighborhood ? ` · bairro ${address.place.neighborhood}` : ""}` : "Fora de José Bonifácio? Confirmar"}
-              {address.options.length > 1 && (
-                <button type="button" onClick={() => setAddress({ status: "weak", options: address.options })} className="min-h-[44px] rounded-lg px-2 font-bold text-sky-200 underline">
-                  trocar
-                </button>
-              )}
-            </p>
-          )}
-
           {(result.problems.length > 0 || address?.status === "weak" || address?.status === "none") && (
             <ul className="flex flex-col gap-2">
               {result.problems.map((p, i) =>
@@ -526,6 +509,24 @@ export function VoiceOrder(props: Props) {
               )}
             </ul>
           )}
+          {/* Abaixo dos avisos: quando a conferência termina, os botões de cima não mudam de lugar. */}
+          {address?.status === "checking" && (
+            <p className="flex items-center gap-2 text-[15px] text-stone-300">
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Conferindo o endereço no mapa…
+            </p>
+          )}
+          {address?.status === "good" && (
+            <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold ${address.place.inCity ? "text-sky-300" : "text-orange-300"}`}>
+              <MapPin size={16} aria-hidden="true" />
+              {address.place.inCity ? `Achado no mapa${address.place.neighborhood ? ` · bairro ${address.place.neighborhood}` : ""}` : "Fora de José Bonifácio? Confirmar"}
+              {address.options.length > 1 && (
+                <button type="button" onClick={() => setAddress({ status: "weak", options: address.options })} className="min-h-[44px] rounded-lg px-2 font-bold text-sky-200 underline">
+                  trocar
+                </button>
+              )}
+            </p>
+          )}
+
           <p className="text-[14px] text-stone-400">Nada foi enviado. Confira e toque em “Mandar pra fila”.</p>
         </section>
       )}
