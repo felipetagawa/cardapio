@@ -15,7 +15,8 @@ export function buildVoicePrompt(catalog: Catalog): string {
   }
   return [
     "Você anota pedidos de uma pastelaria (Japa Pastel, José Bonifácio-SP). O áudio é o atendente falando um pedido em português do Brasil.",
-    "Devolva só o JSON do esquema. Regras:",
+    "PRIMEIRO escute o áudio inteiro, até o fim, e escreva tudo em 'transcript', palavra por palavra, sem pular a última frase. Pagamento ('cartão', 'pix', 'dinheiro') e nome do cliente ('nome Maria') costumam vir NO FIM, numa frase curta: não deixe de fora.",
+    "Só depois preencha os outros campos a partir do 'transcript' completo. Devolva só o JSON do esquema. Regras:",
     "- Use apenas ids que existem em CARDAPIO.produtos. Nunca invente produto. 'Pizza' sozinho é o produto Pizza; 'frango com catupiry' é 'Frango c/ Catupiry'; 'coca dois litros' é 'Coca-Cola 2 L'.",
     "- Item que não existe no cardápio (ex.: pastel de camarão) vai em 'unknown', com o que foi ouvido em 'heard' e a quantidade.",
     "- Quantidade falada por extenso vira número ('duas pizza' = 2). Sem quantidade, 1.",

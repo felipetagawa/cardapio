@@ -18,3 +18,6 @@ fala camarao "Um pastel de camarão e um de frango com catupiry. Entrega na Rua 
 fala unicornios "Um calabresa com mussarela. Entrega na Rua dos Unicórnios, noventa e nove. Pix."
 fala retirada-pix "Três carne moída com cheddar, vai retirar no balcão. Pix, já pago. Nome João."
 fala sem-tomate-troco "Um especial pizza sem tomate e sem cebola, e um samurai. Entrega na Avenida Brasil, mil e vinte. Dinheiro, troco pra cinquenta."
+# Nome e pagamento no fim, em frases curtas (o modelo chegou a perder a última frase).
+fala nome-pagamento-fim "Dois frango com catupiry. Entrega na Rua Bahia, oitenta e oito. Cartão. Nome Carla."
+fala retirada-dinheiro-fim "Uma pizza sem tomate e uma coca lata. Vai retirar no balcão. Dinheiro, troco pra cinquenta. Nome Pedro."

@@ -28,19 +28,30 @@ const CASES: Record<string, (r: VoiceResult) => void> = {
   "entrega-normal": (r) => {
     expect.soft(r.items.map((i) => i.name)).toEqual(expect.arrayContaining(["Pizza", "Coca-Cola 2 L"]))
     expect.soft(r.address?.number).toBe("450")
-    expect.soft([r.paymentMethod, r.changeFor]).toEqual(["DINHEIRO", 100])
+    expect.soft([r.paymentMethod, r.changeFor, r.customerName]).toEqual(["DINHEIRO", 100, "Maria"])
   },
   camarao: (r) => {
     expect.soft(r.problems.some((p) => p.kind === "unknownItem" && /camar/i.test(p.heard))).toBe(true)
     expect.soft(r.items.map((i) => i.name)).toContain("Frango c/ Catupiry")
+    expect.soft(r.paymentMethod).toBe("CARTAO")
   },
   unicornios: (r) => {
     expect.soft(r.address?.street).toMatch(/unic/i)
     expect.soft(r.items.map((i) => i.name)).toContain("Calabresa c/ Mussarela")
+    expect.soft(r.paymentMethod).toBe("PIX")
   },
   "retirada-pix": (r) => {
-    expect.soft([r.pickup, r.paymentMethod, r.paid]).toEqual([true, "PIX", true])
+    expect.soft([r.pickup, r.paymentMethod, r.paid, r.customerName]).toEqual([true, "PIX", true, "João"])
     expect.soft(r.items[0]).toMatchObject({ name: "Carne moída c/ Cheddar", quantity: 3 })
+  },
+  "nome-pagamento-fim": (r) => {
+    expect.soft(r.items[0]).toMatchObject({ name: "Frango c/ Catupiry", quantity: 2 })
+    expect.soft([r.paymentMethod, r.customerName]).toEqual(["CARTAO", "Carla"])
+    expect.soft(r.transcript.toLowerCase()).toContain("carla")
+  },
+  "retirada-dinheiro-fim": (r) => {
+    expect.soft([r.pickup, r.paymentMethod, r.changeFor, r.customerName]).toEqual([true, "DINHEIRO", 50, "Pedro"])
+    expect.soft(r.items.find((i) => i.name === "Pizza")?.removals.map((x) => x.toLowerCase())).toEqual(["tomate"])
   },
   "sem-tomate-troco": (r) => {
     expect.soft(r.items.find((i) => i.name === "Especial Pizza")?.removals.map((x) => x.toLowerCase())).toEqual(

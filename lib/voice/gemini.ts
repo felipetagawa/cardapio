@@ -6,7 +6,9 @@ import { parseModelJson, VoiceOutputError } from "./validate"
 
 // A única peça que fala com o Gemini (os testes simulam este módulo).
 // Modelo conferido em aistudio.google.com/docs/models: estável, aceita áudio, saída estruturada.
-export const VOICE_MODEL = "gemini-3.5-flash-lite"
+// GEMINI_VOICE_MODEL troca o modelo sem mexer no código (para testar outro); sem ela, o padrão.
+export const DEFAULT_VOICE_MODEL = "gemini-3.5-flash-lite"
+export const voiceModel = () => process.env.GEMINI_VOICE_MODEL?.trim() || DEFAULT_VOICE_MODEL
 export const VOICE_TIMEOUT_MS = 15_000
 
 export type VoiceUsage = { promptTokens: number; outputTokens: number; totalTokens: number }
@@ -56,14 +58,14 @@ export async function pingGemini(apiKey: string): Promise<{ ok: boolean; model: 
   try {
     const ai = new GoogleGenAI({ apiKey })
     const response = await ai.models.generateContent({
-      model: VOICE_MODEL,
+      model: voiceModel(),
       contents: "Responda apenas: ok",
       config: { maxOutputTokens: 16, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL }, httpOptions: { timeout: VOICE_TIMEOUT_MS } },
     })
     const answer = (response.text ?? "").trim().toLowerCase()
-    return { ok: answer.includes("ok"), model: VOICE_MODEL, latencyMs: Date.now() - started, ...(answer.includes("ok") ? {} : { error: `resposta inesperada: ${answer.slice(0, 80)}` }) }
+    return { ok: answer.includes("ok"), model: voiceModel(), latencyMs: Date.now() - started, ...(answer.includes("ok") ? {} : { error: `resposta inesperada: ${answer.slice(0, 80)}` }) }
   } catch (e) {
-    return { ok: false, model: VOICE_MODEL, latencyMs: Date.now() - started, error: classifyGeminiError(e, apiKey).message }
+    return { ok: false, model: voiceModel(), latencyMs: Date.now() - started, error: classifyGeminiError(e, apiKey).message }
   }
 }
 
@@ -77,7 +79,7 @@ export async function understandOrder(
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const call = ai.models.generateContent({
-      model: VOICE_MODEL,
+      model: voiceModel(),
       contents: [
         {
           role: "user",
