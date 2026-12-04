@@ -404,6 +404,11 @@ export function VoiceOrder(props: Props) {
   )
 
   const cardLines = result ? voiceCardLines(result.items) : []
+  // O rodapé conta o pedido todo; o card, só o que veio da voz. A diferença aparece no card.
+  const voiceKeys = new Set([...cardLines.map((l) => l.key), ...[...resolved.values()].map((r) => r.key)])
+  const otherItems = lines.reduce((sum, l) => sum + (voiceKeys.has(l.key) ? 0 : l.quantity), 0)
+  // Rua que não está na lista já tem aviso: o "não achei" do mapa seria repetido.
+  const mapNone = address?.status === "none" && street?.check !== "none"
   const searchResults =
     query.trim() === ""
       ? []
@@ -479,11 +484,16 @@ export function VoiceOrder(props: Props) {
             {result.paymentMethod && ` · ${paymentLabel(result.paymentMethod)}${result.paid ? " (pago)" : ""}${result.changeFor ? ` · troco p/ ${formatBRL(result.changeFor)}` : ""}`}
             {result.customerName && ` · ${result.customerName}`}
           </p>
+          {otherItems > 0 && (
+            <p className="text-[14px] text-stone-400">
+              Mais {otherItems} {otherItems === 1 ? "item" : "itens"} no pedido, fora da voz.
+            </p>
+          )}
           {street && <StreetFix street={street} onUse={pickStreet} />}
           {result.transcript && <p className="text-[14px] italic leading-snug text-stone-400">“{result.transcript}”</p>}
           {retryButton}
 
-          {(result.problems.length > 0 || address?.status === "weak" || address?.status === "none") && (
+          {(result.problems.length > 0 || address?.status === "weak" || mapNone) && (
             <ul className="flex flex-col gap-2">
               {result.problems.map((p, i) =>
                 p.kind === "unknownItem" ? (
@@ -531,7 +541,7 @@ export function VoiceOrder(props: Props) {
                   </div>
                 </li>
               )}
-              {address?.status === "none" && (
+              {mapNone && (
                 <li className="rounded-xl border border-amber-700 bg-amber-950 px-3 py-2.5 text-[15px] font-semibold text-amber-100">
                   Não achei esse endereço em José Bonifácio: confira com o cliente.
                 </li>
@@ -704,24 +714,26 @@ function StreetFix({ street, onUse }: { street: StreetState; onUse: (name: strin
   }
   if (!usingHeard) {
     return (
-      <p className="flex flex-wrap items-center gap-x-1 rounded-xl border border-emerald-700 bg-emerald-950 px-3 py-1 text-[15px] font-semibold text-emerald-100">
-        <Check size={16} className="shrink-0" aria-hidden="true" />
-        <span>Rua corrigida: {streetCore(street.current)}</span>
-        <span className="font-normal text-emerald-300">(ouvi “{streetCore(street.heard)}”)</span>
+      <div className="flex items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-950 px-3 py-1.5 text-[15px] font-semibold text-emerald-100">
+        <Check size={18} className="shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          Rua corrigida: {streetCore(street.current)}
+          <span className="font-normal text-emerald-300"> · ouvi “{streetCore(street.heard)}”</span>
+        </span>
         <button type="button" onClick={() => onUse(street.heard)} className={`${link} text-emerald-200`}>
           desfazer
         </button>
-      </p>
+      </div>
     )
   }
   if (street.check === "fixed") {
     return (
-      <p className="flex flex-wrap items-center gap-x-1 rounded-xl border border-stone-700 px-3 py-1 text-[15px] font-semibold text-stone-200">
+      <div className="flex flex-col gap-1.5 rounded-xl border border-stone-700 px-3 py-2 text-[15px] font-semibold text-stone-200">
         <span>Ficou como ouvi: “{streetCore(street.heard)}”</span>
-        <button type="button" onClick={() => onUse(street.listed)} className={`${link} text-sky-200`}>
-          usar {streetCore(street.listed)}
+        <button type="button" onClick={() => onUse(street.listed)} className="min-h-[44px] rounded-lg border border-sky-600 px-3 text-left font-bold text-sky-100 active:bg-sky-900">
+          Usar {street.listed}
         </button>
-      </p>
+      </div>
     )
   }
   return (
