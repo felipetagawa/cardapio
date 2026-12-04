@@ -19,11 +19,13 @@ import type { VoiceResult } from "@/lib/voice/validate"
 import { useQueue } from "../QueueProvider"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
+import { applyVoiceResult, bumpAdded, undoVoiceAttempt, type VoiceAdded, type VoiceField } from "./voiceApply"
 import {
   EMPTY_FORM,
   formReducer,
   formStatus,
   fromQueueOrder,
+  lineKey,
   keepPlaceForText,
   phoneDigits,
   shouldLookupPhone,
@@ -41,7 +43,6 @@ type Props = {
 }
 
 type Customer = KnownCustomer
-type VoiceField = "customerName" | "customerPhone" | "address" | "note" | "payment"
 type Lookup = { digits: string; status: "loading" | "found" | "none" | "error"; data: Customer | null }
 
 const TAB_LABELS: Record<string, string> = {
@@ -148,6 +149,10 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
   const [addressUndo, setAddressUndo] = useState<{ key: number; text: string } | null>(null)
   // Campos que a voz preencheu: ficam com um contorno até a pessoa mexer neles.
   const [voiceFilled, setVoiceFilled] = useState<Set<VoiceField>>(new Set())
+  // Quanto a última tentativa da voz somou em cada linha: "Entender de novo" tira isso antes de pôr a nova.
+  const voiceAdded = useRef<VoiceAdded>({})
+  // Muda em "Zerar": o card da voz começa do zero (some o áudio guardado).
+  const [voiceKey, setVoiceKey] = useState(0)
   const fromVoice = (f: VoiceField) => (voiceFilled.has(f) ? " ring-2 ring-sky-500/70" : "")
   const touchedField = (f: VoiceField) =>
     voiceFilled.has(f) &&
@@ -310,6 +315,8 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     setOtherChange(false)
     setOtherText("")
     setVoiceFilled(new Set())
+    voiceAdded.current = {}
+    setVoiceKey((k) => k + 1)
     setError(null)
   }
 
@@ -377,47 +384,40 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
   }
 
   // Pedido por voz: itens entram sempre (somando em linhas iguais); campos só se ainda estão vazios.
-  const applyVoice = (r: VoiceResult): { addressApplied: boolean } => {
-    for (const item of r.items) {
-      dispatch({ type: "addLine", productId: item.productId, quantity: item.quantity, extraIds: item.extraIds, removals: item.removals })
-    }
-    const patch: Partial<FormState> = {}
-    const filled = new Set<VoiceField>()
-    if (r.customerName && !state.customerName.trim()) {
-      patch.customerName = r.customerName
-      filled.add("customerName")
-    }
-    if (r.phone && !state.customerPhone.trim()) {
-      patch.customerPhone = r.phone
-      filled.add("customerPhone")
-    }
-    const addressEmpty = !state.addressText.trim()
-    let addressApplied = false
-    if (r.pickup && addressEmpty && !state.pickup) patch.pickup = true
-    if (!r.pickup && r.address && addressEmpty && !state.pickup) {
-      patch.addressText = r.address.number ? `${r.address.street}, ${r.address.number}` : r.address.street
-      patch.place = null
-      patch.neighborhood = r.address.neighborhood
-      filled.add("address")
-      addressApplied = true
-    }
-    const note = [r.note, r.address?.reference ? `Ref.: ${r.address.reference}` : null].filter(Boolean).join(". ")
-    if (note && !state.note.trim()) {
-      patch.note = note
-      filled.add("note")
-    }
-    if (r.paymentMethod && !state.paymentMethod) {
-      patch.paymentMethod = r.paymentMethod
-      patch.changeFor = r.changeFor
-      patch.paid = r.paid
-      filled.add("payment")
-      const other = r.changeFor !== null && !CHANGE_OPTIONS.includes(r.changeFor)
+  // "replace" (Entender de novo): antes desfaz o que a tentativa anterior pôs.
+  const applyVoice = (r: VoiceResult, mode: "add" | "replace"): { addressApplied: boolean } => {
+    const base = mode === "replace" ? undoVoiceAttempt(state, voiceAdded.current, voiceFilled) : state
+    const out = applyVoiceResult(base, r, { locked })
+    dispatch({ type: "set", patch: out.state })
+    voiceAdded.current = out.added
+    if (out.filled.includes("payment") || (mode === "replace" && voiceFilled.has("payment"))) {
+      const other = out.state.changeFor !== null && !CHANGE_OPTIONS.includes(out.state.changeFor)
       setOtherChange(other)
-      setOtherText(other && r.changeFor ? String(r.changeFor).replace(".", ",") : "")
+      setOtherText(other && out.state.changeFor ? String(out.state.changeFor).replace(".", ",") : "")
     }
-    if (!locked && Object.keys(patch).length > 0) dispatch({ type: "set", patch })
-    setVoiceFilled(filled)
-    return { addressApplied: addressApplied && !locked }
+    setVoiceFilled(new Set(out.filled))
+    return { addressApplied: out.addressApplied }
+  }
+  // − / + / lixeira no card da voz: mexem na linha e na conta do que a voz pôs.
+  const voiceLineQty = (line: { key: string; productId: number; extraIds: number[]; removals: string[] }, delta: 1 | -1) => {
+    if (delta > 0) dispatch({ type: "addLine", productId: line.productId, quantity: 1, extraIds: line.extraIds, removals: line.removals })
+    else dispatch({ type: "lineQty", key: line.key, delta })
+    voiceAdded.current = bumpAdded(voiceAdded.current, line.key, delta)
+  }
+  const voiceLineRemove = (key: string) => {
+    dispatch({ type: "removeLine", key })
+    voiceAdded.current = bumpAdded(voiceAdded.current, key, -(voiceAdded.current[key] ?? 0))
+  }
+  // Sabor escolhido no card (sugestão, busca ou falado): entra na conta da tentativa.
+  const voiceAddItem = (productId: number, quantity: number): string => {
+    dispatch({ type: "addLine", productId, quantity, extraIds: [], removals: [] })
+    const key = lineKey(productId, [])
+    voiceAdded.current = bumpAdded(voiceAdded.current, key, quantity)
+    return key
+  }
+  const voiceUndoItem = (key: string, quantity: number) => {
+    dispatch({ type: "set", patch: { lines: undoVoiceAttempt(state, { [key]: quantity }, []).lines } })
+    voiceAdded.current = bumpAdded(voiceAdded.current, key, -quantity)
   }
   const onVoicePlace = (place: ParsedAddress, text: string) =>
     dispatch({ type: "set", patch: { addressText: text, place: { ...place, formattedAddress: text }, neighborhood: "" } })
@@ -510,9 +510,15 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
 
         {!locked && !closed && (
           <VoiceOrder
+            key={voiceKey}
             enabled={voiceEnabled}
+            products={catalog.products}
+            lines={state.lines}
             onApply={applyVoice}
-            onAddItem={(productId, quantity) => dispatch({ type: "addLine", productId, quantity, extraIds: [], removals: [] })}
+            onLineQty={voiceLineQty}
+            onLineRemove={voiceLineRemove}
+            onAddItem={voiceAddItem}
+            onUndoItem={voiceUndoItem}
             onUsePlace={onVoicePlace}
           />
         )}
@@ -639,7 +645,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
 
         <section className="flex flex-col gap-2">
           <h2 className={sectionTitle}>Entrega</h2>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid grid-cols-2 gap-2 rounded-xl${fromVoice("pickup")}`}>
             {[
               { pickup: false, label: "Entregar" },
               { pickup: true, label: "Retirada no balcão" },
@@ -647,7 +653,10 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
               <button
                 key={m.label}
                 type="button"
-                onClick={() => dispatch({ type: "set", patch: { pickup: m.pickup } })}
+                onClick={() => {
+                  touchedField("pickup")
+                  dispatch({ type: "set", patch: { pickup: m.pickup } })
+                }}
                 aria-pressed={state.pickup === m.pickup}
                 disabled={locked}
                 className={`min-h-[52px] rounded-xl border-2 px-2 text-[16px] font-bold disabled:opacity-60 ${choice(state.pickup === m.pickup)}`}
