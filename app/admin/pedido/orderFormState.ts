@@ -35,6 +35,7 @@ export type KnownCustomer = {
 export type FormAction =
   | { type: "bump"; productId: number; delta: 1 | -1 }
   | { type: "lineQty"; key: string; delta: 1 | -1 }
+  | { type: "removeLine"; key: string }
   | { type: "toggleExtra"; key: string; extraId: number }
   | { type: "setRemovals"; key: string; removals: string[] }
   | { type: "addLine"; productId: number; quantity: number; extraIds: number[]; removals: string[] }
@@ -118,6 +119,8 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       const line = state.lines.find((l) => l.key === action.key)
       return line ? { ...state, lines: addTo(state.lines, line, action.delta) } : state
     }
+    case "removeLine":
+      return { ...state, lines: state.lines.filter((l) => l.key !== action.key) }
     case "toggleExtra":
       return { ...state, lines: toggleExtra(state.lines, action.key, action.extraId) }
     case "setRemovals":

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 import { loadCatalog } from "@/lib/catalog"
 import { understandOrder, VoiceUpstreamError } from "./gemini"
 import { takeVoiceSlot } from "./rateLimit"
-import { validateVoiceOrder, VoiceOutputError } from "./validate"
+import type { VoiceMode } from "./prompt"
+import { itemOnly, validateVoiceOrder, VoiceOutputError } from "./validate"
 
 const MAX_BYTES = 2 * 1024 * 1024
 
@@ -10,7 +11,8 @@ const fail = (status: number, code: string, error: string, detail?: string) =>
   NextResponse.json({ code, error, ...(detail ? { detail } : {}) }, { status })
 
 /**
- * Áudio enviado (campo "audio") → pedido conferido contra o cardápio. Não grava nada e não guarda o
+ * Áudio enviado (campo "audio") → pedido conferido contra o cardápio. Campo "mode" = "item": o áudio
+ * é só um sabor ("Falar o sabor" no card) e a resposta traz só itens. Não grava nada e não guarda o
  * áudio. `showDetail` (só no diagnóstico) inclui a resposta do Google nos erros, sem a chave.
  */
 export async function handleVoiceUpload(req: Request, rateKey: string, opts: { showDetail?: boolean } = {}): Promise<NextResponse> {
@@ -18,9 +20,12 @@ export async function handleVoiceUpload(req: Request, rateKey: string, opts: { s
   if (!apiKey) return fail(503, "disabled", "Voz desligada: falta a chave do Gemini.")
 
   let file: File | null = null
+  let mode: VoiceMode = "order"
   try {
-    const value = (await req.formData()).get("audio")
+    const form = await req.formData()
+    const value = form.get("audio")
     file = value instanceof File ? value : null
+    if (form.get("mode") === "item") mode = "item"
   } catch {
     file = null
   }
@@ -33,9 +38,10 @@ export async function handleVoiceUpload(req: Request, rateKey: string, opts: { s
   try {
     const catalog = await loadCatalog()
     const audio = Buffer.from(await file.arrayBuffer())
-    const { raw, usage } = await understandOrder(audio, mimeType, catalog, apiKey)
-    console.info("voice-order", { who: rateKey, bytes: file.size, ...usage })
-    const result = validateVoiceOrder(raw, catalog)
+    const { raw, usage } = await understandOrder(audio, mimeType, catalog, apiKey, mode)
+    console.info("voice-order", { who: rateKey, bytes: file.size, mode, ...usage })
+    const checked = validateVoiceOrder(raw, catalog)
+    const result = mode === "item" ? itemOnly(checked) : checked
     if (!result.transcript && result.items.length === 0) return fail(422, "silence", "Não ouvi nada. Grave de novo, mais perto do celular.")
     return NextResponse.json({ result, ...(opts.showDetail ? { usage } : {}) })
   } catch (e) {

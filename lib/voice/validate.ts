@@ -171,3 +171,20 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog): VoiceResult 
     transcript: text(raw.transcript),
   }
 }
+
+/** "Falar o sabor": só os itens e o que não temos. Endereço, pagamento e nome não valem aqui. */
+export function itemOnly(r: VoiceResult): VoiceResult {
+  return {
+    items: r.items,
+    problems: r.problems.filter((p) => p.kind === "unknownItem" || p.kind === "badQuantity" || p.kind === "unknownExtra" || p.kind === "noItems"),
+    customerName: null,
+    phone: null,
+    pickup: false,
+    address: null,
+    paymentMethod: null,
+    changeFor: null,
+    paid: false,
+    note: null,
+    transcript: r.transcript,
+  }
+}

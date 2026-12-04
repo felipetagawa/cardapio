@@ -91,3 +91,28 @@ test("limite por aparelho: a 31ª em 10 min recebe 429", async () => {
   const res = await POST(audioRequest())
   expect([res.status, (await res.json()).code]).toEqual([429, "rate_limited"])
 })
+
+test("mode=item (Falar o sabor): prompt de um sabor e só itens na resposta", async () => {
+  const calabresa = await prisma.product.findFirstOrThrow({ where: { name: { contains: "Calabresa" } } })
+  understandOrder.mockResolvedValue({
+    raw: {
+      transcript: "calabresa",
+      items: [{ productId: calabresa.id, quantity: 1, extraIds: [], removals: [], heard: "calabresa" }],
+      unknown: [],
+      pickup: false, paymentMethod: "NENHUM", paid: false,
+    },
+    usage,
+  })
+  const req = audioRequest()
+  const form = await req.formData()
+  form.append("mode", "item")
+  const res = await POST(new Request("http://localhost/api/admin/voice-order", { method: "POST", body: form }))
+  expect(res.status).toBe(200)
+  const { result } = await res.json()
+  expect(result.items[0]).toMatchObject({ productId: calabresa.id })
+  expect(result.problems).toEqual([])
+  expect(understandOrder.mock.calls[0][4]).toBe("item")
+  // Sem o campo, continua o pedido inteiro.
+  await POST(audioRequest())
+  expect(understandOrder.mock.calls[1][4]).toBe("order")
+})

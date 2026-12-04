@@ -30,3 +30,17 @@ test("modelo: o padrão, ou o de GEMINI_VOICE_MODEL", () => {
   vi.stubEnv("GEMINI_VOICE_MODEL", " gemini-3.6-flash ")
   expect(voiceModel()).toBe("gemini-3.6-flash")
 })
+
+test("quantidade: 'um/uma' é 1 e tamanho não é quantidade", () => {
+  const prompt = buildVoicePrompt({ products: [], extras: [] })
+  expect(prompt).toMatch(/'um' ou 'uma' = 1/)
+  expect(prompt).toMatch(/tamanho, não quantidade/)
+})
+
+test("modo de um sabor: pede só o sabor, sem endereço nem pagamento", () => {
+  const prompt = buildVoicePrompt({ products: [{ id: 7, name: "Calabresa" } as never], extras: [] }, "item")
+  expect(prompt).toMatch(/UM sabor/)
+  expect(prompt).not.toMatch(/PRIMEIRO escute/)
+  expect(prompt).toContain('"nome":"Calabresa"')
+  expect(buildVoicePrompt({ products: [], extras: [] }, "order")).toBe(buildVoicePrompt({ products: [], extras: [] }))
+})

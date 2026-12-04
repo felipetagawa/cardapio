@@ -1,6 +1,6 @@
 import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai"
 import type { Catalog } from "@/lib/catalog"
-import { buildVoicePrompt } from "./prompt"
+import { buildVoicePrompt, type VoiceMode } from "./prompt"
 import { VOICE_JSON_SCHEMA } from "./schema"
 import { parseModelJson, VoiceOutputError } from "./validate"
 
@@ -74,6 +74,7 @@ export async function understandOrder(
   mimeType: string,
   catalog: Catalog,
   apiKey: string,
+  mode: VoiceMode = "order",
 ): Promise<{ raw: unknown; usage: VoiceUsage }> {
   const ai = new GoogleGenAI({ apiKey })
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -83,7 +84,7 @@ export async function understandOrder(
       contents: [
         {
           role: "user",
-          parts: [{ inlineData: { mimeType, data: audio.toString("base64") } }, { text: buildVoicePrompt(catalog) }],
+          parts: [{ inlineData: { mimeType, data: audio.toString("base64") } }, { text: buildVoicePrompt(catalog, mode) }],
         },
       ],
       config: {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { closestProducts } from "@/lib/voice/fuzzy"
 import { buildVoicePrompt } from "@/lib/voice/prompt"
-import { parseModelJson, validateVoiceOrder, VoiceOutputError } from "@/lib/voice/validate"
+import { itemOnly, parseModelJson, validateVoiceOrder, VoiceOutputError } from "@/lib/voice/validate"
 import { voiceCatalog as catalog } from "../fixtures/voiceCatalog"
 
 const base = {
@@ -126,5 +126,28 @@ describe("parecença e instrução", () => {
     const menu = JSON.parse(prompt.slice(prompt.indexOf("CARDAPIO = ") + 11))
     expect(menu.produtos.find((p: { id: number }) => p.id === 30)).toMatchObject({ nome: "Especial Pizza", ingredientes: ["Presunto", "Mussarela", "Tomate", "Orégano"] })
     expect(menu.acrescimos).toHaveLength(2)
+  })
+})
+
+describe("itemOnly (Falar o sabor)", () => {
+  test("deixa só os itens e o que não temos; endereço, pagamento e nome saem", () => {
+    const r = itemOnly(
+      validateVoiceOrder(
+        {
+          transcript: "calabresa",
+          items: [{ productId: 22, quantity: 1, extraIds: [], removals: [], heard: "calabresa" }],
+          unknown: [{ heard: "camarão", quantity: 1, reason: "não existe" }],
+          pickup: false,
+          paymentMethod: "NENHUM",
+          paid: false,
+          customerName: "Maria",
+          note: "x",
+        },
+        catalog
+      )
+    )
+    expect(r.items).toHaveLength(1)
+    expect(r.problems.map((p) => p.kind)).toEqual(["unknownItem"])
+    expect(r).toMatchObject({ customerName: null, phone: null, address: null, paymentMethod: null, note: null, pickup: false, transcript: "calabresa" })
   })
 })
