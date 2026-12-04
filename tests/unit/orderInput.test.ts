@@ -20,3 +20,9 @@ test("remoções: limpa e guarda; sem o campo, lista vazia; formato errado é re
   expect(parseOrderInput(ok).items[0].removals).toEqual([])
   expect(() => parseOrderInput({ ...ok, items: [{ productId: 1, quantity: 1, extraIds: [], removals: "tomate" }] })).toThrow("Ingrediente para tirar inválido")
 })
+test("taxa: sim/não do painel; sem o campo (ou lixo) fica sem escolha", () => {
+  expect(parseOrderInput({ ...ok, chargeDelivery: true }).chargeDelivery).toBe(true)
+  expect(parseOrderInput({ ...ok, chargeDelivery: false }).chargeDelivery).toBe(false)
+  expect(parseOrderInput(ok).chargeDelivery).toBeUndefined()
+  expect(parseOrderInput({ ...ok, chargeDelivery: "sim" }).chargeDelivery).toBeUndefined()
+})

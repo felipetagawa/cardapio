@@ -19,6 +19,11 @@ test("loja aberta: preço do cadastro e número curto", async () => {
   expect(res.status).toBe(201)
   expect(await res.json()).toMatchObject({ number: 1, total: 22, deliveryFee: 5 })
 })
+test("link do cliente não escolhe a taxa: mandar chargeDelivery não tira os R$ 5", async () => {
+  await setStoreOpen(true)
+  const res = await post(await body({ chargeDelivery: false }))
+  expect(await res.json()).toMatchObject({ total: 22, deliveryFee: 5 })
+})
 test("sem nome é recusado", async () => {
   await setStoreOpen(true)
   expect((await post(await body({ customerName: "" }))).status).toBe(400)

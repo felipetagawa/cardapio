@@ -5,18 +5,21 @@ export type PricedLine = { unitPrice: number; extrasPrice: number; quantity: num
 
 const toCents = (value: number) => Math.round(value * 100)
 
+/**
+ * `chargeDelivery`: a taxa escolhida no painel (ligada = R$ 5, desligada = sem taxa). Sem escolha
+ * (link do cliente), vale a regra automática: R$ 5 abaixo de R$ 30. Retirada nunca tem taxa.
+ */
 export function priceOrder(
   lines: PricedLine[],
-  pickup: boolean
+  pickup: boolean,
+  chargeDelivery?: boolean
 ): { subtotal: number; deliveryFee: number; total: number } {
   const subtotalCents = lines.reduce(
     (sum, line) => sum + (toCents(line.unitPrice) + toCents(line.extrasPrice)) * line.quantity,
     0
   )
-  const deliveryCents =
-    pickup || subtotalCents === 0 || subtotalCents >= toCents(FREE_DELIVERY_FROM)
-      ? 0
-      : toCents(DELIVERY_FEE)
+  const charge = chargeDelivery ?? subtotalCents < toCents(FREE_DELIVERY_FROM)
+  const deliveryCents = pickup || subtotalCents === 0 || !charge ? 0 : toCents(DELIVERY_FEE)
   return {
     subtotal: subtotalCents / 100,
     deliveryFee: deliveryCents / 100,

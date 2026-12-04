@@ -167,6 +167,7 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: City
         quantity: i.quantity,
       })),
       pickup,
+      false, // pedido do painel: a taxa começa desligada
     ).total
     if (paymentMethod === "DINHEIRO" && change >= total) changeFor = change
     else problems.push({ kind: "badChange" })

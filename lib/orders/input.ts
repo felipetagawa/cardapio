@@ -73,5 +73,6 @@ export function parseOrderInput(body: unknown): OrderInput {
     changeFor: changeFor !== null && changeFor > 0 ? changeFor : null,
     paid: b.paid === true,
     items,
+    chargeDelivery: typeof b.chargeDelivery === "boolean" ? b.chargeDelivery : undefined,
   }
 }

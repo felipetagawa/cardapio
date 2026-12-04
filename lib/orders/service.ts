@@ -74,14 +74,15 @@ async function resolveItems(tx: Tx, input: OrderInput): Promise<ResolvedItem[]> 
   })
 }
 
-function priceItems(items: ResolvedItem[], pickup: boolean) {
+function priceItems(items: ResolvedItem[], pickup: boolean, chargeDelivery: boolean | undefined) {
   return priceOrder(
     items.map((i) => ({
       unitPrice: i.unitPrice,
       extrasPrice: i.extras.reduce((s, e) => s + e.price, 0),
       quantity: i.quantity,
     })),
-    pickup
+    pickup,
+    chargeDelivery
   )
 }
 
@@ -142,7 +143,7 @@ export async function createOrder(
     try {
       return await prisma.$transaction(async (tx) => {
         const items = await resolveItems(tx, input)
-        const prices = priceItems(items, input.pickup)
+        const prices = priceItems(items, input.pickup, input.chargeDelivery)
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${day}))`
         const max = await tx.order.aggregate({ where: { businessDay: day }, _max: { number: true } })
         const stage: Stage = isComplete({ itemCount: items.length, pickup: input.pickup, address: input.address })
@@ -186,7 +187,7 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
   return prisma.$transaction(async (tx) => {
     const before = await loadRow(tx, id)
     const items = await resolveItems(tx, input)
-    const prices = priceItems(items, input.pickup)
+    const prices = priceItems(items, input.pickup, input.chargeDelivery)
     const diff = describeChanges(snapshotOfRow(before), snapshotOfResolved(items, input.address, input.note))
     const prev = before.stage as Stage
 

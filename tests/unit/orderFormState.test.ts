@@ -10,7 +10,7 @@ const catalog = {
   ],
   extras: [{ id: 9, name: "Bacon", price: 4 }],
 }
-const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false }
+const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false, chargeDelivery: false }
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
 
 test("dois toques na mesma casa = 2 unidades", () => {
@@ -22,7 +22,7 @@ test("turbinar separa uma unidade e desfazer junta de novo", () => {
   expect(formReducer(s, { type: "toggleExtra", key: "1:9", extraId: 9 }).lines).toEqual([{ key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
 })
 test("sem endereço: guardar como rascunho", () => {
-  expect(formStatus(run({ type: "bump", productId: 1, delta: 1 }), catalog, null)).toMatchObject({ missing: ["endereço"], label: "Guardar como rascunho", subtotal: 17, deliveryFee: 5, total: 22 })
+  expect(formStatus(run({ type: "bump", productId: 1, delta: 1 }), catalog, null)).toMatchObject({ missing: ["endereço"], label: "Guardar como rascunho", subtotal: 17, deliveryFee: 0, total: 17 })
 })
 test("completo e acima de 30: mandar pra fila, sem taxa", () => {
   const s = formReducer(run({ type: "bump", productId: 1, delta: 1 }, { type: "bump", productId: 1, delta: 1 }), { type: "set", patch: { addressText: "Rua A, 10" } })
@@ -170,4 +170,21 @@ test("pedido por voz: addLine soma numa linha igual e cria a diferente", () => {
     { key: "1:", productId: 1, quantity: 3, extraIds: [], removals: [] },
     { key: "1::tomate", productId: 1, quantity: 1, extraIds: [], removals: ["tomate"] },
   ])
+})
+
+test("taxa de entrega: desligada por padrão, liga no botão, some na retirada e vai para o servidor", () => {
+  const s = run({ type: "bump", productId: 1, delta: 1 })
+  expect(formStatus(s, catalog, null)).toMatchObject({ subtotal: 17, deliveryFee: 0, total: 17 })
+  const on = formReducer(s, { type: "set", patch: { chargeDelivery: true } })
+  expect(formStatus(on, catalog, null)).toMatchObject({ deliveryFee: 5, total: 22 })
+  expect(toOrderInput(on).chargeDelivery).toBe(true)
+  expect(formStatus({ ...on, pickup: true }, catalog, null)).toMatchObject({ deliveryFee: 0, total: 17 })
+  expect(toOrderInput(s).chargeDelivery).toBe(false)
+})
+test("editar: o botão da taxa começa como o pedido estava (link com taxa = ligado)", () => {
+  const base = { id: 9, number: 5, stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z", customerName: "Bia", customerPhone: null, pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false, subtotal: 17, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null, items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 }] }
+  const withFee = fromQueueOrder({ ...base, deliveryFee: 5 } as unknown as QueueOrder)
+  expect(withFee.chargeDelivery).toBe(true)
+  expect(formStatus(withFee, catalog, null).total).toBe(22)
+  expect(fromQueueOrder({ ...base, deliveryFee: 0, total: 17 } as unknown as QueueOrder).chargeDelivery).toBe(false)
 })

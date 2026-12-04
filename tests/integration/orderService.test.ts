@@ -35,6 +35,17 @@ describe("createOrder", () => {
   test("preço vem do cadastro: calabresa 15 + entrega 5", async () => {
     expect(await createOrder(await input(), { source: "WEB", now })).toMatchObject({ subtotal: 15, deliveryFee: 5, total: 20 })
   })
+  test("painel escolhe a taxa: desligada sem taxa, ligada R$ 5 (mesmo acima de R$ 30)", async () => {
+    expect(await createOrder(await input({ chargeDelivery: false }), { source: "PANEL", now })).toMatchObject({ subtotal: 15, deliveryFee: 0, total: 15 })
+    const big = await input({ chargeDelivery: true, items: [{ productId: await pid("Calabresa"), quantity: 2, extraIds: [] }] })
+    expect(await createOrder(big, { source: "PANEL", now })).toMatchObject({ subtotal: 30, deliveryFee: 5, total: 35 })
+  })
+  test("editar com a taxa desligada tira a taxa; sem dizer nada, segue a regra de antes", async () => {
+    const o = await createOrder(await input(), { source: "WEB", now })
+    expect(o.deliveryFee).toBe(5)
+    expect(await updateOrder(o.id, await input({ chargeDelivery: false }), { now })).toMatchObject({ deliveryFee: 0, total: 15 })
+    expect(await updateOrder(o.id, await input(), { now })).toMatchObject({ deliveryFee: 5, total: 20 })
+  })
   test("sem endereço vira rascunho", async () => {
     expect((await createOrder(await input({ address: null, lat: null, lng: null }), { source: "PANEL", now })).stage).toBe("DRAFT")
   })

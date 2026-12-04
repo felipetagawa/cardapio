@@ -22,6 +22,8 @@ export type OrderInput = {
   changeFor: number | null
   paid: boolean
   items: { productId: number; quantity: number; extraIds: number[]; removals?: string[] }[]
+  /** Taxa de entrega escolhida no painel. Sem o campo (link do cliente): regra automática. */
+  chargeDelivery?: boolean
 }
 
 export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "reprint" | "togglePaid"

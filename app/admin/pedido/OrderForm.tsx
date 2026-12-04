@@ -7,6 +7,7 @@ import { ArrowLeft, Lock, MapPin, X } from "lucide-react"
 import AddressAutocomplete from "@/app/components/AddressAutocomplete"
 import type { Catalog } from "@/lib/catalog"
 import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
+import { DELIVERY_FEE, FREE_DELIVERY_FROM } from "@/lib/domain/pricing"
 import { matchesQuery } from "@/lib/domain/search"
 import { ACTIVE_STAGES, type Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
@@ -448,13 +449,8 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
   const paymentText = state.paymentMethod
     ? paymentLabel(state.paymentMethod) + (state.paymentMethod === "PIX" && state.paid ? " (pago)" : "")
     : "pagamento depois"
-  const feeText = state.pickup
-    ? "Retirada no balcão: sem taxa"
-    : status.subtotal === 0
-      ? ""
-      : status.deliveryFee > 0
-        ? `Entrega ${formatBRL(status.deliveryFee)} (pedido abaixo de R$ 30)`
-        : "Entrega grátis (a partir de R$ 30)"
+  // Taxa de entrega: só no botão (nunca liga sozinha). Abaixo de R$ 30 aparece só a dica.
+  const feeHint = !state.chargeDelivery && status.subtotal > 0 && status.subtotal < FREE_DELIVERY_FROM ? `abaixo de ${formatBRL(FREE_DELIVERY_FROM)}` : null
   const changeHint =
     state.paymentMethod !== "DINHEIRO"
       ? null
@@ -820,7 +816,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
       </main>
 
       {/* Espaço para o fim do formulário não ficar atrás do rodapé (e do teclado, quando aberto). */}
-      <div aria-hidden="true" className="shrink-0" style={{ height: keyboard > 0 ? keyboard + 140 : 176 }} />
+      <div aria-hidden="true" className="shrink-0" style={{ height: keyboard > 0 ? keyboard + 140 : 210 }} />
 
       <div
         ref={footerRef}
@@ -843,10 +839,34 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
               <span className="text-[15px] text-stone-300">
                 {itemCount} {itemCount === 1 ? "item" : "itens"} · {paymentText}
               </span>
-              {feeText && keyboard === 0 && <span className="text-[13px] text-stone-400">{feeText}</span>}
+              {state.pickup && keyboard === 0 && <span className="text-[13px] text-stone-400">Retirada no balcão: sem taxa</span>}
             </div>
             <span className="text-[24px] font-extrabold leading-none tabular-nums">{formatBRL(status.total)}</span>
           </div>
+          {!state.pickup && keyboard === 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "set", patch: { chargeDelivery: !state.chargeDelivery } })}
+                aria-pressed={state.chargeDelivery}
+                disabled={locked}
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-3 text-[15px] font-bold disabled:opacity-60 ${
+                  state.chargeDelivery ? "border-sky-400 bg-sky-950 text-sky-100" : "border-stone-700 text-stone-300"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-5 items-center justify-center rounded border-2 text-[13px] leading-none ${
+                    state.chargeDelivery ? "border-sky-300 bg-sky-400 text-sky-950" : "border-stone-500"
+                  }`}
+                >
+                  {state.chargeDelivery ? "✓" : ""}
+                </span>
+                Taxa de entrega {formatBRL(DELIVERY_FEE)}
+              </button>
+              {feeHint && <span className="text-[13px] text-amber-300">{feeHint}</span>}
+            </div>
+          )}
           <button
             type="button"
             onClick={save}

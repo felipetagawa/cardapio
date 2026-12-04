@@ -23,6 +23,8 @@ function webOrderInput(parsed: OrderInput): OrderInput {
     paid: false,
     note: null,
     changeFor: parsed.paymentMethod === "DINHEIRO" ? parsed.changeFor : null,
+    // O cliente vê o preço antes de pedir: a taxa segue a regra automática, nunca a escolha dele.
+    chargeDelivery: undefined,
   }
   if (!input.customerName) throw new ValidationError("Informe seu nome")
   if (input.items.length === 0) throw new ValidationError("Escolha pelo menos um item")

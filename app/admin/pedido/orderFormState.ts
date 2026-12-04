@@ -20,6 +20,8 @@ export type FormState = {
   paymentMethod: PaymentMethod | null
   changeFor: number | null
   paid: boolean
+  /** Taxa de entrega de R$ 5, escolhida no botão (desligada por padrão). */
+  chargeDelivery: boolean
 }
 
 export type KnownCustomer = {
@@ -56,6 +58,7 @@ export const EMPTY_FORM: FormState = {
   paymentMethod: null,
   changeFor: null,
   paid: false,
+  chargeDelivery: false,
 }
 
 // Produto + acréscimos + o que foi tirado. Sem remoções a chave é a mesma de antes.
@@ -198,7 +201,7 @@ export function formStatus(
     )
     return [{ unitPrice: product.price, extrasPrice, quantity: line.quantity }]
   })
-  const { subtotal, deliveryFee, total } = priceOrder(priced, state.pickup)
+  const { subtotal, deliveryFee, total } = priceOrder(priced, state.pickup, state.chargeDelivery)
   const change = state.paymentMethod === "DINHEIRO" ? changeToBring(total, state.changeFor) : null
 
   const missing: Missing[] = []
@@ -246,6 +249,8 @@ export function fromQueueOrder(o: QueueOrder): FormState {
     paymentMethod: o.paymentMethod,
     changeFor: o.changeFor,
     paid: o.paid,
+    // Pedido que já tinha taxa (do link, ou de antes desta mudança) abre com o botão ligado.
+    chargeDelivery: o.deliveryFee > 0,
   }
 }
 
@@ -267,5 +272,6 @@ export function toOrderInput(state: FormState): OrderInput {
     changeFor: state.paymentMethod === "DINHEIRO" ? state.changeFor : null,
     paid: state.paid,
     items: state.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds, removals: l.removals })),
+    chargeDelivery: state.chargeDelivery,
   }
 }
