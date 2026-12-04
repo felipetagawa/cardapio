@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, Check, Loader2, MapPin, Mic, MicOff, Minus, Plus, RotateCcw, Search, Square, Trash2, X } from "lucide-react"
+import { AlertTriangle, Check, ImageIcon, Loader2, MapPin, Mic, MicOff, Minus, Plus, RotateCcw, Search, Square, Trash2, X } from "lucide-react"
 import { matchesQuery } from "@/lib/domain/search"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
 import { findVoiceAddress, placeFromOption, streetCore, voicePlaceText, type AddressOption, type VoiceAddressMatch } from "@/lib/maps/voiceAddress"
@@ -9,6 +9,7 @@ import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import { useMapsLoader } from "@/lib/maps/useMapsLoader"
 import type { StreetCheck, Suggestion, VoiceProblem, VoiceResult } from "@/lib/voice/validate"
 import type { FormLine } from "./orderFormState"
+import { limitPrints, shrinkPrint } from "./printImages"
 import { voiceCardLines, type VoiceCardLine } from "./voiceApply"
 
 const MAX_SECONDS = 60
@@ -38,8 +39,10 @@ type Props = {
 }
 
 type Phase = "idle" | "sending" | "done" | "error"
-/** Último áudio do pedido, só na memória da tela. `applied`: o resultado dele está no formulário. */
-type LastAudio = { blob: Blob; applied: boolean }
+/** De onde veio o pedido: áudio gravado ou prints (já reduzidos). */
+type OrderSource = { kind: "audio"; blob: Blob } | { kind: "print"; images: Blob[] }
+/** Último áudio ou prints do pedido, só na memória da tela. `applied`: o resultado está no formulário. */
+type LastInput = { source: OrderSource; applied: boolean }
 type Resolved = { key: string; name: string; quantity: number }
 type ItemNote = { message: string; suggestions: Suggestion[] }
 /** Rua ouvida × lista de ruas da cidade. `current` é a que está no campo agora. */
@@ -150,15 +153,28 @@ function useRecorder(maxSeconds: number, onBlob: (blob: Blob) => void, onFail: (
 /** Manda o áudio para a rota e devolve o que ela entendeu. Erro já vem com o texto para a tela. */
 async function postAudio(blob: Blob, mode: "order" | "item"): Promise<VoiceResult> {
   if (blob.size < MIN_BYTES) throw new Error("Não ouvi nada. Grave de novo, mais perto do celular.")
-  if (!navigator.onLine) throw new Error("Sem internet. Preencha à mão ou tente quando voltar.")
   const form = new FormData()
   const ext = blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "m4a"
   form.append("audio", blob, `pedido.${ext}`)
   if (mode === "item") form.append("mode", "item")
+  return postForm("/api/admin/voice-order", form)
+}
+
+/** Prints (já reduzidos) para a rota irmã; a resposta é igual à da voz. */
+function postPrints(images: Blob[]): Promise<VoiceResult> {
+  const form = new FormData()
+  images.forEach((img, i) => form.append("images", img, `print${i + 1}.${img.type === "image/png" ? "png" : "jpg"}`))
+  return postForm("/api/admin/print-order", form)
+}
+
+const postSource = (source: OrderSource) => (source.kind === "audio" ? postAudio(source.blob, "order") : postPrints(source.images))
+
+async function postForm(url: string, form: FormData): Promise<VoiceResult> {
+  if (!navigator.onLine) throw new Error("Sem internet. Preencha à mão ou tente quando voltar.")
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), 30_000)
   try {
-    const res = await fetch("/api/admin/voice-order", { method: "POST", body: form, signal: abort.signal })
+    const res = await fetch(url, { method: "POST", body: form, signal: abort.signal })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "A voz não funcionou agora. Preencha à mão.")
     return data.result as VoiceResult
@@ -190,7 +206,11 @@ export function VoiceOrder(props: Props) {
   const [street, setStreet] = useState<StreetState | null>(null)
   // Só a última conferência no mapa vale (trocar a rua no meio de uma conferência a descarta).
   const addressRun = useRef(0)
-  const [lastAudio, setLastAudio] = useState<LastAudio | null>(null)
+  const [lastInput, setLastInput] = useState<LastInput | null>(null)
+  const [sendingKind, setSendingKind] = useState<OrderSource["kind"]>("audio")
+  // Mais de 3 prints escolhidos: avisa que só os 3 primeiros foram lidos.
+  const [notice, setNotice] = useState<string | null>(null)
+  const filePicker = useRef<HTMLInputElement>(null)
   // Por aviso de "não temos" (índice em result.problems): o sabor que entrou, a busca, o áudio curto.
   const [resolved, setResolved] = useState<Map<number, Resolved>>(new Map())
   const [notes, setNotes] = useState<Map<number, ItemNote>>(new Map())
@@ -204,8 +224,10 @@ export function VoiceOrder(props: Props) {
   const main = useRecorder(
     MAX_SECONDS,
     (blob) => {
-      setLastAudio({ blob, applied: false })
-      void sendOrder(blob, "add")
+      const source: OrderSource = { kind: "audio", blob }
+      setLastInput({ source, applied: false })
+      setNotice(null)
+      void sendOrder(source, "add")
     },
     (message) => {
       setError(message)
@@ -230,20 +252,44 @@ export function VoiceOrder(props: Props) {
 
   function closeCard() {
     setPhase("idle")
-    setLastAudio(null)
+    setLastInput(null)
+    setNotice(null)
   }
 
-  async function sendOrder(blob: Blob, mode: "add" | "replace") {
+  // "Ler print": reduz as imagens aqui no celular e manda como um pedido, igual à voz.
+  async function readPrints(list: FileList | null) {
+    const files = Array.from(list ?? []).filter((f) => f.type.startsWith("image/") || f.type === "")
+    if (files.length === 0) return
+    const { use, dropped } = limitPrints(files)
+    setNotice(dropped > 0 ? `Escolheu ${files.length} prints: li só os ${use.length} primeiros.` : null)
     setError(null)
+    setSendingKind("print")
+    setPhase("sending")
+    let images: Blob[]
+    try {
+      images = await Promise.all(use.map(shrinkPrint))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não deu para abrir o print.")
+      setPhase("error")
+      return
+    }
+    const source: OrderSource = { kind: "print", images }
+    setLastInput({ source, applied: false })
+    void sendOrder(source, "add")
+  }
+
+  async function sendOrder(source: OrderSource, mode: "add" | "replace") {
+    setError(null)
+    setSendingKind(source.kind)
     setPhase("sending")
     try {
-      const r = await postAudio(blob, "order")
+      const r = await postSource(source)
       setResult(r)
       setResolved(new Map())
       setNotes(new Map())
       setSearchAt(null)
       setQuery("")
-      setLastAudio({ blob, applied: true })
+      setLastInput({ source, applied: true })
       setPhase("done")
       const { addressApplied } = live.current.onApply(r, mode)
       const a = r.address
@@ -264,7 +310,7 @@ export function VoiceOrder(props: Props) {
   }
 
   function retry() {
-    if (lastAudio) void sendOrder(lastAudio.blob, lastAudio.applied ? "replace" : "add")
+    if (lastInput) void sendOrder(lastInput.source, lastInput.applied ? "replace" : "add")
   }
 
   function resolve(index: number, productId: number, name: string, quantity: number) {
@@ -325,7 +371,7 @@ export function VoiceOrder(props: Props) {
   function pickStreet(name: string) {
     if (!street) return
     setStreet({ ...street, current: name })
-    live.current.onSetStreet(withNumber(name, street.number))
+    live.current.onSetStreet(name) // só a rua: o número continua no campo "Nº"
     void checkAddress(name, street.number)
   }
 
@@ -353,7 +399,7 @@ export function VoiceOrder(props: Props) {
   if (!enabled) {
     return (
       <div className="flex min-h-[56px] items-center gap-2.5 rounded-2xl border border-stone-800 px-4 text-[16px] font-semibold text-stone-500">
-        <MicOff size={20} aria-hidden="true" /> Voz desligada
+        <MicOff size={20} aria-hidden="true" /> Voz e print desligados
       </div>
     )
   }
@@ -384,23 +430,41 @@ export function VoiceOrder(props: Props) {
   if (phase === "sending") {
     return (
       <div className="flex min-h-[56px] items-center gap-2.5 rounded-2xl border border-stone-700 px-4 text-[17px] font-bold text-stone-200" role="status">
-        <Loader2 size={20} className="animate-spin" aria-hidden="true" /> Entendendo…
+        <Loader2 size={20} className="animate-spin" aria-hidden="true" /> {sendingKind === "print" ? "Lendo o print…" : "Entendendo…"}
       </div>
     )
   }
 
+  const topButton =
+    "flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-orange-500/70 px-2 text-[17px] font-extrabold text-orange-300 active:bg-orange-950 disabled:opacity-50"
   const button = (
-    <button
-      type="button"
-      onClick={() => {
-        setError(null)
-        void main.start()
-      }}
-      disabled={busy}
-      className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-orange-500/70 text-[18px] font-extrabold text-orange-300 active:bg-orange-950 disabled:opacity-50"
-    >
-      <Mic size={22} aria-hidden="true" /> {phase === "done" ? "Falar mais" : "Falar pedido"}
-    </button>
+    <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setError(null)
+          void main.start()
+        }}
+        disabled={busy}
+        className={topButton}
+      >
+        <Mic size={22} aria-hidden="true" /> {phase === "done" ? "Falar mais" : "Falar pedido"}
+      </button>
+      <button type="button" onClick={() => filePicker.current?.click()} disabled={busy} className={topButton}>
+        <ImageIcon size={22} aria-hidden="true" /> {phase === "done" ? "Ler mais print" : "Ler print"}
+      </button>
+      <input
+        ref={filePicker}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          void readPrints(e.target.files)
+          e.target.value = "" // escolher o mesmo print de novo também funciona
+        }}
+      />
+    </div>
   )
 
   const cardLines = result ? voiceCardLines(result.items) : []
@@ -417,7 +481,7 @@ export function VoiceOrder(props: Props) {
           .sort((a, b) => a.name.length - b.name.length)
           .slice(0, MAX_SEARCH_RESULTS)
 
-  const retryButton = lastAudio && lastAudio.blob.size >= MIN_BYTES && (
+  const retryButton = lastInput && (lastInput.source.kind === "print" || lastInput.source.blob.size >= MIN_BYTES) && (
     <button
       type="button"
       onClick={retry}
@@ -431,6 +495,7 @@ export function VoiceOrder(props: Props) {
   return (
     <div className="flex flex-col gap-2.5">
       {button}
+      {notice && <p className="px-1 text-[14px] font-semibold text-sky-300">{notice}</p>}
       {phase === "error" && error && (
         <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-700 bg-amber-950 px-3.5 py-3 text-[16px] font-semibold text-amber-100">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />

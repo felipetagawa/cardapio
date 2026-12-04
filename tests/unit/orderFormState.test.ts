@@ -1,6 +1,6 @@
-import { expect, test } from "vitest"
+import { describe, expect, test } from "vitest"
 import { formReducer, formStatus, toOrderInput, type FormState } from "@/app/admin/pedido/orderFormState"
-import { fromQueueOrder, keepPlaceForText, lineKey, phoneDigits, shouldLookupPhone } from "@/app/admin/pedido/orderFormState"
+import { fromQueueOrder, joinAddress, keepPlaceForText, lineKey, phoneDigits, shouldLookupPhone, splitAddress, placeFields } from "@/app/admin/pedido/orderFormState"
 import type { QueueOrder } from "@/lib/orders/types"
 
 const catalog = {
@@ -10,7 +10,7 @@ const catalog = {
   ],
   extras: [{ id: 9, name: "Bacon", price: 4 }],
 }
-const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false, chargeDelivery: false }
+const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", addressNumber: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false, chargeDelivery: false }
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
 
 test("dois toques na mesma casa = 2 unidades", () => {
@@ -78,9 +78,9 @@ test("retirada não manda endereço", () => {
 })
 test("usar cliente conhecido preenche endereço, ponto e nome vazio", () => {
   const s = formReducer({ ...empty, pickup: true }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05, lng: -49.68, inCity: true } })
-  expect(s).toMatchObject({ customerName: "Ana", pickup: false, addressText: "Rua A, 10", place: { formattedAddress: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05 } })
+  expect(s).toMatchObject({ customerName: "Ana", pickup: false, addressText: "Rua A", addressNumber: "10", place: { formattedAddress: "Rua A, 10", neighborhood: "Vila Nova", lat: -21.05 } })
   const named = formReducer({ ...empty, customerName: "Aninha" }, { type: "useCustomer", customer: { name: "Ana", address: "Rua A, 10", neighborhood: null, lat: null, lng: null, inCity: false } })
-  expect(named).toMatchObject({ customerName: "Aninha", addressText: "Rua A, 10", place: null })
+  expect(named).toMatchObject({ customerName: "Aninha", addressText: "Rua A", addressNumber: "10", place: null })
 })
 test("digitar no endereço depois da sugestão: só a rua sem número aceita o número digitado", () => {
   const street = { formattedAddress: "Rua B", neighborhood: null, lat: 1, lng: 2, inCity: true, route: "Rua B", streetNumber: null }
@@ -105,7 +105,7 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
   } as unknown as QueueOrder
   const s = fromQueueOrder(order)
   expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9], removals: [] }, { key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
-  expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A, 10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
+  expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A", addressNumber: "10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
   expect(toOrderInput(s)).toMatchObject({ customerName: "Ana", address: "Rua A, 10", neighborhood: "Centro", lat: -21.05, addressInCity: true, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50 })
   expect(fromQueueOrder({ ...order, lat: null, lng: null, addressNeedsCheck: true }).place).toBeNull()
 })
@@ -187,4 +187,42 @@ test("editar: o botão da taxa começa como o pedido estava (link com taxa = lig
   expect(withFee.chargeDelivery).toBe(true)
   expect(formStatus(withFee, catalog, null).total).toBe(22)
   expect(fromQueueOrder({ ...base, deliveryFee: 0, total: 17 } as unknown as QueueOrder).chargeDelivery).toBe(false)
+})
+
+describe("número da casa em campo separado", () => {
+  test("separa pelo último ', número'", () => {
+    expect(splitAddress("Rua Sete de Setembro, 450")).toEqual({ street: "Rua Sete de Setembro", number: "450" })
+    expect(splitAddress("Rua 21 de Abril, 30")).toEqual({ street: "Rua 21 de Abril", number: "30" })
+    expect(splitAddress("Rua 21 de Abril")).toEqual({ street: "Rua 21 de Abril", number: "" })
+    expect(splitAddress("Rua A, 115A")).toEqual({ street: "Rua A", number: "115A" })
+    expect(splitAddress("Rua A, s/n")).toEqual({ street: "Rua A", number: "s/n" })
+    expect(splitAddress("Rua A, 10, fundos")).toEqual({ street: "Rua A, 10, fundos", number: "" })
+    expect(splitAddress("Rua A 115")).toEqual({ street: "Rua A 115", number: "" })
+    expect(splitAddress("  ")).toEqual({ street: "", number: "" })
+  })
+  test("junta como hoje: 'Rua X, 115'", () => {
+    expect(joinAddress("Rua X", "115")).toBe("Rua X, 115")
+    expect(joinAddress(" Rua X ", " ")).toBe("Rua X")
+    expect(joinAddress("", "115")).toBe("")
+    expect(joinAddress(splitAddress("Rua X, 7").street, splitAddress("Rua X, 7").number)).toBe("Rua X, 7")
+  })
+  test("ao salvar, rua e número vão juntos no mesmo campo de hoje", () => {
+    const s = formReducer(run({ type: "bump", productId: 1, delta: 1 }), { type: "set", patch: { addressText: "Rua A", addressNumber: "10" } })
+    expect(toOrderInput(s).address).toBe("Rua A, 10")
+    expect(toOrderInput({ ...s, addressNumber: "" }).address).toBe("Rua A")
+    expect(formStatus({ ...s, addressNumber: "" }, catalog, null).missing).toEqual([])
+    expect(formStatus({ ...s, addressText: "" }, catalog, null).missing).toEqual(["endereço"])
+  })
+  test("sugestão do Google: rua no Endereço, número no Nº; só a rua mantém o número digitado", () => {
+    const house = { formattedAddress: "R. Bahia, 88 - Centro, José Bonifácio - SP", neighborhood: "Centro", lat: 1, lng: 2, inCity: true, route: "Rua Bahia", streetNumber: "88" }
+    expect(placeFields(house, "")).toMatchObject({ addressText: "Rua Bahia", addressNumber: "88", place: { formattedAddress: "Rua Bahia, 88", lat: 1 } })
+    const street = { ...house, streetNumber: null }
+    expect(placeFields(street, "12")).toMatchObject({ addressText: "Rua Bahia", addressNumber: "12", place: { formattedAddress: "Rua Bahia, 12" } })
+    const rural = { ...house, route: null, streetNumber: null, formattedAddress: "Sítio Boa Vista" }
+    expect(placeFields(rural, "")).toMatchObject({ addressText: "Sítio Boa Vista", addressNumber: "" })
+  })
+  test("sugestão só da rua aceita o número digitado depois (ponto do mapa fica)", () => {
+    const street = { formattedAddress: "Rua B", neighborhood: "Centro", lat: 1, lng: 2, inCity: true, route: "Rua B", streetNumber: null }
+    expect(keepPlaceForText(street, joinAddress("Rua B", "20"))).toMatchObject({ formattedAddress: "Rua B, 20", lat: 1 })
+  })
 })

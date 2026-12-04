@@ -49,7 +49,9 @@ export function applyVoiceResult(state: FormState, r: VoiceResult, opts: { locke
     filled.push("pickup")
   }
   if (!r.pickup && r.address && addressEmpty && !state.pickup) {
-    patch.addressText = r.address.number ? `${r.address.street}, ${r.address.number}` : r.address.street
+    patch.addressText = r.address.street
+    // Número já digitado à mão fica.
+    if (!state.addressNumber.trim()) patch.addressNumber = r.address.number
     patch.place = null
     patch.neighborhood = r.address.neighborhood
     filled.push("address")
@@ -84,7 +86,7 @@ export function undoVoiceAttempt(state: FormState, added: VoiceAdded, filled: It
     if (f === "customerPhone") patch.customerPhone = ""
     if (f === "note") patch.note = ""
     if (f === "pickup") patch.pickup = false
-    if (f === "address") Object.assign(patch, { addressText: "", place: null, neighborhood: "" })
+    if (f === "address") Object.assign(patch, { addressText: "", addressNumber: "", place: null, neighborhood: "" })
     if (f === "payment") Object.assign(patch, { paymentMethod: null, changeFor: null, paid: false })
   }
   return { ...state, ...patch, lines }

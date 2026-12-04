@@ -12,7 +12,9 @@ export type FormState = {
   customerName: string
   customerPhone: string
   pickup: boolean
+  /** Rua (no painel o número fica em `addressNumber`; ao salvar vão juntos: "Rua X, 115"). */
   addressText: string
+  addressNumber: string
   place: ParsedAddress | null
   /** Bairro de um endereço sem ponto no mapa (o do ponto, quando há, vem em `place`). */
   neighborhood: string
@@ -52,6 +54,7 @@ export const EMPTY_FORM: FormState = {
   customerPhone: "",
   pickup: false,
   addressText: "",
+  addressNumber: "",
   place: null,
   neighborhood: "",
   note: "",
@@ -155,12 +158,45 @@ export function formReducer(state: FormState, action: FormAction): FormState {
         ...state,
         customerName: state.customerName.trim() === "" ? (c.name ?? "") : state.customerName,
         pickup: false,
-        addressText: c.address,
+        ...addressFields(c.address),
         place,
         neighborhood: c.neighborhood ?? "",
       }
     }
   }
+}
+
+const HOUSE_NUMBER = /^(.*\S)\s*,\s*(\d{1,6}\s?[A-Za-z]?|s\/n)\s*$/i
+
+/** "Rua X, 115" → rua e número (pelo último ", número"). Sem esse fim, tudo é rua. */
+export function splitAddress(text: string): { street: string; number: string } {
+  const t = text.trim()
+  const m = t.match(HOUSE_NUMBER)
+  return m ? { street: m[1].trim(), number: m[2].trim() } : { street: t, number: "" }
+}
+
+/** Rua e número → o texto gravado no pedido, como sempre foi: "Rua X, 115". */
+export function joinAddress(street: string, number: string): string {
+  const s = street.trim()
+  const n = number.trim()
+  if (!s) return ""
+  return n ? `${s}, ${n}` : s
+}
+
+/** Endereço inteiro → os dois campos do painel. */
+export function addressFields(text: string): Pick<FormState, "addressText" | "addressNumber"> {
+  const { street, number } = splitAddress(text)
+  return { addressText: street, addressNumber: number }
+}
+
+/**
+ * Sugestão do Google escolhida → campos do painel: rua no "Endereço", número no "Nº". Sugestão só da
+ * rua mantém o número já digitado. O ponto guarda o texto junto ("Rua X, 115"), como é gravado.
+ */
+export function placeFields(place: ParsedAddress, typedNumber: string): Pick<FormState, "addressText" | "addressNumber" | "place"> {
+  const street = place.route ?? place.formattedAddress
+  const number = place.streetNumber ?? typedNumber
+  return { addressText: street, addressNumber: number, place: { ...place, formattedAddress: joinAddress(street, number) } }
 }
 
 // O ponto do mapa continua valendo enquanto o texto é o da sugestão escolhida. Sugestão só da rua
@@ -242,7 +278,7 @@ export function fromQueueOrder(o: QueueOrder): FormState {
     customerName: o.customerName ?? "",
     customerPhone: phoneForField(o.customerPhone),
     pickup: o.pickup,
-    addressText: o.address ?? "",
+    ...addressFields(o.address ?? ""),
     place,
     neighborhood: o.neighborhood ?? "",
     note: o.note ?? "",
@@ -262,7 +298,7 @@ export function toOrderInput(state: FormState): OrderInput {
     customerName: textOrNull(state.customerName),
     customerPhone: textOrNull(state.customerPhone),
     pickup: state.pickup,
-    address: state.pickup ? null : place ? textOrNull(place.formattedAddress) : textOrNull(state.addressText),
+    address: state.pickup ? null : place ? textOrNull(place.formattedAddress) : textOrNull(joinAddress(state.addressText, state.addressNumber)),
     neighborhood: state.pickup ? null : (place?.neighborhood ?? textOrNull(state.neighborhood)),
     lat: place?.lat ?? null,
     lng: place?.lng ?? null,

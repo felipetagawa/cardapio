@@ -59,7 +59,8 @@ describe("applyVoiceResult", () => {
     expect(out.state).toMatchObject({
       customerName: "João",
       customerPhone: "17999990000",
-      addressText: "Rua A, 10",
+      addressText: "Rua A",
+      addressNumber: "10",
       neighborhood: "Centro",
       note: "bem passado. Ref.: portão azul",
       paymentMethod: "DINHEIRO",
@@ -122,6 +123,7 @@ describe("undoVoiceAttempt", () => {
       customerName: "João",
       customerPhone: "17999990000",
       addressText: "",
+      addressNumber: "",
       place: null,
       neighborhood: "",
       note: "",

@@ -27,8 +27,11 @@ import {
   formStatus,
   fromQueueOrder,
   lineKey,
+  addressFields,
+  joinAddress,
   keepPlaceForText,
   phoneDigits,
+  placeFields,
   shouldLookupPhone,
   toOrderInput,
   type FormState,
@@ -147,7 +150,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
   const { upsert } = useQueue()
   const { showNotice } = useNotice()
   // "Desfazer" depois de escolher uma sugestão de endereço: o texto que estava digitado antes.
-  const [addressUndo, setAddressUndo] = useState<{ key: number; text: string } | null>(null)
+  const [addressUndo, setAddressUndo] = useState<{ key: number; street: string; number: string } | null>(null)
   // Campos que a voz preencheu: ficam com um contorno até a pessoa mexer neles.
   const [voiceFilled, setVoiceFilled] = useState<Set<VoiceField>>(new Set())
   // Quanto a última tentativa da voz somou em cada linha: "Entender de novo" tira isso antes de pôr a nova.
@@ -306,6 +309,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     state.customerPhone.trim() !== "" ||
     state.customerName.trim() !== "" ||
     state.addressText.trim() !== "" ||
+    state.addressNumber.trim() !== "" ||
     state.note.trim() !== ""
 
   const reset = () => {
@@ -420,30 +424,36 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     dispatch({ type: "set", patch: { lines: undoVoiceAttempt(state, { [key]: quantity }, []).lines } })
     voiceAdded.current = bumpAdded(voiceAdded.current, key, -quantity)
   }
+  // Endereço achado no mapa pela voz/print: "Rua X, 115" vira rua e número nos dois campos.
   const onVoicePlace = (place: ParsedAddress, text: string) =>
-    dispatch({ type: "set", patch: { addressText: text, place: { ...place, formattedAddress: text }, neighborhood: "" } })
+    dispatch({ type: "set", patch: { ...addressFields(text), place: { ...place, formattedAddress: text }, neighborhood: "" } })
 
   const onAddressText = (text: string) => {
     touchedField("address")
     // Endereço novo: o bairro guardado era do endereço de antes.
-    dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, text), neighborhood: "" } })
+    dispatch({ type: "set", patch: { addressText: text, place: keepPlaceForText(state.place, joinAddress(text, state.addressNumber)), neighborhood: "" } })
     // Digitou depois de escolher: o "Desfazer" voltaria por cima do que acabou de digitar.
+    setAddressUndo(null)
+  }
+  const onNumberText = (number: string) => {
+    touchedField("address")
+    // Número digitado depois de uma sugestão só da rua: o ponto da rua continua valendo.
+    dispatch({ type: "set", patch: { addressNumber: number, place: keepPlaceForText(state.place, joinAddress(state.addressText, number)) } })
     setAddressUndo(null)
   }
   const onAddressPick = (place: ParsedAddress) => {
     touchedField("address")
-    // Na tela do painel o endereço é um campo só: rua e número, sem cidade e CEP.
-    const short = place.route ? (place.streetNumber ? `${place.route}, ${place.streetNumber}` : place.route) : place.formattedAddress
-    const picked = { ...place, formattedAddress: short }
-    dispatch({ type: "set", patch: { addressText: short, place: picked, neighborhood: "" } })
+    // No painel: rua num campo e número no outro, sem cidade e CEP.
+    dispatch({ type: "set", patch: { ...placeFields(place, state.addressNumber), neighborhood: "" } })
     // Tocou na sugestão errada: "Desfazer" volta ao que estava digitado antes (state é o de antes da escolha).
-    setAddressUndo({ key: Date.now(), text: state.addressText })
+    setAddressUndo({ key: Date.now(), street: state.addressText, number: state.addressNumber })
   }
   const onAddressClear = () => {
     touchedField("address")
-    dispatch({ type: "set", patch: { addressText: "", place: null, neighborhood: "" } })
+    dispatch({ type: "set", patch: { addressText: "", addressNumber: "", place: null, neighborhood: "" } })
     setAddressUndo(null)
   }
+  const missingNumber = !state.pickup && state.addressText.trim() !== "" && state.addressNumber.trim() === ""
 
   const itemCount = state.lines.reduce((s, l) => s + l.quantity, 0)
   const paymentText = state.paymentMethod
@@ -518,7 +528,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
             onAddItem={voiceAddItem}
             onUndoItem={voiceUndoItem}
             onUsePlace={onVoicePlace}
-            onSetStreet={(text) => dispatch({ type: "set", patch: { addressText: text, place: null } })}
+            onSetStreet={(street) => dispatch({ type: "set", patch: { addressText: street, place: null } })}
           />
         )}
 
@@ -563,7 +573,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
             <div className="h-16" aria-live="polite">
               <CustomerSlot
                 lookup={current}
-                addressText={state.addressText}
+                addressText={joinAddress(state.addressText, state.addressNumber)}
                 onUse={(c) => {
                   // O endereço passa a ser o do cliente: "Entender de novo" não pode apagá-lo.
                   touchedField("address")
@@ -671,23 +681,50 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
           </div>
           {!state.pickup && (
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="endereco" className="text-[14px] text-stone-300">
-                Endereço
-              </label>
-              {locked ? (
-                <input id="endereco" type="text" value={state.addressText} disabled className={field} />
-              ) : (
-                <AddressAutocomplete
-                  id="endereco"
-                  value={state.addressText}
-                  onChange={onAddressText}
-                  onSelect={onAddressPick}
-                  onClear={onAddressClear}
-                  placeholder="Rua e número"
-                  autoComplete="off"
-                  className={field + fromVoice("address")}
-                />
-              )}
+              <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+                <label htmlFor="endereco" className="text-[14px] text-stone-300">
+                  Endereço
+                </label>
+                <label htmlFor="numero" className={`text-[14px] ${missingNumber ? "font-bold text-amber-300" : "text-stone-300"}`}>
+                  Nº
+                </label>
+                {locked ? (
+                  <>
+                    <input id="endereco" type="text" value={state.addressText} disabled className={field} />
+                    <input id="numero" type="text" value={state.addressNumber} disabled className={field} />
+                  </>
+                ) : (
+                  <>
+                    <AddressAutocomplete
+                      id="endereco"
+                      value={state.addressText}
+                      onChange={onAddressText}
+                      onSelect={onAddressPick}
+                      onClear={onAddressClear}
+                      placeholder="Rua"
+                      autoComplete="off"
+                      className={field + fromVoice("address")}
+                    />
+                    <input
+                      id="numero"
+                      type="text"
+                      inputMode="numeric"
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      value={state.addressNumber}
+                      onChange={(e) => onNumberText(e.target.value)}
+                      placeholder={missingNumber ? "falta" : "115"}
+                      aria-invalid={missingNumber}
+                      className={
+                        "min-h-[52px] w-full min-w-0 rounded-xl border px-2 text-center text-[18px] text-stone-50 " +
+                        (missingNumber
+                          ? "border-2 border-amber-500 bg-amber-950/60 placeholder:text-amber-300"
+                          : "border-stone-700 bg-stone-900 placeholder:text-stone-500" + fromVoice("address"))
+                      }
+                    />
+                  </>
+                )}
+              </div>
               {state.place && (
                 <span
                   className={`flex items-center gap-1.5 text-[14px] font-semibold ${state.place.inCity ? "text-sky-300" : "text-orange-300"}`}
@@ -889,7 +926,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
           <UndoToast
             key={addressUndo.key}
             message="Endereço trocado"
-            onUndo={() => dispatch({ type: "set", patch: { addressText: addressUndo.text, place: null, neighborhood: "" } })}
+            onUndo={() => dispatch({ type: "set", patch: { addressText: addressUndo.street, addressNumber: addressUndo.number, place: null, neighborhood: "" } })}
             onClose={() => setAddressUndo(null)}
           />
         </div>
