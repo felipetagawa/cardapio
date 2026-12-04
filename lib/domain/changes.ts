@@ -43,7 +43,7 @@ export function describeChanges(
   }
 
   const parts = [...increases, ...decreases]
-  if ((before.address ?? "") !== (after.address ?? "")) parts.push("Endereço alterado")
+  if (!sameAddress(before.address, after.address)) parts.push("Endereço alterado")
   if ((before.note ?? "") !== (after.note ?? "")) {
     parts.push(after.note ? `Obs.: ${after.note}` : "Obs. removida")
   }
@@ -54,3 +54,8 @@ export function describeChanges(
     reprint: parts.length > 0,
   }
 }
+
+// O painel separa rua e número e junta de novo como "Rua X, 115": espaço em volta da vírgula, a mais
+// ou maiúscula não é mudança de endereço.
+const addressKey = (a: string | null) => (a ?? "").replace(/\s*,\s*/g, ", ").replace(/\s+/g, " ").trim().toLowerCase()
+export const sameAddress = (a: string | null, b: string | null) => addressKey(a) === addressKey(b)

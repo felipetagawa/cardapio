@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { describeChanges } from "@/lib/domain/changes"
+import { describeChanges, sameAddress } from "@/lib/domain/changes"
 const base = { lines: [{ name: "Carne moída", quantity: 1, extras: [] }], address: "Rua A, 1", note: null }
 
 test("mais uma unidade", () => {
@@ -21,4 +21,11 @@ test("tirar ingrediente conta como item diferente e aparece no resumo", () => {
   expect(describeChanges(before, after)).toMatchObject({ summary: "+1 Pizza (sem tomate), -1 Pizza", itemsChanged: true })
   const both = { lines: [{ name: "Pizza", quantity: 1, extras: ["Bacon"], removals: ["Tomate"] }], address: null, note: null }
   expect(describeChanges(before, both).summary).toBe("+1 Pizza (+ Bacon, sem tomate), -1 Pizza")
+})
+
+test("endereço igual com espaço diferente em volta da vírgula não é mudança", () => {
+  expect(sameAddress("Rua A,10", "Rua A, 10")).toBe(true)
+  expect(sameAddress(" Rua  A ,  10 ", "rua a, 10")).toBe(true)
+  expect(sameAddress("Rua A, 10", "Rua A, 11")).toBe(false)
+  expect(sameAddress(null, "")).toBe(true)
 })

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client"
 import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { businessDay } from "@/lib/domain/businessDay"
-import { describeChanges, type OrderSnapshot } from "@/lib/domain/changes"
+import { describeChanges, sameAddress, type OrderSnapshot } from "@/lib/domain/changes"
 import { priceOrder } from "@/lib/domain/pricing"
 import {
   ACTIVE_STAGES,
@@ -191,7 +191,7 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
     const diff = describeChanges(snapshotOfRow(before), snapshotOfResolved(items, input.address, input.note))
     const prev = before.stage as Stage
 
-    if (prev === "OUT" && (before.address !== input.address || before.pickup !== input.pickup)) {
+    if (prev === "OUT" && (!sameAddress(before.address, input.address) || before.pickup !== input.pickup)) {
       throw new ItemsLockedError("Endereço não pode mudar depois que o pedido saiu")
     }
     const stage = resolveStageAfterEdit(prev, {

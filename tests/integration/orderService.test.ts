@@ -132,6 +132,17 @@ describe("observação mudada depois de entrar na fila", () => {
   })
 })
 
+describe("pedido que saiu", () => {
+  test("endereço antigo sem espaço depois da vírgula volta do painel como 'Rua A, 10': não conta como mudança", async () => {
+    const o = await createOrder(await input({ address: "Rua A,10" }), { source: "PANEL", now })
+    await applyOrderAction(o.id, "ready", { now })
+    await dispatchOrders([o.id], { now })
+    const u = await updateOrder(o.id, await input({ address: "Rua A, 10", paymentMethod: "CARTAO" }), { now })
+    expect(u).toMatchObject({ stage: "OUT", address: "Rua A,10", paymentMethod: "CARTAO" })
+    await expect(updateOrder(o.id, await input({ address: "Rua B, 10" }), { now })).rejects.toThrow(ItemsLockedError)
+  })
+})
+
 describe("desfazer retirada e entrega", () => {
   test("retirado volta a pronto e sai do histórico de encerrados", async () => {
     const o = await createOrder(await input({ pickup: true, address: null }), { source: "PANEL", now })
