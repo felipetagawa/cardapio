@@ -153,9 +153,13 @@ describe("itemOnly (Falar o sabor)", () => {
 })
 
 describe("rua conferida com a lista da cidade", () => {
-  test("caso real: rua corrigida sozinha, com o que foi ouvido junto", () => {
+  test("caso real: mantém o ouvido e oferece Marchese Celeste Manfre", () => {
     const r = run({ address: { street: "Rua Marquês de Celeste Manfredi", number: "115" } })
-    expect(r.address).toMatchObject({ street: "Rua Marchese Celeste Manfredi", heardStreet: "Rua Marquês de Celeste Manfredi", number: "115", streetCheck: "fixed", streetOptions: [] })
+    expect(r.address).toMatchObject({ street: "Rua Marquês de Celeste Manfredi", heardStreet: "Rua Marquês de Celeste Manfredi", number: "115", streetCheck: "weak", streetOptions: ["Rua Marchese Celeste Manfre"] })
+  })
+  test("rua corrigida sozinha, com o que foi ouvido junto", () => {
+    const r = run({ address: { street: "Rua Marchese Celeste Manfredi", number: "115" } })
+    expect(r.address).toMatchObject({ street: "Rua Marchese Celeste Manfre", heardStreet: "Rua Marchese Celeste Manfredi", streetCheck: "fixed", streetOptions: [] })
   })
   test("rua certa fica, só com a grafia da lista", () => {
     expect(run({ address: { street: "rua sete de setembro", number: "450" } }).address).toMatchObject({ street: "Rua Sete de Setembro", streetCheck: "ok" })

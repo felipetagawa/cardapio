@@ -19,17 +19,13 @@ out tags;
 
 const TYPES = ["Anel Viário", "Rua", "Avenida", "Alameda", "Travessa", "Estrada", "Rodovia", "Praça", "Viela", "Largo", "Via", "Marginal", "Acesso", "Vicinal"]
 
-// Nomes que estão errados no OpenStreetMap, conferidos com quem mora na cidade.
-const FIXES = {
-  "Rua Marchese Celeste Manfre": "Rua Marchese Celeste Manfredi",
-}
 // Trechos com nome que não são rua (postos na rodovia).
 const NOT_STREET = /^posto\b/i
 
 // "Rua Marchese Celeste Manfredi" → { type: "Rua", name: "Marchese Celeste Manfredi" }
 function split(full) {
   const spaced = full.replace(/\s+/g, " ").trim()
-  const clean = (FIXES[spaced] ?? spaced).replace(/^Av\.?\s+/i, "Avenida ").replace(/^R\.\s+/i, "Rua ")
+  const clean = spaced.replace(/^Av\.?\s+/i, "Avenida ").replace(/^R\.\s+/i, "Rua ")
   const type = TYPES.find((t) => clean.toLowerCase().startsWith(`${t.toLowerCase()} `))
   return type ? { type, name: clean.slice(type.length + 1).trim() } : { type: "", name: clean }
 }

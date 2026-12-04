@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest"
 import { CITY_STREETS, matchStreet, soundKey, streetFullName } from "@/lib/maps/streetMatch"
 
+/** A rua que vai pro campo (forte) ou a 1ª opção do "É uma destas?" (fraco). */
+const best = (m: ReturnType<typeof matchStreet>) =>
+  m.status === "strong" ? streetFullName(m.street) : m.status === "weak" ? streetFullName(m.options[0]) : null
 const full = (m: ReturnType<typeof matchStreet>) =>
   m.status === "strong" ? streetFullName(m.street) : m.status === "weak" ? m.options.map(streetFullName) : null
 
@@ -16,14 +19,21 @@ describe("soundKey", () => {
 describe("matchStreet com as ruas da cidade", () => {
   test("lista tem a rua do caso real e quase todas são Rua/Avenida", () => {
     expect(CITY_STREETS.length).toBeGreaterThan(300)
-    expect(CITY_STREETS.map(streetFullName)).toContain("Rua Marchese Celeste Manfredi")
+    expect(CITY_STREETS.map(streetFullName)).toContain("Rua Marchese Celeste Manfre")
   })
 
-  test("caso real: 'Marquês de Celeste Manfredi' vira Marchese Celeste Manfredi, forte", () => {
+  test("caso real: 'Marquês de Celeste Manfredi' chega em Marchese Celeste Manfre (1ª e única opção)", () => {
     const m = matchStreet("Rua Marquês de Celeste Manfredi", CITY_STREETS)
-    expect(m.status).toBe("strong")
-    expect(full(m)).toBe("Rua Marchese Celeste Manfredi")
-    expect(m.status === "strong" && m.changed).toBe(true)
+    // Duas palavras só parecidas (Marquês × Marchese, Manfredi × Manfre): pergunta em vez de trocar.
+    expect(m.status).toBe("weak")
+    expect(full(m)).toEqual(["Rua Marchese Celeste Manfre"])
+  })
+
+  test("uma palavra só parecida: troca sozinha", () => {
+    const m = matchStreet("Rua Marchese Celeste Manfredi", CITY_STREETS)
+    expect(m).toMatchObject({ status: "strong", changed: true })
+    expect(full(m)).toBe("Rua Marchese Celeste Manfre")
+    expect(full(matchStreet("Rua Marquês Celeste Manfre", CITY_STREETS))).toBe("Rua Marchese Celeste Manfre")
   })
 
   test("rua certa: forte, sem mudança (só acento e maiúscula)", () => {
@@ -39,7 +49,8 @@ describe("matchStreet com as ruas da cidade", () => {
   })
 
   test("sem tipo ou com o tipo errado ainda acha; mesmo nome em Rua e Avenida desempata pelo tipo", () => {
-    expect(full(matchStreet("Marchese Celeste Manfredi", CITY_STREETS))).toBe("Rua Marchese Celeste Manfredi")
+    expect(best(matchStreet("Marchese Celeste Manfredi", CITY_STREETS))).toBe("Rua Marchese Celeste Manfre")
+    expect(full(matchStreet("Sete de Setembro", CITY_STREETS))).toBe("Rua Sete de Setembro")
     expect(full(matchStreet("Rua José Garcia", CITY_STREETS))).toBe("Rua José Garcia")
     expect(full(matchStreet("Avenida José Garcia", CITY_STREETS))).toBe("Avenida José Garcia")
     const both = matchStreet("José Garcia", CITY_STREETS)
