@@ -50,7 +50,7 @@ describe("applyVoiceResult", () => {
       result({
         customerName: "Maria",
         phone: "17999990000",
-        address: { street: "Rua A", number: "10", neighborhood: "Centro", reference: "portão azul" },
+        address: { street: "Rua A", number: "10", neighborhood: "Centro", reference: "portão azul", heardStreet: "Rua A", streetCheck: "ok", streetOptions: [] },
         note: "bem passado",
         paymentMethod: "DINHEIRO",
         changeFor: 100,
@@ -109,7 +109,7 @@ describe("undoVoiceAttempt", () => {
       result({
         customerName: "Maria",
         phone: "17999990000",
-        address: { street: "Rua A", number: "10", neighborhood: "Centro", reference: "" },
+        address: { street: "Rua A", number: "10", neighborhood: "Centro", reference: "", heardStreet: "Rua A", streetCheck: "ok", streetOptions: [] },
         note: "bem passado",
         paymentMethod: "PIX",
         paid: true,
@@ -169,5 +169,20 @@ describe("voiceCardLines", () => {
 describe("removeLine", () => {
   test("lixeira tira a linha inteira", () => {
     expect(qty(formReducer(withLines([1, 3], [2, 1]), { type: "removeLine", key: "1:" }))).toEqual({ "2:": 1 })
+  })
+})
+
+describe("Entender de novo várias vezes seguidas", () => {
+  test("três vezes seguidas e depois Falar mais: troca a cada vez e só o Falar mais soma", () => {
+    const manual = withLines([5, 4]) // 4 sabores postos à mão antes da voz
+    const attempt = (s: FormState, r: VoiceResult, prev?: { added: Record<string, number>; filled: string[] }) =>
+      applyVoiceResult(prev ? undoVoiceAttempt(s, prev.added, prev.filled as never) : s, r)
+    const a = attempt(manual, result({ items: [item(1, 2), item(2, 1)] }))
+    const b = attempt(a.state, result({ items: [item(1, 3), item(2, 1)] }), a)
+    const c = attempt(b.state, result({ items: [item(1, 2), item(2, 1)] }), b)
+    const d = attempt(c.state, result({ items: [item(1, 2), item(2, 1)] }), c)
+    expect(qty(d.state)).toEqual({ "5:": 4, "1:": 2, "2:": 1 })
+    const more = attempt(d.state, result({ items: [item(3, 1)] }))
+    expect(qty(more.state)).toEqual({ "5:": 4, "1:": 2, "2:": 1, "3:": 1 })
   })
 })

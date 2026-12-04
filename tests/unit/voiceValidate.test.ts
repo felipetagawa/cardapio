@@ -151,3 +151,21 @@ describe("itemOnly (Falar o sabor)", () => {
     expect(r).toMatchObject({ customerName: null, phone: null, address: null, paymentMethod: null, note: null, pickup: false, transcript: "calabresa" })
   })
 })
+
+describe("rua conferida com a lista da cidade", () => {
+  test("caso real: rua corrigida sozinha, com o que foi ouvido junto", () => {
+    const r = run({ address: { street: "Rua Marquês de Celeste Manfredi", number: "115" } })
+    expect(r.address).toMatchObject({ street: "Rua Marchese Celeste Manfredi", heardStreet: "Rua Marquês de Celeste Manfredi", number: "115", streetCheck: "fixed", streetOptions: [] })
+  })
+  test("rua certa fica, só com a grafia da lista", () => {
+    expect(run({ address: { street: "rua sete de setembro", number: "450" } }).address).toMatchObject({ street: "Rua Sete de Setembro", streetCheck: "ok" })
+  })
+  test("fraco: mantém o ouvido e manda as opções", () => {
+    const a = run({ address: { street: "Rua Mário Pereira", number: "9" } }).address
+    expect(a).toMatchObject({ street: "Rua Mário Pereira", streetCheck: "weak" })
+    expect(a?.streetOptions).toEqual(expect.arrayContaining(["Rua Mário Pereira Mota", "Rua Mário Batista Pereira"]))
+  })
+  test("nenhuma: mantém o ouvido", () => {
+    expect(run({ address: { street: "Rua dos Unicórnios", number: "1" } }).address).toMatchObject({ street: "Rua dos Unicórnios", streetCheck: "none", streetOptions: [] })
+  })
+})

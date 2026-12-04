@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, Check, Loader2, MapPin, Mic, MicOff, Minus, Plus, RotateCcw, Search, Square, Trash2, X } from "lucide-react"
 import { matchesQuery } from "@/lib/domain/search"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { findVoiceAddress, placeFromOption, voicePlaceText, type AddressOption, type VoiceAddressMatch } from "@/lib/maps/voiceAddress"
+import { findVoiceAddress, placeFromOption, streetCore, voicePlaceText, type AddressOption, type VoiceAddressMatch } from "@/lib/maps/voiceAddress"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import { useMapsLoader } from "@/lib/maps/useMapsLoader"
-import type { Suggestion, VoiceProblem, VoiceResult } from "@/lib/voice/validate"
+import type { StreetCheck, Suggestion, VoiceProblem, VoiceResult } from "@/lib/voice/validate"
 import type { FormLine } from "./orderFormState"
 import { voiceCardLines, type VoiceCardLine } from "./voiceApply"
 
@@ -33,6 +33,8 @@ type Props = {
   onAddItem: (productId: number, quantity: number) => string
   onUndoItem: (key: string, quantity: number) => void
   onUsePlace: (place: ParsedAddress, text: string) => void
+  /** Troca a rua do campo de endereço (rua corrigida, opção escolhida ou "desfazer"). */
+  onSetStreet: (text: string) => void
 }
 
 type Phase = "idle" | "sending" | "done" | "error"
@@ -40,6 +42,10 @@ type Phase = "idle" | "sending" | "done" | "error"
 type LastAudio = { blob: Blob; applied: boolean }
 type Resolved = { key: string; name: string; quantity: number }
 type ItemNote = { message: string; suggestions: Suggestion[] }
+/** Rua ouvida × lista de ruas da cidade. `current` é a que está no campo agora. */
+type StreetState = { check: StreetCheck; heard: string; listed: string; options: string[]; number: string; current: string }
+
+const withNumber = (street: string, number: string) => (number ? `${street}, ${number}` : street)
 type AddressState = { status: "checking" } | VoiceAddressMatch | null
 
 const PERMISSION_HELP =
@@ -181,6 +187,9 @@ export function VoiceOrder(props: Props) {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<VoiceResult | null>(null)
   const [address, setAddress] = useState<AddressState>(null)
+  const [street, setStreet] = useState<StreetState | null>(null)
+  // Só a última conferência no mapa vale (trocar a rua no meio de uma conferência a descarta).
+  const addressRun = useRef(0)
   const [lastAudio, setLastAudio] = useState<LastAudio | null>(null)
   // Por aviso de "não temos" (índice em result.problems): o sabor que entrou, a busca, o áudio curto.
   const [resolved, setResolved] = useState<Map<number, Resolved>>(new Map())
@@ -237,8 +246,17 @@ export function VoiceOrder(props: Props) {
       setLastAudio({ blob, applied: true })
       setPhase("done")
       const { addressApplied } = live.current.onApply(r, mode)
-      if (addressApplied && r.address) void checkAddress(r.address.street, r.address.number)
-      else setAddress(null)
+      const a = r.address
+      setStreet(
+        addressApplied && a
+          ? { check: a.streetCheck, heard: a.heardStreet, listed: a.street, options: a.streetOptions, number: a.number, current: a.street }
+          : null
+      )
+      if (addressApplied && a) void checkAddress(a.street, a.number)
+      else {
+        addressRun.current++
+        setAddress(null)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "A voz não funcionou agora.")
       setPhase("error")
@@ -303,13 +321,23 @@ export function VoiceOrder(props: Props) {
     }
   }
 
+  // Põe outra rua no campo (com o número ouvido) e confere de novo no mapa, quando o Google funciona.
+  function pickStreet(name: string) {
+    if (!street) return
+    setStreet({ ...street, current: name })
+    live.current.onSetStreet(withNumber(name, street.number))
+    void checkAddress(name, street.number)
+  }
+
   async function checkAddress(street: string, number: string) {
+    const run = ++addressRun.current
     if (!mapsLoaded) {
       setAddress({ status: "unavailable" })
       return
     }
     setAddress({ status: "checking" })
     const match = await findVoiceAddress(street, number)
+    if (run !== addressRun.current) return
     setAddress(match)
     if (match.status === "good") live.current.onUsePlace(match.place, voicePlaceText(match.place, number))
   }
@@ -447,10 +475,11 @@ export function VoiceOrder(props: Props) {
             </ul>
           )}
           <p className="text-[15px] text-stone-300">
-            {result.pickup ? "Retirada no balcão" : result.address ? `Entrega: ${result.address.street}${result.address.number ? `, ${result.address.number}` : ""}` : "Entrega"}
+            {result.pickup ? "Retirada no balcão" : result.address ? `Entrega: ${withNumber(street?.current ?? result.address.street, result.address.number)}` : "Entrega"}
             {result.paymentMethod && ` · ${paymentLabel(result.paymentMethod)}${result.paid ? " (pago)" : ""}${result.changeFor ? ` · troco p/ ${formatBRL(result.changeFor)}` : ""}`}
             {result.customerName && ` · ${result.customerName}`}
           </p>
+          {street && <StreetFix street={street} onUse={pickStreet} />}
           {result.transcript && <p className="text-[14px] italic leading-snug text-stone-400">“{result.transcript}”</p>}
           {retryButton}
 
@@ -657,5 +686,54 @@ function UnknownItemFix(p: UnknownItemProps) {
         </div>
       )}
     </li>
+  )
+}
+
+// Rua conferida com a lista de ruas da cidade: corrigida sozinha (com desfazer), "É uma destas?" ou
+// aviso de que não achou. A rua que fica no campo é a que a conferência do mapa usa depois.
+function StreetFix({ street, onUse }: { street: StreetState; onUse: (name: string) => void }) {
+  const link = "min-h-[44px] shrink-0 rounded-lg px-2 font-bold underline"
+  const usingHeard = street.current === street.heard
+  if (street.check === "ok") return null
+  if (street.check === "none") {
+    return (
+      <p className="rounded-xl border border-amber-700 bg-amber-950 px-3 py-2.5 text-[15px] font-semibold text-amber-100">
+        Não achei “{street.heard}” nas ruas de José Bonifácio: confira com o cliente.
+      </p>
+    )
+  }
+  if (!usingHeard) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-1 rounded-xl border border-emerald-700 bg-emerald-950 px-3 py-1 text-[15px] font-semibold text-emerald-100">
+        <Check size={16} className="shrink-0" aria-hidden="true" />
+        <span>Rua corrigida: {streetCore(street.current)}</span>
+        <span className="font-normal text-emerald-300">(ouvi “{streetCore(street.heard)}”)</span>
+        <button type="button" onClick={() => onUse(street.heard)} className={`${link} text-emerald-200`}>
+          desfazer
+        </button>
+      </p>
+    )
+  }
+  if (street.check === "fixed") {
+    return (
+      <p className="flex flex-wrap items-center gap-x-1 rounded-xl border border-stone-700 px-3 py-1 text-[15px] font-semibold text-stone-200">
+        <span>Ficou como ouvi: “{streetCore(street.heard)}”</span>
+        <button type="button" onClick={() => onUse(street.listed)} className={`${link} text-sky-200`}>
+          usar {streetCore(street.listed)}
+        </button>
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-amber-700 bg-amber-950 px-3 py-2.5 text-[15px] font-semibold text-amber-100">
+      <span>“{street.heard}” não está nas ruas da cidade. É uma destas?</span>
+      <div className="flex flex-col gap-1.5">
+        {street.options.map((o) => (
+          <button key={o} type="button" onClick={() => onUse(o)} className="min-h-[44px] rounded-lg border border-amber-500 px-3 text-left text-[15px] font-bold text-amber-50 active:bg-amber-900">
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

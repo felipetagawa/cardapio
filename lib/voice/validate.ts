@@ -3,6 +3,7 @@ import type { PaymentMethod } from "@/lib/domain/format"
 import { priceOrder } from "@/lib/domain/pricing"
 import { normalizeRemovals } from "@/lib/domain/removals"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
+import { CITY_STREETS, matchStreet, streetFullName, type CityStreet } from "@/lib/maps/streetMatch"
 import { closestProducts } from "./fuzzy"
 
 // Confere a resposta do Gemini contra o cardápio. Nada do modelo entra sem passar por aqui:
@@ -28,7 +29,21 @@ export type VoiceProblem =
 
 export type VoiceItem = { productId: number; name: string; quantity: number; extraIds: number[]; removals: string[]; heard: string }
 
-export type VoiceAddress = { street: string; number: string; neighborhood: string; reference: string }
+/**
+ * Rua ouvida conferida com a lista de ruas da cidade. fixed: trocada sozinha (`street` é a da lista,
+ * `heardStreet` a ouvida); ok: é da lista; weak: talvez uma de `streetOptions`; none: não achou.
+ */
+export type StreetCheck = "fixed" | "ok" | "weak" | "none"
+
+export type VoiceAddress = {
+  street: string
+  number: string
+  neighborhood: string
+  reference: string
+  heardStreet: string
+  streetCheck: StreetCheck
+  streetOptions: string[]
+}
 
 export type VoiceResult = {
   items: VoiceItem[]
@@ -63,7 +78,15 @@ export function parseModelJson(raw: string | undefined): unknown {
   }
 }
 
-export function validateVoiceOrder(raw: unknown, catalog: Catalog): VoiceResult {
+/** Rua ouvida → rua da lista da cidade (sem IA: lib/maps/streetMatch.ts). */
+export function checkStreet(heard: string, streets: CityStreet[] = CITY_STREETS): Pick<VoiceAddress, "street" | "heardStreet" | "streetCheck" | "streetOptions"> {
+  const m = matchStreet(heard, streets)
+  if (m.status === "strong") return { street: streetFullName(m.street), heardStreet: heard, streetCheck: m.changed ? "fixed" : "ok", streetOptions: [] }
+  if (m.status === "weak") return { street: heard, heardStreet: heard, streetCheck: "weak", streetOptions: m.options.map(streetFullName) }
+  return { street: heard, heardStreet: heard, streetCheck: "none", streetOptions: [] }
+}
+
+export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: CityStreet[] = CITY_STREETS): VoiceResult {
   if (!isObject(raw)) throw new VoiceOutputError("resposta sem o formato esperado")
   const products = new Map(catalog.products.map((p) => [p.id, p]))
   const extras = new Map(catalog.extras.map((e) => [e.id, e]))
@@ -124,7 +147,7 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog): VoiceResult 
     const street = text(a.street)
     if (!street) problems.push({ kind: "noAddress" })
     else {
-      address = { street, number: text(a.number), neighborhood: text(a.neighborhood), reference: text(a.reference) }
+      address = { ...checkStreet(street, streets), number: text(a.number), neighborhood: text(a.neighborhood), reference: text(a.reference) }
       if (!address.number) problems.push({ kind: "noNumber" })
     }
   }

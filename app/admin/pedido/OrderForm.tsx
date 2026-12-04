@@ -522,6 +522,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
             onAddItem={voiceAddItem}
             onUndoItem={voiceUndoItem}
             onUsePlace={onVoicePlace}
+            onSetStreet={(text) => dispatch({ type: "set", patch: { addressText: text, place: null } })}
           />
         )}
 

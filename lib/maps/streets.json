@@ -1,0 +1,1694 @@
+{
+ "source": "OpenStreetMap (ODbL), Overpass API",
+ "fetchedAt": "2026-12-04",
+ "streets": [
+  {
+   "type": "Rua",
+   "name": "21 de Abril"
+  },
+  {
+   "type": "Avenida",
+   "name": "9 de Julho"
+  },
+  {
+   "type": "Rua",
+   "name": "Abílio Catelan"
+  },
+  {
+   "type": "Rua",
+   "name": "Acre"
+  },
+  {
+   "type": "Avenida",
+   "name": "Acrísio Lopes Cançado"
+  },
+  {
+   "type": "Rua",
+   "name": "Ademar de Barros"
+  },
+  {
+   "type": "Rua",
+   "name": "Adenir Rodante Le Sueur"
+  },
+  {
+   "type": "Rua",
+   "name": "Adholfo Mendes Prado"
+  },
+  {
+   "type": "Rua",
+   "name": "Adilson Pereira da Mota"
+  },
+  {
+   "type": "Rua",
+   "name": "Adriano Lucas"
+  },
+  {
+   "type": "Rua",
+   "name": "Afonso Henrique Fontes"
+  },
+  {
+   "type": "Rua",
+   "name": "Alagoas"
+  },
+  {
+   "type": "Rua",
+   "name": "Alberto de Andrade Noronha"
+  },
+  {
+   "type": "Rua",
+   "name": "Alcebiades Maia Souto"
+  },
+  {
+   "type": "Rua",
+   "name": "Alfredo Domingues Ricci"
+  },
+  {
+   "type": "Rua",
+   "name": "Alfredo Fantes"
+  },
+  {
+   "type": "Rua",
+   "name": "Alfredo Ribeiro Carneiro"
+  },
+  {
+   "type": "Rua",
+   "name": "Altibano Nestina"
+  },
+  {
+   "type": "Rua",
+   "name": "Alzira Vieira Machado"
+  },
+  {
+   "type": "Rua",
+   "name": "Amadeu Árabe"
+  },
+  {
+   "type": "Rua",
+   "name": "Anésia Fernandes de Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "Angelo Rodante"
+  },
+  {
+   "type": "Rua",
+   "name": "Anselmo Manentti"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonia Pereira Abelanea"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Aparecido Gallo"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Batista Gomes"
+  },
+  {
+   "type": "Anel Viário",
+   "name": "Antonio Benites Bernardes"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Birolim"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Brassoloh"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antônio Catelan"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Coimbra"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antônio Conceição Pinto"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio de Jesus Machado"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio de Jesus Matafon"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Fernandes de Lima"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antônio Firmino da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Francisco Lopes"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antônio Gonçalves da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Iza Pereira"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Lázaro"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Marques"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antonio Nhoato"
+  },
+  {
+   "type": "Avenida",
+   "name": "Antônio Nhoato"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Sansone"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Santana Rodrigued"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Saura Fernandes"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Scaramal"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Seron"
+  },
+  {
+   "type": "Rua",
+   "name": "Antônio Seron Neto"
+  },
+  {
+   "type": "Rua",
+   "name": "Antonio Simplicio de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Aparecido Farias"
+  },
+  {
+   "type": "Rua",
+   "name": "Arlindo Cattalan"
+  },
+  {
+   "type": "Rua",
+   "name": "Arlindo Silverio"
+  },
+  {
+   "type": "Rua",
+   "name": "Armando Reino"
+  },
+  {
+   "type": "Rua",
+   "name": "Arnaldo José Marques"
+  },
+  {
+   "type": "Rodovia",
+   "name": "Assis Chateaubriand"
+  },
+  {
+   "type": "Rua",
+   "name": "Augusto Babos Filho"
+  },
+  {
+   "type": "Rua",
+   "name": "Augusto Barbosa"
+  },
+  {
+   "type": "Rua",
+   "name": "Augusto Catelan"
+  },
+  {
+   "type": "Rua",
+   "name": "Augusto Siqueira Bueno"
+  },
+  {
+   "type": "Rua",
+   "name": "Aurélio Herrera"
+  },
+  {
+   "type": "Avenida",
+   "name": "Avelino Soares Vieira"
+  },
+  {
+   "type": "Avenida",
+   "name": "Bandeirantes"
+  },
+  {
+   "type": "Rua",
+   "name": "Benedito Ramalho Júnior"
+  },
+  {
+   "type": "Rua",
+   "name": "Brasil"
+  },
+  {
+   "type": "Rua",
+   "name": "Brasilino Moreira da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Braulino Basílio Maia"
+  },
+  {
+   "type": "Rua",
+   "name": "Caetano Crestani"
+  },
+  {
+   "type": "Avenida",
+   "name": "Campos Salles"
+  },
+  {
+   "type": "Rua",
+   "name": "Canadá"
+  },
+  {
+   "type": "Rua",
+   "name": "Carlos Francisco da Costa"
+  },
+  {
+   "type": "Rua",
+   "name": "Carlos Martelo"
+  },
+  {
+   "type": "Marginal",
+   "name": "Carlos R Santana"
+  },
+  {
+   "type": "Avenida",
+   "name": "Carlos Rodrigues Santana"
+  },
+  {
+   "type": "Rodovia",
+   "name": "Cassio Primiano"
+  },
+  {
+   "type": "Rua",
+   "name": "Caviúnas"
+  },
+  {
+   "type": "Rua",
+   "name": "Cecília Haro Sansone"
+  },
+  {
+   "type": "Rua",
+   "name": "Cesarino Ribeiro de Carvalho"
+  },
+  {
+   "type": "Avenida",
+   "name": "Cezar Vicentim"
+  },
+  {
+   "type": "Rua",
+   "name": "Chile"
+  },
+  {
+   "type": "Avenida",
+   "name": "Cidade Jardim"
+  },
+  {
+   "type": "Rua",
+   "name": "Clara de Assis Arruda Rodrigues"
+  },
+  {
+   "type": "Rua",
+   "name": "Clóvis Firmino do Amaral"
+  },
+  {
+   "type": "Avenida",
+   "name": "Cônego Maurício Caputo"
+  },
+  {
+   "type": "Estrada",
+   "name": "Córrego Fundo"
+  },
+  {
+   "type": "Rua",
+   "name": "da Floresta"
+  },
+  {
+   "type": "Avenida",
+   "name": "da Saudade"
+  },
+  {
+   "type": "Rua",
+   "name": "das Acácias"
+  },
+  {
+   "type": "Rua",
+   "name": "das Amoreiras"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Araras"
+  },
+  {
+   "type": "Rua",
+   "name": "das Araras"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Azaleias"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Begônias"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Bromélias"
+  },
+  {
+   "type": "Rua",
+   "name": "das Castanheiras"
+  },
+  {
+   "type": "Rua",
+   "name": "das Figueiras"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Hortências"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Magnólias"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Margaridas"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Orquídeas"
+  },
+  {
+   "type": "Rua",
+   "name": "das Palmeiras"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Rosas"
+  },
+  {
+   "type": "Praça",
+   "name": "das Rosas"
+  },
+  {
+   "type": "Alameda",
+   "name": "das Tulipas"
+  },
+  {
+   "type": "Estrada",
+   "name": "de Acesso SP-425 - Machado"
+  },
+  {
+   "type": "Estrada",
+   "name": "de Acesso SP-425 - Planalto"
+  },
+  {
+   "type": "Rua",
+   "name": "Delmina da Silva Coimbra"
+  },
+  {
+   "type": "Rua",
+   "name": "Deocleciano Batista de Souza"
+  },
+  {
+   "type": "Rua",
+   "name": "Deoclecio Orsi"
+  },
+  {
+   "type": "Alameda",
+   "name": "do Bem te vi"
+  },
+  {
+   "type": "Rua",
+   "name": "do Cedro"
+  },
+  {
+   "type": "Rua",
+   "name": "do Estádio"
+  },
+  {
+   "type": "Avenida",
+   "name": "do Ipê"
+  },
+  {
+   "type": "Rua",
+   "name": "do Pinho"
+  },
+  {
+   "type": "Alameda",
+   "name": "do Rouxinol"
+  },
+  {
+   "type": "Alameda",
+   "name": "do Verde"
+  },
+  {
+   "type": "Rua",
+   "name": "Dom Pedro Segundo"
+  },
+  {
+   "type": "Rua",
+   "name": "Domingos Fernandes Alonso"
+  },
+  {
+   "type": "Rua",
+   "name": "Domingos Paulo de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Donato Vissechi"
+  },
+  {
+   "type": "Rua",
+   "name": "dos Aguapés"
+  },
+  {
+   "type": "Alameda",
+   "name": "dos Canários"
+  },
+  {
+   "type": "Alameda",
+   "name": "dos Cravos"
+  },
+  {
+   "type": "Rua",
+   "name": "dos Eucaliptos"
+  },
+  {
+   "type": "Alameda",
+   "name": "dos Girassóis"
+  },
+  {
+   "type": "Rua",
+   "name": "dos Ipês"
+  },
+  {
+   "type": "Alameda",
+   "name": "dos Lírios"
+  },
+  {
+   "type": "Alameda",
+   "name": "dos Sabiás"
+  },
+  {
+   "type": "Rua",
+   "name": "dos Tamanduás"
+  },
+  {
+   "type": "Rua",
+   "name": "dos Tucanos"
+  },
+  {
+   "type": "Rua",
+   "name": "Doutor José Mendes Ribeiro"
+  },
+  {
+   "type": "Rua",
+   "name": "Doutor Manoel Greco Rei"
+  },
+  {
+   "type": "Rua",
+   "name": "Doutor Manoel Greco Rey"
+  },
+  {
+   "type": "Rua",
+   "name": "Dovino Paz de Arruda"
+  },
+  {
+   "type": "Rua",
+   "name": "Ederaldo Antunes Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Eduardo Augusto Pinto"
+  },
+  {
+   "type": "Rua",
+   "name": "Eduardo Félix de Mendonça"
+  },
+  {
+   "type": "Avenida",
+   "name": "Elias Cazem"
+  },
+  {
+   "type": "Rua",
+   "name": "Elias Jorge Fagalli"
+  },
+  {
+   "type": "Rua",
+   "name": "Enock Correa Leite"
+  },
+  {
+   "type": "Rua",
+   "name": "Ernesto Catalanni"
+  },
+  {
+   "type": "Rua",
+   "name": "Ernesto Zanusso"
+  },
+  {
+   "type": "Rua",
+   "name": "Estados Unidos"
+  },
+  {
+   "type": "Rua",
+   "name": "Eurade Vieira de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Euvaldo Moreira da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Everaldo Alves Nazareth"
+  },
+  {
+   "type": "Rua",
+   "name": "Fabricio Martins Garcia"
+  },
+  {
+   "type": "Rua",
+   "name": "Feliciano Gomes de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Felicio Vicentini"
+  },
+  {
+   "type": "Rua",
+   "name": "Felizardo Francisco Guapo"
+  },
+  {
+   "type": "Rua",
+   "name": "Firmino José Santana"
+  },
+  {
+   "type": "Rua",
+   "name": "Fortunato Pelicel"
+  },
+  {
+   "type": "Rua",
+   "name": "Francisca Vaz de Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "Francisco de Souza"
+  },
+  {
+   "type": "Avenida",
+   "name": "Francisco Joaquim Gonçalves"
+  },
+  {
+   "type": "Rua",
+   "name": "Georgino Felix de Lima"
+  },
+  {
+   "type": "Estrada",
+   "name": "Germino Bibiano Guimarães"
+  },
+  {
+   "type": "Rua",
+   "name": "Gilberto Laurindo"
+  },
+  {
+   "type": "Rua",
+   "name": "Gilberto Sansone"
+  },
+  {
+   "type": "Rua",
+   "name": "Guido Moro"
+  },
+  {
+   "type": "Rua",
+   "name": "Guilhermina de Mendonça Lago"
+  },
+  {
+   "type": "Rua",
+   "name": "Gumercindo Zacarias"
+  },
+  {
+   "type": "Rua",
+   "name": "Hildebrando Palharini"
+  },
+  {
+   "type": "Rua",
+   "name": "Idalina Faria Vieira"
+  },
+  {
+   "type": "Rua",
+   "name": "Idalina Volpi Vicentim"
+  },
+  {
+   "type": "Avenida",
+   "name": "Industrial"
+  },
+  {
+   "type": "Rua",
+   "name": "Irene Vieira Rodrigues"
+  },
+  {
+   "type": "Rua",
+   "name": "Iva Sansone Villa Real"
+  },
+  {
+   "type": "Rua",
+   "name": "Ivone Lucas de Azevedo"
+  },
+  {
+   "type": "Rua",
+   "name": "Jacarandá"
+  },
+  {
+   "type": "Rua",
+   "name": "Jacomo Vincentim"
+  },
+  {
+   "type": "Rua",
+   "name": "Jaime Geraldo"
+  },
+  {
+   "type": "Rua",
+   "name": "Jamil Sudahia"
+  },
+  {
+   "type": "Estrada",
+   "name": "JBJ-050"
+  },
+  {
+   "type": "Rua",
+   "name": "Jerônimo André Borges"
+  },
+  {
+   "type": "Rua",
+   "name": "Jerônimo Higino de Carvalho"
+  },
+  {
+   "type": "Rua",
+   "name": "Jerônimo Rangel"
+  },
+  {
+   "type": "Rua",
+   "name": "João Antônio Quintas"
+  },
+  {
+   "type": "Rua",
+   "name": "João Baldo"
+  },
+  {
+   "type": "Rua",
+   "name": "João Barbosa de Lima"
+  },
+  {
+   "type": "Avenida",
+   "name": "João Batista Correta"
+  },
+  {
+   "type": "Rua",
+   "name": "João Batista de Castilho"
+  },
+  {
+   "type": "Rua",
+   "name": "João Bot"
+  },
+  {
+   "type": "Rua",
+   "name": "João Bracci"
+  },
+  {
+   "type": "Rua",
+   "name": "João da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "João Domingues Amaral"
+  },
+  {
+   "type": "Rua",
+   "name": "João Donegar"
+  },
+  {
+   "type": "Rua",
+   "name": "João Faca"
+  },
+  {
+   "type": "Rua",
+   "name": "João Fachin"
+  },
+  {
+   "type": "Rua",
+   "name": "João Ferreira da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "João Ferro"
+  },
+  {
+   "type": "Avenida",
+   "name": "João Lania"
+  },
+  {
+   "type": "Rua",
+   "name": "João Laurindo Nascimento"
+  },
+  {
+   "type": "Rua",
+   "name": "João Lemes da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "João Luiz Fernandes"
+  },
+  {
+   "type": "Rua",
+   "name": "João Pereira"
+  },
+  {
+   "type": "Rua",
+   "name": "João Pontes Filho"
+  },
+  {
+   "type": "Rua",
+   "name": "João Rodante"
+  },
+  {
+   "type": "Rua",
+   "name": "João Rodrigues Catarino"
+  },
+  {
+   "type": "Rua",
+   "name": "João Rodrigues Santana"
+  },
+  {
+   "type": "Rua",
+   "name": "João Romero Vivas"
+  },
+  {
+   "type": "Rua",
+   "name": "João Saura"
+  },
+  {
+   "type": "Rua",
+   "name": "João Stela"
+  },
+  {
+   "type": "Rua",
+   "name": "João Vilhena"
+  },
+  {
+   "type": "Rua",
+   "name": "João Volpi"
+  },
+  {
+   "type": "Rua",
+   "name": "João Zaqueu"
+  },
+  {
+   "type": "Rua",
+   "name": "Joaquim Batista Ferreira"
+  },
+  {
+   "type": "Avenida",
+   "name": "Joaquim Diogo Ferreira"
+  },
+  {
+   "type": "Rua",
+   "name": "Joaquim do Amaral"
+  },
+  {
+   "type": "Rua",
+   "name": "Joaquim Machado"
+  },
+  {
+   "type": "Avenida",
+   "name": "Joaquim Moreira da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Joaquim Nicolau"
+  },
+  {
+   "type": "Rua",
+   "name": "Joaquim Reino"
+  },
+  {
+   "type": "Rua",
+   "name": "Jordelino Felix de Mendonça"
+  },
+  {
+   "type": "Rua",
+   "name": "Jorge Bianco"
+  },
+  {
+   "type": "Avenida",
+   "name": "Jorge Felix de Mendonça"
+  },
+  {
+   "type": "Rua",
+   "name": "Jorge Veiga Le Sueur"
+  },
+  {
+   "type": "Rua",
+   "name": "José Adalberto Lopes"
+  },
+  {
+   "type": "Rua",
+   "name": "José Alves Castilho"
+  },
+  {
+   "type": "Rua",
+   "name": "José Andreo Albaneze Molina"
+  },
+  {
+   "type": "Avenida",
+   "name": "José Antonio Pinto"
+  },
+  {
+   "type": "Rua",
+   "name": "José Bispo"
+  },
+  {
+   "type": "Rua",
+   "name": "José Caun"
+  },
+  {
+   "type": "Rua",
+   "name": "José Crescêncio de Souza"
+  },
+  {
+   "type": "Rua",
+   "name": "José de Almeida Brito"
+  },
+  {
+   "type": "Rua",
+   "name": "José de Lima Filho"
+  },
+  {
+   "type": "Rua",
+   "name": "José Dias Gimenez"
+  },
+  {
+   "type": "Rua",
+   "name": "José dos Santos Guapo"
+  },
+  {
+   "type": "Rua",
+   "name": "José Espósito"
+  },
+  {
+   "type": "Rua",
+   "name": "José Felix de Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "José Felix de Mendonça"
+  },
+  {
+   "type": "Rua",
+   "name": "José Fernandes Pena"
+  },
+  {
+   "type": "Rua",
+   "name": "José Fernando Pena"
+  },
+  {
+   "type": "Rua",
+   "name": "José Ferrari"
+  },
+  {
+   "type": "Rua",
+   "name": "José Ferreira Guimarães"
+  },
+  {
+   "type": "Rua",
+   "name": "José Firmino do Amaral"
+  },
+  {
+   "type": "Avenida",
+   "name": "José Garcia"
+  },
+  {
+   "type": "Rua",
+   "name": "José Garcia"
+  },
+  {
+   "type": "Rua",
+   "name": "José Guapo"
+  },
+  {
+   "type": "Rua",
+   "name": "José Guilherme do Prado"
+  },
+  {
+   "type": "Rua",
+   "name": "José Hilário Soares"
+  },
+  {
+   "type": "Rua",
+   "name": "José Janusso"
+  },
+  {
+   "type": "Rua",
+   "name": "José Joaquim de Brito"
+  },
+  {
+   "type": "Rua",
+   "name": "José Lino da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "José Lino Destito"
+  },
+  {
+   "type": "Rua",
+   "name": "José Machado"
+  },
+  {
+   "type": "Rua",
+   "name": "José Maria Afonso"
+  },
+  {
+   "type": "Rua",
+   "name": "José Mariano"
+  },
+  {
+   "type": "Rua",
+   "name": "José Martins Barbosa"
+  },
+  {
+   "type": "Avenida",
+   "name": "José Menezes"
+  },
+  {
+   "type": "Rua",
+   "name": "José Pereira"
+  },
+  {
+   "type": "Rua",
+   "name": "José Ruiz Leão"
+  },
+  {
+   "type": "Avenida",
+   "name": "José Salim Nader"
+  },
+  {
+   "type": "Rua",
+   "name": "José Serante"
+  },
+  {
+   "type": "Rua",
+   "name": "José Simões Cruz"
+  },
+  {
+   "type": "Rua",
+   "name": "José Soares Ferreira"
+  },
+  {
+   "type": "Rua",
+   "name": "José Veiga Le Sueur"
+  },
+  {
+   "type": "Rua",
+   "name": "José Wagner Barbieri"
+  },
+  {
+   "type": "Rua",
+   "name": "Judith de Carvalho Bertoni"
+  },
+  {
+   "type": "Rua",
+   "name": "Jurandir Batista de Castilho"
+  },
+  {
+   "type": "Rua",
+   "name": "Kioche Takao"
+  },
+  {
+   "type": "Rua",
+   "name": "Lauresto da Silva Musa"
+  },
+  {
+   "type": "Rua",
+   "name": "Lazaro José Afonso"
+  },
+  {
+   "type": "Rua",
+   "name": "Lázaro José Afonso"
+  },
+  {
+   "type": "Rua",
+   "name": "Leandro José de Castilho"
+  },
+  {
+   "type": "Avenida",
+   "name": "Leonel Guilherme"
+  },
+  {
+   "type": "Avenida",
+   "name": "Leonel Guilherme Pereira"
+  },
+  {
+   "type": "Rua",
+   "name": "Lourdes de Souza Soares"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Amadeu"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Antônio Capobianco"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Florencio da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Madalena"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Paschoal"
+  },
+  {
+   "type": "Avenida",
+   "name": "Luiz Pereira Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Rossi"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Spósito"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiz Vicentim"
+  },
+  {
+   "type": "Rua",
+   "name": "Luiza Ciani Bot"
+  },
+  {
+   "type": "Rua",
+   "name": "Mamud Alli Murad"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Álvares"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Coelho"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel da Silva Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Dionísio"
+  },
+  {
+   "type": "Avenida",
+   "name": "Manoel Félix de Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Ferreira Pqueno"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Herreira Ruiz"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Maturana"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Messias de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Procópio Vieira"
+  },
+  {
+   "type": "Avenida",
+   "name": "Manoel Reino"
+  },
+  {
+   "type": "Avenida",
+   "name": "Manoel Rodrigo Santana"
+  },
+  {
+   "type": "Rua",
+   "name": "Manoel Sabino Lima Neto"
+  },
+  {
+   "type": "Rua",
+   "name": "Marcela Albanize"
+  },
+  {
+   "type": "Rua",
+   "name": "Marcelino Rodrigues Dourado"
+  },
+  {
+   "type": "Rua",
+   "name": "Marchese Celeste Manfredi"
+  },
+  {
+   "type": "Rua",
+   "name": "Marcio Luis Nascimento Maritan"
+  },
+  {
+   "type": "Rua",
+   "name": "Marcos Moro"
+  },
+  {
+   "type": "Avenida",
+   "name": "Marginal"
+  },
+  {
+   "type": "Avenida",
+   "name": "Marginal Corrego Monjolinho"
+  },
+  {
+   "type": "Avenida",
+   "name": "Marginal Luiz Guapo"
+  },
+  {
+   "type": "Rua",
+   "name": "Maria Conceição Jacintho Peres"
+  },
+  {
+   "type": "Rua",
+   "name": "Maria Crescencio Fachin"
+  },
+  {
+   "type": "Rua",
+   "name": "Maria Fernandes da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Maria Ferreira Marques"
+  },
+  {
+   "type": "Rua",
+   "name": "Maria Luiza Volpe Gasques"
+  },
+  {
+   "type": "Rua",
+   "name": "Mário Arruda"
+  },
+  {
+   "type": "Rua",
+   "name": "Mario Barbosa de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Mário Batista Pereira"
+  },
+  {
+   "type": "Avenida",
+   "name": "Mário Nonato"
+  },
+  {
+   "type": "Rua",
+   "name": "Mário Pereira Mota"
+  },
+  {
+   "type": "Rua",
+   "name": "Matheus Brancatti"
+  },
+  {
+   "type": "Avenida",
+   "name": "Miguel Brandão dos Reis"
+  },
+  {
+   "type": "Rua",
+   "name": "Miguel Calejon Sanches"
+  },
+  {
+   "type": "Rua",
+   "name": "Miguel Sansone"
+  },
+  {
+   "type": "Rua",
+   "name": "Minervino Barbosa"
+  },
+  {
+   "type": "Rua",
+   "name": "Moacir Zamarrenho"
+  },
+  {
+   "type": "Avenida",
+   "name": "Monsenhor"
+  },
+  {
+   "type": "Avenida",
+   "name": "Monsenhor Angelo Angioni"
+  },
+  {
+   "type": "Rua",
+   "name": "Monte Alegre"
+  },
+  {
+   "type": "Rua",
+   "name": "Nadyr Correa Luz"
+  },
+  {
+   "type": "Rua",
+   "name": "Narcizo Perez"
+  },
+  {
+   "type": "Rua",
+   "name": "Nelson Silva Babos"
+  },
+  {
+   "type": "Avenida",
+   "name": "Nove de Julho"
+  },
+  {
+   "type": "Rua",
+   "name": "Olimpia Carvalho de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Olindo Raimundo"
+  },
+  {
+   "type": "Rua",
+   "name": "Olindo Raymundo"
+  },
+  {
+   "type": "Rua",
+   "name": "Olívia Groco Magion"
+  },
+  {
+   "type": "Rua",
+   "name": "Olívia Maria da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Orlanda Cavalari Romão"
+  },
+  {
+   "type": "Rua",
+   "name": "Orlando Bertoni"
+  },
+  {
+   "type": "Rua",
+   "name": "Orlando Brando Lezi"
+  },
+  {
+   "type": "Rua",
+   "name": "Orlando Brandolezi"
+  },
+  {
+   "type": "Rua",
+   "name": "Osvaldo Antonio Rosa"
+  },
+  {
+   "type": "Rua",
+   "name": "Osvaldo Fernandes"
+  },
+  {
+   "type": "Rua",
+   "name": "Osvaldo Orsi"
+  },
+  {
+   "type": "Rua",
+   "name": "Oswaldo Cruz"
+  },
+  {
+   "type": "Avenida",
+   "name": "Otaviano Alves da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Otávio Moro"
+  },
+  {
+   "type": "Rua",
+   "name": "Palmira Marzinotto"
+  },
+  {
+   "type": "Rua",
+   "name": "Pará"
+  },
+  {
+   "type": "Rua",
+   "name": "Paraguai"
+  },
+  {
+   "type": "Rua",
+   "name": "Paraiba"
+  },
+  {
+   "type": "Rua",
+   "name": "Parana"
+  },
+  {
+   "type": "Rua",
+   "name": "Particular"
+  },
+  {
+   "type": "Rua",
+   "name": "Pascoal Catalanni"
+  },
+  {
+   "type": "Avenida",
+   "name": "Patrocinio Hipolito Pedroso"
+  },
+  {
+   "type": "Avenida",
+   "name": "Pedro de Toledo"
+  },
+  {
+   "type": "Rua",
+   "name": "Pedro Guarizo"
+  },
+  {
+   "type": "Avenida",
+   "name": "Pedro Vendramini"
+  },
+  {
+   "type": "Rua",
+   "name": "Pedro Volpi"
+  },
+  {
+   "type": "Rua",
+   "name": "Pernambuco"
+  },
+  {
+   "type": "Rua",
+   "name": "Piauí"
+  },
+  {
+   "type": "Rua",
+   "name": "Piratininga"
+  },
+  {
+   "type": "Rua",
+   "name": "Primeiro de Maio"
+  },
+  {
+   "type": "Rua",
+   "name": "Professor João Dionísio"
+  },
+  {
+   "type": "Rua",
+   "name": "Quinze de Novembro"
+  },
+  {
+   "type": "Rua",
+   "name": "Rafael Peres Meza"
+  },
+  {
+   "type": "Rua",
+   "name": "Raul Vieira Luz"
+  },
+  {
+   "type": "Rua",
+   "name": "Renato Sansone"
+  },
+  {
+   "type": "Avenida",
+   "name": "Rio Branco"
+  },
+  {
+   "type": "Avenida",
+   "name": "Rio Tietê"
+  },
+  {
+   "type": "Avenida",
+   "name": "Romeu Maia Souto"
+  },
+  {
+   "type": "Avenida",
+   "name": "Romeu Rodrigues Figueiredo"
+  },
+  {
+   "type": "Rua",
+   "name": "Rubens Lima"
+  },
+  {
+   "type": "Rua",
+   "name": "Rubens Pereira Ferra"
+  },
+  {
+   "type": "Rua",
+   "name": "Rubens Pereira Ferraz"
+  },
+  {
+   "type": "Rua",
+   "name": "Rufino Diogo Ferreira"
+  },
+  {
+   "type": "Avenida",
+   "name": "Rui Barbosa"
+  },
+  {
+   "type": "Rua",
+   "name": "Santo Antônio"
+  },
+  {
+   "type": "Rua",
+   "name": "Santo Volpi"
+  },
+  {
+   "type": "Rua",
+   "name": "Santos Dumont"
+  },
+  {
+   "type": "Rua",
+   "name": "São Benedito"
+  },
+  {
+   "type": "Rua",
+   "name": "São Bento"
+  },
+  {
+   "type": "Avenida",
+   "name": "São João"
+  },
+  {
+   "type": "Rua",
+   "name": "São Jorge"
+  },
+  {
+   "type": "Rua",
+   "name": "São José"
+  },
+  {
+   "type": "Avenida",
+   "name": "São Paulo"
+  },
+  {
+   "type": "Rua",
+   "name": "São Pedro"
+  },
+  {
+   "type": "Rua",
+   "name": "São Roque"
+  },
+  {
+   "type": "Rua",
+   "name": "São Sebastião"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastiana José Gonçalves"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Antônio de Mendonça"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Custodio"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Felix Mendonça"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião José Gonçalves"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Mendonça Adolfo"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Rodrigues de Oliveira"
+  },
+  {
+   "type": "Rua",
+   "name": "Sebastião Soares de Carvalho"
+  },
+  {
+   "type": "Rua",
+   "name": "Sete de Julho"
+  },
+  {
+   "type": "Rua",
+   "name": "Sete de Setembro"
+  },
+  {
+   "type": "Avenida",
+   "name": "Silio Pachoal"
+  },
+  {
+   "type": "Avenida",
+   "name": "Sílvio Fernandes Pedrosa"
+  },
+  {
+   "type": "Rua",
+   "name": "Simão Thomaz"
+  },
+  {
+   "type": "Rua",
+   "name": "Takico Takão"
+  },
+  {
+   "type": "Rua",
+   "name": "Tambori"
+  },
+  {
+   "type": "Rua",
+   "name": "Tenente Sebastião Machado"
+  },
+  {
+   "type": "Rua",
+   "name": "Tereza Brassalotte Orsi"
+  },
+  {
+   "type": "Rua",
+   "name": "Tereza Frederico"
+  },
+  {
+   "type": "Rua",
+   "name": "Tereza Paschoal Thomaz"
+  },
+  {
+   "type": "Largo",
+   "name": "Terra Nostra"
+  },
+  {
+   "type": "Rua",
+   "name": "Tiago Costa"
+  },
+  {
+   "type": "Rodovia",
+   "name": "Transbrasiliana"
+  },
+  {
+   "type": "Rua",
+   "name": "Três de Maio"
+  },
+  {
+   "type": "Rua",
+   "name": "Treze de Maio"
+  },
+  {
+   "type": "Rua",
+   "name": "Trinta de Novembro"
+  },
+  {
+   "type": "Rua",
+   "name": "Tuffi Murad"
+  },
+  {
+   "type": "Rua",
+   "name": "Valdolino de Oliveira Martins"
+  },
+  {
+   "type": "Rua",
+   "name": "Verenando Teixeira da Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Vicente Barbieri"
+  },
+  {
+   "type": "Rua",
+   "name": "Vicente Carbone"
+  },
+  {
+   "type": "Rodovia",
+   "name": "Vicinal Antônio Palharane"
+  },
+  {
+   "type": "Estrada",
+   "name": "Vicinal Eduardo Piton"
+  },
+  {
+   "type": "Estrada",
+   "name": "Vicinal Manoel Guapo"
+  },
+  {
+   "type": "Estrada",
+   "name": "Vicinal Manoel Guapó"
+  },
+  {
+   "type": "Rua",
+   "name": "Victalino Capoia"
+  },
+  {
+   "type": "Rua",
+   "name": "Vinte e Cinco de Janeiro"
+  },
+  {
+   "type": "Rua",
+   "name": "Vinte e Oito de Dezembro"
+  },
+  {
+   "type": "Rua",
+   "name": "Vinte e Quatro de Junho"
+  },
+  {
+   "type": "Rua",
+   "name": "Vitória Vanzela"
+  },
+  {
+   "type": "Rua",
+   "name": "Waldemar Silva"
+  },
+  {
+   "type": "Rua",
+   "name": "Wester Rodrigo Dezan"
+  },
+  {
+   "type": "Rua",
+   "name": "Zenobia Bernardi Vanzela"
+  }
+ ]
+}
