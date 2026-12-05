@@ -25,3 +25,8 @@ export function groupExtraNames(names: string[]): string[] {
   for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1)
   return Array.from(counts, ([n, c]) => (c > 1 ? `${c}x ${n}` : n))
 }
+
+/** Ordem alfabética (pt-BR): no painel o olho já sabe onde procurar. */
+export function byName<E extends { name: string }>(extras: E[]): E[] {
+  return [...extras].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }))
+}

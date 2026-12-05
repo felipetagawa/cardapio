@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react"
 import type { Catalog } from "@/lib/catalog"
 import { formatBRL } from "@/lib/domain/format"
 import { MAX_REMOVALS, MAX_REMOVAL_LEN, normalizeRemovals } from "@/lib/domain/removals"
-import { extrasFor, groupExtraNames, MAX_EXTRAS_PER_ITEM, MAX_SAME_EXTRA } from "@/lib/domain/extras"
+import { byName, extrasFor, groupExtraNames, MAX_EXTRAS_PER_ITEM, MAX_SAME_EXTRA } from "@/lib/domain/extras"
 import { lineKey, type FormLine } from "./orderFormState"
 
 type Props = {
@@ -41,7 +41,7 @@ export function OrderLines({ lines, catalog, locked, onQty, onChangeExtra, onSet
         const extras = line.extraIds.map((id) => catalog.extras.find((e) => e.id === id)).filter((e) => e !== undefined)
         const unit = (product?.price ?? 0) + extras.reduce((s, e) => s + e.price, 0)
         // Painel vê todos (inclusive os que não estão no cardápio impresso), só os que valem para o produto.
-        const available = product ? extrasFor(product, catalog.extras) : []
+        const available = product ? byName(extrasFor(product, catalog.extras)) : []
         const canTurbo = !locked && available.length > 0
         const canRemove = !locked && (product?.allowExtras ?? false)
         const ingredients = product?.ingredients ?? []

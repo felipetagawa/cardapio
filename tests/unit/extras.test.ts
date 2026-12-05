@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { extrasFor, groupExtraNames, MAX_SAME_EXTRA } from "@/lib/domain/extras"
+import { byName, extrasFor, groupExtraNames, MAX_SAME_EXTRA } from "@/lib/domain/extras"
 
 const extras = [
   { id: 1, categorySlug: "salgados", name: "Mussarela" },
@@ -31,5 +31,14 @@ describe("groupExtraNames", () => {
   })
   it("limite de repetição é maior que 1", () => {
     expect(MAX_SAME_EXTRA).toBeGreaterThan(1)
+  })
+})
+
+describe("byName", () => {
+  it("ordem alfabética sem ligar para acento", () => {
+    const names = ["Ovo", "Orégano", "Azeitona", "Carne moída", "Calabresa", "Catupiry", "Carne desfiada"]
+    expect(byName(names.map((name) => ({ name }))).map((e) => e.name)).toEqual([
+      "Azeitona", "Calabresa", "Carne desfiada", "Carne moída", "Catupiry", "Orégano", "Ovo",
+    ])
   })
 })
