@@ -3,6 +3,7 @@ import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { businessDay } from "@/lib/domain/businessDay"
 import { describeChanges, sameAddress, type OrderSnapshot } from "@/lib/domain/changes"
 import { priceOrder } from "@/lib/domain/pricing"
+import { extrasFor } from "@/lib/domain/extras"
 import {
   ACTIVE_STAGES,
   ItemsLockedError,
@@ -44,16 +45,20 @@ type ResolvedItem = {
 
 async function resolveItems(tx: Tx, input: OrderInput): Promise<ResolvedItem[]> {
   const productIds = Array.from(new Set(input.items.map((i) => i.productId)))
-  const extraIds = Array.from(new Set(input.items.flatMap((i) => i.extraIds)))
   const [products, extras] = await Promise.all([
     tx.product.findMany({ where: { id: { in: productIds } }, include: { category: true } }),
-    tx.extra.findMany({ where: { id: { in: extraIds } } }),
+    // Todos (a lista é pequena): para saber quais valem para cada produto.
+    tx.extra.findMany({ include: { category: true } }),
   ])
   return input.items.map((item) => {
     const product = products.find((p) => p.id === item.productId)
     if (!product) throw new ValidationError(`Produto ${item.productId} não existe`)
-    if (item.extraIds.length > 0 && !product.category.allowExtras) {
-      throw new ValidationError(`${product.name} não aceita acréscimo`)
+    const allowed = extrasFor(
+      { categorySlug: product.category.slug, allowExtras: product.category.allowExtras },
+      extras.map((e) => ({ id: e.id, categorySlug: e.category.slug }))
+    )
+    if (item.extraIds.some((id) => extras.some((e) => e.id === id) && !allowed.some((a) => a.id === id))) {
+      throw new ValidationError(`${product.name} não aceita esse acréscimo`)
     }
     const removals = item.removals ?? []
     if (removals.length > 0 && !product.category.allowExtras) {

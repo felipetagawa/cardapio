@@ -81,6 +81,7 @@ export default function ExtrasPage() {
                                     <span className="truncate text-[17px] font-bold text-stone-50">{extra.name}</span>
                                     <span className="truncate text-[14px] text-stone-400">
                                         {extra.category?.name || "Sem categoria"} · {formatBRL(extra.price)}
+                                        {extra.showInLink === false && " · só no painel"}
                                     </span>
                                 </div>
                                 <button

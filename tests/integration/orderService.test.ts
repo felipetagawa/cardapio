@@ -190,3 +190,28 @@ test("despacho é tudo ou nada", async () => {
   await expect(dispatchOrders([a.id, b.id], { now })).rejects.toThrow()
   expect((await listQueue()).find((o) => o.id === a.id)?.stage).toBe("READY")
 })
+
+describe("acréscimos fora do cardápio", () => {
+  test("carne + carne + azeitona num gourmet: 5 + 5 + 3", async () => {
+    const carne = await eid("Carne moída")
+    const azeitona = await eid("Azeitona")
+    const o = await createOrder(
+      await input({ chargeDelivery: false, items: [{ productId: await pid("Samurai"), quantity: 1, extraIds: [carne, carne, azeitona] }] }),
+      { source: "PANEL", now }
+    )
+    const samurai = await prisma.product.findFirstOrThrow({ where: { name: "Samurai" } })
+    expect(o.subtotal).toBe(samurai.price + 13)
+    expect(o.items[0].extras).toEqual(["Carne moída", "Carne moída", "Azeitona"])
+  })
+  test("canela só vai em doce", async () => {
+    const canela = await eid("Canela")
+    const doce = await createOrder(await input({ items: [{ productId: await pid("Beijinho"), quantity: 1, extraIds: [canela] }] }), { source: "PANEL", now })
+    expect(doce.subtotal).toBe(16)
+    await expect(
+      createOrder(await input({ items: [{ productId: await pid("Calabresa"), quantity: 1, extraIds: [canela] }] }), { source: "PANEL", now })
+    ).rejects.toThrow(ValidationError)
+    await expect(
+      createOrder(await input({ items: [{ productId: await pid("Beijinho"), quantity: 1, extraIds: [await eid("Bacon")] }] }), { source: "PANEL", now })
+    ).rejects.toThrow(ValidationError)
+  })
+})

@@ -8,7 +8,8 @@ test("cardápio real", async () => {
   expect(await count("gourmet")).toBe(5)
   expect(await count("doce")).toBe(7)
   expect(await count("bebidas")).toBe(4)
-  expect(await prisma.extra.count()).toBe(6)
+  expect(await prisma.extra.count()).toBe(16)
+  expect(await prisma.extra.count({ where: { showInLink: true } })).toBe(6)
   const price = async (name: string) => (await prisma.product.findFirstOrThrow({ where: { name } })).price
   expect(await price("Carne desfiada c/ Catupiry")).toBe(18)
   expect(await price("Portuguesa")).toBe(18)

@@ -5,6 +5,7 @@ import { normalizeRemovals } from "@/lib/domain/removals"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
 import { CITY_STREETS, matchStreet, streetFullName, type CityStreet } from "@/lib/maps/streetMatch"
 import { closestProducts } from "./fuzzy"
+import { extrasFor, MAX_EXTRAS_PER_ITEM as MAX_EXTRAS, MAX_SAME_EXTRA } from "@/lib/domain/extras"
 
 // Confere a resposta do Gemini contra o cardápio. Nada do modelo entra sem passar por aqui:
 // produto e acréscimo têm de existir, quantidade de 1 a 30, pagamento conhecido.
@@ -12,7 +13,6 @@ import { closestProducts } from "./fuzzy"
 export class VoiceOutputError extends Error {}
 
 export const MAX_VOICE_QUANTITY = 30
-const MAX_EXTRAS = 10
 
 export type Suggestion = { productId: number; name: string }
 
@@ -112,13 +112,16 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: City
       continue
     }
     const extraIds: number[] = []
+    const allowed = extrasFor(product, catalog.extras)
     for (const id of list(entry.extraIds)) {
       const extra = extras.get(int(id) ?? -1)
-      if (!extra || !product.allowExtras) {
+      if (!extra || !allowed.some((a) => a.id === extra.id)) {
         problems.push({ kind: "unknownExtra", heard: extra?.name ?? String(id), productName: product.name })
         continue
       }
-      if (!extraIds.includes(extra.id) && extraIds.length < MAX_EXTRAS) extraIds.push(extra.id)
+      // Repetido vale ("carne + carne"), até MAX_SAME_EXTRA do mesmo.
+      const same = extraIds.filter((x) => x === extra.id).length
+      if (same < MAX_SAME_EXTRA && extraIds.length < MAX_EXTRAS) extraIds.push(extra.id)
     }
     const removals = product.allowExtras ? normalizeRemovals(entry.removals) : []
     items.push({ productId: product.id, name: product.name, quantity, extraIds, removals, heard })

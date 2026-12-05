@@ -47,6 +47,18 @@ const EXTRAS = [
   ["Ovo", 3],
   ["Cheddar", 4],
 ] as const
+// Fora do cardápio impresso: só no painel (migração 20261205120000_acrescimos_fora_do_cardapio).
+const PANEL_EXTRAS = [
+  ["Carne moída", 5],
+  ["Carne desfiada", 5],
+  ["Frango", 5],
+  ["Calabresa", 5],
+  ["Palmito", 5],
+  ["Tomate", 3],
+  ["Cebola", 3],
+  ["Azeitona", 3],
+  ["Orégano", 1],
+] as const
 
 type NewProduct = { name: string; price: number; description?: string; ingredients?: string[]; gridRow?: string; gridCol?: number }
 
@@ -84,4 +96,10 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
     await prisma.product.createMany({ data: products.map((p) => ({ ...p, categoryId: id[slug] })) })
   }
   await prisma.extra.createMany({ data: EXTRAS.map(([name, price]) => ({ name, price, categoryId: id.salgados })) })
+  await prisma.extra.createMany({
+    data: [
+      ...PANEL_EXTRAS.map(([name, price]) => ({ name, price, categoryId: id.salgados, showInLink: false })),
+      { name: "Canela", price: 1, categoryId: id.doce, showInLink: false },
+    ],
+  })
 }

@@ -5,7 +5,7 @@ const products = [
   { id: 1, name: "Frango c/ Catupiry", price: 17, allowExtras: true },
   { id: 2, name: "Coca-Cola 2 L", price: 15, allowExtras: false },
 ]
-const extras = [{ id: 5, name: "Bacon", price: 4 }]
+const extras = [{ id: 5, name: "Bacon", price: 4, categorySlug: "salgados", showInLink: true }]
 
 test("lista vazia não é pedido", () => expect(parseReorder("[]")).toBeNull())
 test("JSON quebrado", () => expect(parseReorder("x")).toBeNull())
@@ -34,7 +34,7 @@ test("preço e nome do cardápio atual; acréscimo sumido sai; produto sumido co
   )
   expect(r.skipped).toBe(1)
   expect(r.items).toEqual([
-    { id: 1, name: "Frango c/ Catupiry", price: 17, quantity: 2, extras: [{ id: 5, name: "Bacon", price: 4 }], removals: [] },
+    { id: 1, name: "Frango c/ Catupiry", price: 17, quantity: 2, extras: [{ id: 5, name: "Bacon", price: 4, categorySlug: "salgados", showInLink: true }], removals: [] },
     { id: 2, name: "Coca-Cola 2 L", price: 15, quantity: 1, extras: [], removals: [] },
   ])
 })

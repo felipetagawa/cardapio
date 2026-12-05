@@ -1,4 +1,5 @@
 import type { Catalog } from "@/lib/catalog"
+import { extrasFor } from "@/lib/domain/extras"
 
 /**
  * "order": o pedido inteiro, falado. "item": só um sabor, falado de novo no card "Entendi" ("Falar o
@@ -14,7 +15,11 @@ function rules(): string[] {
     "- Quantidade falada por extenso vira número ('duas pizza' = 2). 'um' ou 'uma' = 1 ('uma de frango' = 1). Sem quantidade, 1.",
     "- Número que é tamanho, não quantidade: 'coca dois litros' é 1 Coca-Cola 2 L; '600 ml', 'lata' e '2 L' também são tamanho, não quantidade.",
     "- 'sem tomate', 'sem cebola': coloque em 'removals' do item, só o ingrediente ('Tomate'), mesmo que não esteja na lista de ingredientes.",
-    "- 'com bacon a mais', 'turbinado com ovo': ids em 'extraIds', só de CARDAPIO.acrescimos e só se o produto aceitaAcrescimo.",
+    "- Acréscimo (turbo): 'turbo de carne', 'turbinado com ovo', 'com bacon a mais', 'mais azeitona', 'extra catupiry', '+ carne', 'adicional de frango'. Ponha o id em 'extraIds' do item, só de CARDAPIO.acrescimos e só se a categoria do produto estiver em 'vale' do acréscimo. 'Carne' sozinha num turbo é 'Carne moída'.",
+    "- 'Turbo', 'a mais', 'extra', 'adicional' e '+' são acréscimo e não mudam o sabor: 'carne com turbo de catupiry' é Carne moída + acréscimo Catupiry; já 'carne com catupiry' (sem turbo) é o produto 'Carne moída c/ Catupiry'.",
+    "- Acréscimo repetido conta cada vez: '+ carne + carne', 'dobro de carne', '2x carne', 'carne dupla' = o id de Carne moída duas vezes em 'extraIds'.",
+    "- Turbo que vale para vários pastéis ('os dois com turbo de bacon') vai em cada um deles.",
+    "- Acréscimo pedido que não existe em CARDAPIO.acrescimos: não descarte; ponha em 'unknown' com heard 'acréscimo <o que pediu>' e quantity 1.",
     "- 'vai retirar', 'busca no balcão': pickup true. Entrega: pickup false e o endereço em 'address' como foi falado, número em algarismos ('quatrocentos e cinquenta' = '450').",
     "- Pagamento: PIX, DINHEIRO ou CARTAO; se não falou, NENHUM. 'troco pra cem' = changeFor 100. 'pix já pago' = paid true.",
     "- Nome do cliente e telefone só se forem ditos (ou escritos, no print). Outras instruções (ex.: 'portão azul', 'bem passado') em 'note'.",
@@ -23,15 +28,24 @@ function rules(): string[] {
 
 // Instrução para o Gemini. O cardápio vai como dado (JSON), não como texto livre.
 export function buildVoicePrompt(catalog: Catalog, mode: VoiceMode = "order"): string {
+  const categoryNames = Array.from(
+    new Map(catalog.products.map((p) => [p.categorySlug, { categorySlug: p.categorySlug, allowExtras: p.allowExtras, name: p.categoryName }])).values()
+  )
   const menu = {
     produtos: catalog.products.map((p) => ({
       id: p.id,
       nome: p.name,
       categoria: p.categoryName,
       ingredientes: p.ingredients,
-      aceitaAcrescimo: p.allowExtras,
+      aceitaAcrescimo: extrasFor(p, catalog.extras).length > 0,
     })),
-    acrescimos: catalog.extras.map((e) => ({ id: e.id, nome: e.name, preco: e.price })),
+    // 'vale': categorias de produto em que o acréscimo pode ir (ex.: Canela só em Doces).
+    acrescimos: catalog.extras.map((e) => ({
+      id: e.id,
+      nome: e.name,
+      preco: e.price,
+      vale: categoryNames.filter((c) => extrasFor(c, catalog.extras).some((x) => x.id === e.id)).map((c) => c.name),
+    })),
     pagamentos: ["PIX", "DINHEIRO", "CARTAO"],
   }
   if (mode === "item") {

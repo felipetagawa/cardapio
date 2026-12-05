@@ -18,14 +18,15 @@ export async function POST(req: Request) {
     const denied = await rejectWithoutSession()
     if (denied) return denied
     try {
-        const { name, price, description, categoryId } = await req.json()
+        const { name, price, description, categoryId, showInLink } = await req.json()
 
         const extra = await prisma.extra.create({
             data: {
                 name,
                 price: parseFloat(price),
                 description,
-                categoryId: parseInt(categoryId)
+                categoryId: parseInt(categoryId),
+                ...(typeof showInLink === "boolean" ? { showInLink } : {}),
             }
         })
 

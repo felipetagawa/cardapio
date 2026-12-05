@@ -48,6 +48,8 @@ model Extra {
   name        String
   price       Float
   description String?
+  /// false: só no painel (acréscimo que não está no cardápio impresso).
+  showInLink  Boolean   @default(true)
   categoryId  Int
   category    Category  @relation(fields: [categoryId], references: [id])
   products    Product[] // Explicit relation for logic if needed (or just by category)

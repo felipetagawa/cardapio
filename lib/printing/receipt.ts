@@ -6,6 +6,7 @@ import { RECEIPT_LOGO } from "@/lib/printing/constants"
 import { SIZE_COLS, type ReceiptLine, type ReceiptText } from "@/lib/printing/escpos"
 import { LOGO } from "@/lib/printing/logo"
 import { COLS } from "@/lib/printing/text"
+import { groupExtraNames } from "@/lib/domain/extras"
 
 export type ReceiptKind = "NEW" | "CHANGED" | "COPY" | "CANCELED" | "TEST"
 
@@ -106,7 +107,7 @@ function body(order: ReceiptOrder): ReceiptLine[] {
     for (const removal of item.removals ?? []) {
       lines.push({ text: `   ${upper(`sem ${removal}`)}`, size: "tall", bold: true, invert: true, pre: true })
     }
-    for (const extra of item.extras) lines.push({ text: `   + ${extra}`, bold: true, pre: true })
+    for (const extra of groupExtraNames(item.extras)) lines.push({ text: `   + ${extra}`, bold: true, pre: true })
   }
   lines.push(rule("="))
   if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })

@@ -23,7 +23,7 @@ export default async function Home() {
           </p>
         </div>
       )}
-      <Menu products={products} extras={extras} storeOpen={storeOpen} />
+      <Menu products={products} extras={extras.filter((e) => e.showInLink)} storeOpen={storeOpen} />
       {storeOpen && <Footer />}
     </main>
   )

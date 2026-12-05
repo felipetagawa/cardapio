@@ -8,7 +8,7 @@ const catalog = {
     { id: 1, name: "Frango c/ Catupiry", price: 17, description: null, image: null, categorySlug: "salgados", categoryName: "Salgados", allowExtras: true, ingredients: ["Frango", "Catupiry"], gridRow: "Frango", gridCol: 3 },
     { id: 2, name: "Coca-Cola lata 350 ml", price: 6, description: null, image: null, categorySlug: "bebidas", categoryName: "Bebidas", allowExtras: false, ingredients: [], gridRow: null, gridCol: null },
   ],
-  extras: [{ id: 9, name: "Bacon", price: 4 }],
+  extras: [{ id: 9, name: "Bacon", price: 4, categorySlug: "salgados", showInLink: true }],
 }
 const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", addressNumber: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false, chargeDelivery: false }
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
@@ -225,4 +225,17 @@ describe("número da casa em campo separado", () => {
     const street = { formattedAddress: "Rua B", neighborhood: "Centro", lat: 1, lng: 2, inCity: true, route: "Rua B", streetNumber: null }
     expect(keepPlaceForText(street, joinAddress("Rua B", "20"))).toMatchObject({ formattedAddress: "Rua B, 20", lat: 1 })
   })
+})
+
+test("changeExtra: o mesmo acréscimo repete e o − tira um", () => {
+  let s = run({ type: "bump", productId: 1, delta: 1 })
+  s = formReducer(s, { type: "changeExtra", key: "1:", extraId: 9, delta: 1 })
+  s = formReducer(s, { type: "changeExtra", key: "1:9", extraId: 9, delta: 1 })
+  expect(s.lines).toEqual([{ key: "1:9,9", productId: 1, quantity: 1, extraIds: [9, 9], removals: [] }])
+  s = formReducer(s, { type: "changeExtra", key: "1:9,9", extraId: 9, delta: 1 })
+  s = formReducer(s, { type: "changeExtra", key: "1:9,9,9", extraId: 9, delta: 1 })
+  expect(s.lines[0].extraIds).toEqual([9, 9, 9])
+  s = formReducer(s, { type: "changeExtra", key: "1:9,9,9", extraId: 9, delta: -1 })
+  expect(s.lines[0].extraIds).toEqual([9, 9])
+  expect(formStatus(s, catalog, null).subtotal).toBe(17 + 4 + 4)
 })

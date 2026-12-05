@@ -16,6 +16,7 @@ export function ExtraForm({ initialData, onSuccess, onCancel }: ExtraFormProps) 
     const [description, setDescription] = useState(initialData?.description || "")
     const [categoryId, setCategoryId] = useState(initialData?.categoryId.toString() || "")
     const [categories, setCategories] = useState<Category[]>([])
+    const [showInLink, setShowInLink] = useState(initialData?.showInLink ?? true)
 
     useEffect(() => {
         // Fetch categories for selection
@@ -40,7 +41,8 @@ export function ExtraForm({ initialData, onSuccess, onCancel }: ExtraFormProps) 
             name,
             price: parseFloat(price),
             description,
-            categoryId: parseInt(categoryId)
+            categoryId: parseInt(categoryId),
+            showInLink,
         }
 
         try {
@@ -100,6 +102,19 @@ export function ExtraForm({ initialData, onSuccess, onCancel }: ExtraFormProps) 
                         <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                 </select>
+            </label>
+
+            <label className="flex min-h-[56px] items-center gap-3 rounded-xl border border-stone-700 bg-stone-900 px-3 text-[16px] font-bold text-stone-100">
+                <input
+                    type="checkbox"
+                    className="h-6 w-6 accent-orange-500"
+                    checked={showInLink}
+                    onChange={(e) => setShowInLink(e.target.checked)}
+                />
+                <span className="flex flex-col">
+                    Aparece no link do cliente
+                    <span className="text-[13px] font-normal text-stone-400">Desmarcado: só vocês lançam no painel</span>
+                </span>
             </label>
 
             <div className="grid grid-cols-2 gap-2 pt-2">

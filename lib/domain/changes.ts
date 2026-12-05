@@ -1,3 +1,4 @@
+import { groupExtraNames } from "./extras"
 import { removalsKey } from "./removals"
 
 export type OrderSnapshot = {
@@ -16,7 +17,7 @@ function tally(lines: OrderSnapshot["lines"]): Map<string, Entry> {
     const removals = l.removals ?? []
     const key = `${l.name}|${extras.join("+")}|${removalsKey(removals)}`
     const details = [
-      ...(extras.length > 0 ? [`+ ${extras.join(", ")}`] : []),
+      ...(extras.length > 0 ? [`+ ${groupExtraNames(extras).join(", ")}`] : []),
       ...removals.map((r) => `sem ${r.toLocaleLowerCase("pt-BR")}`),
     ]
     const label = details.length > 0 ? `${l.name} (${details.join(", ")})` : l.name

@@ -14,7 +14,8 @@ export type CatalogProduct = {
   gridRow: string | null
   gridCol: number | null
 }
-export type CatalogExtra = { id: number; name: string; price: number }
+/** categorySlug: de qual lista é (lib/domain/extras.ts). showInLink false: só no painel. */
+export type CatalogExtra = { id: number; name: string; price: number; categorySlug: string; showInLink: boolean }
 export type Catalog = { products: CatalogProduct[]; extras: CatalogExtra[] }
 
 export async function loadCatalog(): Promise<Catalog> {
@@ -23,7 +24,7 @@ export async function loadCatalog(): Promise<Catalog> {
       include: { category: true },
       orderBy: [{ category: { order: "asc" } }, { id: "asc" }],
     }),
-    prisma.extra.findMany({ orderBy: { id: "asc" } }),
+    prisma.extra.findMany({ include: { category: true }, orderBy: { id: "asc" } }),
   ])
   return {
     products: products.map((p) => ({
@@ -39,6 +40,6 @@ export async function loadCatalog(): Promise<Catalog> {
       gridRow: p.gridRow,
       gridCol: p.gridCol,
     })),
-    extras: extras.map((e) => ({ id: e.id, name: e.name, price: e.price })),
+    extras: extras.map((e) => ({ id: e.id, name: e.name, price: e.price, categorySlug: e.category.slug, showInLink: e.showInLink })),
   }
 }

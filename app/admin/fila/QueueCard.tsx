@@ -9,6 +9,7 @@ import type { OrderAction, QueueOrder } from "@/lib/orders/types"
 import { printBadge, printButton, type PrintBadge, type PrintTone } from "@/lib/printing/view"
 import { useQueue } from "../QueueProvider"
 import { cardFlags } from "./queueView"
+import { groupExtraNames } from "@/lib/domain/extras"
 
 /** Toques que a Fila deixa desfazer por 10 s: "Pronto" e "Retirado". */
 export type UndoableAction = "ready" | "dispatch"
@@ -156,7 +157,7 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
                   sem {removal}
                 </span>
               ))}
-              {item.extras.map((extra) => (
+              {groupExtraNames(item.extras).map((extra) => (
                 <span key={extra} className="text-orange-300"> + {extra}</span>
               ))}
             </li>

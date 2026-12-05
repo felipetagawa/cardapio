@@ -4,6 +4,7 @@ import type { Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { OrderInput, PaymentMethod, QueueOrder } from "@/lib/orders/types"
 import { normalizeRemovals, removalsKey } from "@/lib/domain/removals"
+import { MAX_EXTRAS_PER_ITEM as MAX_EXTRAS_PER_LINE, MAX_SAME_EXTRA } from "@/lib/domain/extras"
 
 export type FormLine = { key: string; productId: number; quantity: number; extraIds: number[]; removals: string[] }
 
@@ -41,6 +42,8 @@ export type FormAction =
   | { type: "lineQty"; key: string; delta: 1 | -1 }
   | { type: "removeLine"; key: string }
   | { type: "toggleExtra"; key: string; extraId: number }
+  /** +1 ou −1 de um acréscimo no pastel (o mesmo pode repetir: "carne + carne"). */
+  | { type: "changeExtra"; key: string; extraId: number; delta: 1 | -1 }
   | { type: "setRemovals"; key: string; removals: string[] }
   | { type: "addLine"; productId: number; quantity: number; extraIds: number[]; removals: string[] }
   | { type: "set"; patch: Partial<FormState> }
@@ -93,6 +96,22 @@ function addTo(lines: FormLine[], line: FormLine, delta: number, after?: string)
   return [...lines.slice(0, anchor + 1), created, ...lines.slice(anchor + 1)]
 }
 
+function changeExtra(lines: FormLine[], key: string, extraId: number, delta: 1 | -1): FormLine[] {
+  const line = lines.find((l) => l.key === key)
+  if (!line) return lines
+  const count = line.extraIds.filter((id) => id === extraId).length
+  let extraIds: number[]
+  if (delta > 0) {
+    if (count >= MAX_SAME_EXTRA || line.extraIds.length >= MAX_EXTRAS_PER_LINE) return lines
+    extraIds = [...line.extraIds, extraId]
+  } else {
+    if (count === 0) return lines
+    const at = line.extraIds.indexOf(extraId)
+    extraIds = [...line.extraIds.slice(0, at), ...line.extraIds.slice(at + 1)]
+  }
+  return moveOne(lines, line, makeLine(line.productId, extraIds, 1, line.removals))
+}
+
 function toggleExtra(lines: FormLine[], key: string, extraId: number): FormLine[] {
   const line = lines.find((l) => l.key === key)
   if (!line) return lines
@@ -127,6 +146,8 @@ export function formReducer(state: FormState, action: FormAction): FormState {
     }
     case "removeLine":
       return { ...state, lines: state.lines.filter((l) => l.key !== action.key) }
+    case "changeExtra":
+      return { ...state, lines: changeExtra(state.lines, action.key, action.extraId, action.delta) }
     case "toggleExtra":
       return { ...state, lines: toggleExtra(state.lines, action.key, action.extraId) }
     case "setRemovals":

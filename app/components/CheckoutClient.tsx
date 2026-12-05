@@ -19,7 +19,8 @@ import { normalizePhoneBR, waLink } from "@/lib/domain/whatsapp"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import { applySuggestion, clearSuggestion, shouldKeepPlace, type AddressFields } from "@/lib/maps/suggestion"
 
-export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean; ingredients: string[] }
+/** extraIds: acréscimos que o cliente pode pôr neste produto. */
+export type CheckoutProduct = { id: number; name: string; price: number; allowExtras: boolean; ingredients: string[]; extraIds: number[] }
 
 interface CheckoutClientProps {
     products: CheckoutProduct[]
@@ -162,7 +163,7 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                 const product = productById.get(item.id)
                 if (!product) return []
                 // Acréscimo guardado num produto que não aceita (doce, bebida) não vai: o servidor recusaria.
-                const extras = product.allowExtras ? (item.extras ?? []).flatMap((e) => extraById.get(e.id) ?? []) : []
+                const extras = (item.extras ?? []).filter((e) => product.extraIds.includes(e.id)).flatMap((e) => extraById.get(e.id) ?? [])
                 const removals = product.allowExtras ? (item.removals ?? []) : []
                 const unit = product.price + extras.reduce((s, e) => s + e.price, 0)
                 return [{ item, product, extras, removals, lineTotal: unit * item.quantity }]
@@ -355,9 +356,9 @@ export function CheckoutClient({ products, availableExtras, storeOpen }: Checkou
                             removals={line.removals}
                             ingredients={line.product.ingredients}
                             lineTotal={line.lineTotal}
-                            allowExtras={line.product.allowExtras && availableExtras.length > 0}
+                            allowExtras={line.product.extraIds.length > 0}
                             allowRemovals={line.product.allowExtras}
-                            availableExtras={availableExtras}
+                            availableExtras={availableExtras.filter((e) => line.product.extraIds.includes(e.id))}
                             onQuantity={(q) => updateQuantity(line.item.internalId!, q)}
                             onUpdateExtras={updateItemExtras}
                             onUpdateRemovals={updateItemRemovals}

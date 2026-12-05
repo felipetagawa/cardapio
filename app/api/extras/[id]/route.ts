@@ -6,7 +6,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     const denied = await rejectWithoutSession()
     if (denied) return denied
     try {
-        const { name, price, description, categoryId } = await req.json()
+        const { name, price, description, categoryId, showInLink } = await req.json()
         const id = parseInt(params.id)
 
         const extra = await prisma.extra.update({
@@ -15,7 +15,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
                 name,
                 price: parseFloat(price),
                 description,
-                categoryId: parseInt(categoryId)
+                categoryId: parseInt(categoryId),
+                ...(typeof showInLink === "boolean" ? { showInLink } : {}),
             }
         })
 

@@ -1,11 +1,10 @@
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
 import { normalizeRemovals } from "@/lib/domain/removals"
+import { MAX_EXTRAS_PER_ITEM, MAX_SAME_EXTRA } from "@/lib/domain/extras"
 import { ValidationError, type OrderInput, type PaymentMethod } from "./types"
 
 const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
 const MAX_QUANTITY = 50
-// Um pastel com mais acréscimos que isso não existe; o limite barra pedidos que gravariam milhões de linhas.
-const MAX_EXTRAS_PER_ITEM = 10
 
 function text(value: unknown): string | null {
   if (typeof value !== "string") return null
@@ -15,6 +14,13 @@ function text(value: unknown): string | null {
 
 function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null
+}
+
+// O mesmo acréscimo pode repetir ("carne + carne"), até MAX_SAME_EXTRA vezes.
+function tooManyOfOne(ids: number[]): boolean {
+  const counts = new Map<number, number>()
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
+  return Array.from(counts.values()).some((c) => c > MAX_SAME_EXTRA)
 }
 
 function isId(value: unknown): value is number {
@@ -38,7 +44,7 @@ export function parseOrderInput(body: unknown): OrderInput {
       !Array.isArray(extraIds) ||
       !extraIds.every(isId) ||
       extraIds.length > MAX_EXTRAS_PER_ITEM ||
-      new Set(extraIds).size !== extraIds.length
+      tooManyOfOne(extraIds as number[])
     ) {
       throw new ValidationError("Acréscimo inválido")
     }

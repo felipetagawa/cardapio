@@ -125,7 +125,7 @@ describe("parecença e instrução", () => {
     const prompt = buildVoicePrompt(catalog)
     const menu = JSON.parse(prompt.slice(prompt.indexOf("CARDAPIO = ") + 11))
     expect(menu.produtos.find((p: { id: number }) => p.id === 30)).toMatchObject({ nome: "Especial Pizza", ingredientes: ["Presunto", "Mussarela", "Tomate", "Orégano"] })
-    expect(menu.acrescimos).toHaveLength(2)
+    expect(menu.acrescimos).toHaveLength(4)
   })
 })
 
@@ -171,5 +171,24 @@ describe("rua conferida com a lista da cidade", () => {
   })
   test("nenhuma: mantém o ouvido", () => {
     expect(run({ address: { street: "Rua dos Unicórnios", number: "1" } }).address).toMatchObject({ street: "Rua dos Unicórnios", streetCheck: "none", streetOptions: [] })
+  })
+})
+
+describe("acréscimos (turbo)", () => {
+  test("carne + carne + azeitona: repetido conta cada vez", () => {
+    const r = run({ items: [{ productId: 22, quantity: 1, extraIds: [7, 7, 4], removals: [], heard: "pizza turbo carne carne bacon" }] })
+    expect(r.items[0].extraIds).toEqual([7, 7, 4])
+  })
+  test("canela só vai em doce; em salgado vira aviso", () => {
+    const doce = run({ items: [{ productId: 36, quantity: 1, extraIds: [8], removals: [], heard: "bis branco com canela" }] })
+    expect(doce.items[0].extraIds).toEqual([8])
+    const salgado = run({ items: [{ productId: 22, quantity: 1, extraIds: [8], removals: [], heard: "pizza com canela" }] })
+    expect(salgado.items[0].extraIds).toEqual([])
+    expect(salgado.problems.some((p) => p.kind === "unknownExtra")).toBe(true)
+  })
+  test("o prompt diz em que categoria cada acréscimo vale e fala de turbo", () => {
+    const prompt = buildVoicePrompt(catalog, "print")
+    expect(prompt).toContain('"nome":"Canela","preco":1,"vale":["doce"]')
+    expect(prompt).toContain("turbo")
   })
 })

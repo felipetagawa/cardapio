@@ -652,7 +652,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
             catalog={catalog}
             locked={locked}
             onQty={(key, delta) => dispatch({ type: "lineQty", key, delta })}
-            onToggleExtra={(key, extraId) => dispatch({ type: "toggleExtra", key, extraId })}
+            onChangeExtra={(key, extraId, delta) => dispatch({ type: "changeExtra", key, extraId, delta })}
               onSetRemovals={(key, removals) => dispatch({ type: "setRemovals", key, removals })}
           />
         </section>

@@ -17,7 +17,9 @@ export const voiceCatalog: Catalog = {
     p(45, "Coca-Cola 2 L", 15, "bebidas"),
   ],
   extras: [
-    { id: 4, name: "Bacon", price: 4 },
-    { id: 5, name: "Ovo", price: 3 },
+    { id: 4, name: "Bacon", price: 4, categorySlug: "salgados", showInLink: true },
+    { id: 5, name: "Ovo", price: 3, categorySlug: "salgados", showInLink: true },
+    { id: 7, name: "Carne moída", price: 5, categorySlug: "salgados", showInLink: false },
+    { id: 8, name: "Canela", price: 1, categorySlug: "doce", showInLink: false },
   ],
 }
