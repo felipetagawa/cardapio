@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { requireSessionPage } from "@/lib/auth/requireSession"
 import { AdminShell } from "./AdminShell"
 
 export const metadata: Metadata = {
@@ -12,8 +11,12 @@ export const metadata: Metadata = {
   viewport: { width: "device-width", initialScale: 1, viewportFit: "cover" },
 }
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  // Cada página que lê dados confere também (o layout não roda de novo numa navegação).
-  await requireSessionPage("/admin")
+// O layout não consulta o banco: se consultasse, o iPhone ficaria em branco até a função e o
+// Neon acordarem (vários segundos depois de um tempo parado). Assim a Fila, a Saída e os
+// Acréscimos saem prontos da CDN na hora. Quem protege é: o middleware (cookie assinado e no
+// prazo), cada página que lê dados no servidor (requireSessionPage) e cada rota /api/admin
+// (rejectWithoutSession). Um aparelho removido vê a casca vazia e a primeira consulta da fila
+// (401) o manda para o /login.
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return <AdminShell>{children}</AdminShell>
 }
