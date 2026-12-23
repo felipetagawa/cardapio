@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { InvalidTransitionError, ItemsLockedError, OrderClosedError } from "@/lib/domain/stage"
-import { ChangeNotSeenError, NotFoundError, StoreClosedError, ValidationError } from "@/lib/orders/types"
+import { ChangeNotSeenError, ConversationChangedError, NotFoundError, StoreClosedError, ValidationError } from "@/lib/orders/types"
 import { PairingError, StationAuthError } from "@/lib/printing/errors"
 
 const CONFLICTS: [new (...args: never[]) => Error, string][] = [
@@ -9,6 +9,7 @@ const CONFLICTS: [new (...args: never[]) => Error, string][] = [
   [InvalidTransitionError, "Esse pedido não está nessa etapa"],
   [StoreClosedError, "Fechado agora"],
   [ChangeNotSeenError, "Veja a mudança antes de marcar pronto"],
+  [ConversationChangedError, "Chegou mensagem nova. Confira antes de lançar"],
 ]
 
 export function toErrorResponse(e: unknown): NextResponse {

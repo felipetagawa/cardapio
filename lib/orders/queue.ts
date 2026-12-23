@@ -29,7 +29,7 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
     number: o.number,
     businessDay: o.businessDay,
     stage: o.stage as Stage,
-    source: o.source === "WEB" ? "WEB" : "PANEL",
+    source: o.source === "WEB" || o.source === "WHATSAPP" ? o.source : "PANEL",
     createdAt: o.createdAt.toISOString(),
     customerName: o.customerName,
     customerPhone: o.customerPhone,

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import { Bike, History, ListOrdered, Menu, Plus, Volume2, WifiOff, X } from "lucide-react"
+import { Bike, History, ListOrdered, Menu, MessageCircle, Plus, Volume2, WifiOff, X } from "lucide-react"
 import { PrinterBanner } from "./PrinterBanner"
 import { QueueProvider, useQueue } from "./QueueProvider"
 import { isAudioReady, unlockAudio } from "./chime"
@@ -14,6 +14,9 @@ const TABS = [
   { href: "/admin/saida", label: "Saída", icon: Bike, match: (p: string) => p.startsWith("/admin/saida") },
   { href: "/admin/historico", label: "Histórico", icon: History, match: (p: string) => p.startsWith("/admin/historico") },
 ]
+// Com o WhatsApp ligado, Conversas fica no lugar do Histórico, que vai para o "Mais".
+const CHATS_TAB = { href: "/admin/conversas", label: "Conversas", icon: MessageCircle, match: (p: string) => p.startsWith("/admin/conversas") }
+const HISTORY_LINK = { href: "/admin/historico", label: "Histórico" }
 
 const MORE_LINKS = [
   { href: "/admin/products", label: "Produtos" },
@@ -143,31 +146,42 @@ function SoundBanner() {
 
 function BottomNav({ pathname }: { pathname: string }) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const moreActive = MORE_LINKS.some((l) => pathname.startsWith(l.href))
+  const { conversationsWaiting: waiting } = useQueue()
+  const chats = waiting !== null
+  const tabs = chats ? [...TABS.filter((t) => t.href !== HISTORY_LINK.href), CHATS_TAB] : TABS
+  const links = chats ? [HISTORY_LINK, ...MORE_LINKS] : MORE_LINKS
+  const moreActive = links.some((l) => pathname.startsWith(l.href))
 
   useEffect(() => setMoreOpen(false), [pathname])
 
   return (
     <>
-      {moreOpen && <MoreSheet onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MoreSheet links={links} onClose={() => setMoreOpen(false)} />}
       <nav
         aria-label="Painel"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-800 bg-stone-950"
         style={{ height: "var(--admin-nav-h)", paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        {TABS.map(({ href, label, icon: Icon, match }) => {
+        {tabs.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname)
+          const badge = href === CHATS_TAB.href && waiting !== null && waiting > 0 ? waiting : null
           return (
             <Link
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-1 text-[13px] font-bold ${
+              aria-label={badge === null ? undefined : `${label}, ${badge} esperando você`}
+              className={`relative flex flex-col items-center justify-center gap-1 text-[13px] font-bold ${
                 active ? "text-orange-400" : "text-stone-400"
               }`}
             >
               <Icon size={24} strokeWidth={active ? 2.6 : 2} aria-hidden="true" />
               {label}
+              {badge !== null && (
+                <span aria-hidden="true" className="absolute left-1/2 top-1.5 ml-1.5 min-w-[20px] rounded-full bg-amber-400 px-1 text-center text-[13px] font-extrabold leading-5 text-stone-950">
+                  {badge}
+                </span>
+              )}
             </Link>
           )
         })}
@@ -187,7 +201,7 @@ function BottomNav({ pathname }: { pathname: string }) {
   )
 }
 
-function MoreSheet({ onClose }: { onClose: () => void }) {
+function MoreSheet({ links, onClose }: { links: { href: string; label: string }[]; onClose: () => void }) {
   // Sem "Sair do painel": sair agora remove o aparelho, e ele só volta com um código novo.
   // Quem quiser tirar este celular do painel faz isso em Aparelhos, com aviso.
   return (
@@ -205,7 +219,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
             <X size={22} aria-hidden="true" />
           </button>
         </div>
-        {MORE_LINKS.map((l) => (
+        {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}

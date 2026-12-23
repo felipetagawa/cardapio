@@ -7,6 +7,8 @@ export class ValidationError extends Error {}
 export class NotFoundError extends Error {}
 export class StoreClosedError extends Error {}
 export class ChangeNotSeenError extends Error {}
+/** Chegou mensagem do cliente depois do que estava na tela. */
+export class ConversationChangedError extends Error {}
 
 export type OrderInput = {
   customerName: string | null
@@ -26,6 +28,9 @@ export type OrderInput = {
   chargeDelivery?: boolean
 }
 
+/** De onde o pedido veio: lançado no painel, link do cliente ou conversa do WhatsApp. */
+export type OrderSource = "PANEL" | "WEB" | "WHATSAPP"
+
 export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "reprint" | "togglePaid"
 
 export type QueueOrder = {
@@ -34,7 +39,7 @@ export type QueueOrder = {
   /** Dia de trabalho (AAAA-MM-DD) em que o pedido entrou; o número só vale dentro dele. */
   businessDay: string
   stage: Stage
-  source: "PANEL" | "WEB"
+  source: OrderSource
   createdAt: string
   customerName: string | null
   customerPhone: string | null

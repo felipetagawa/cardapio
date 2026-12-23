@@ -44,6 +44,8 @@ type Props = {
   editing: { id: number; number: number; stage: Stage } | null
   /** Há chave do Gemini no servidor: mostra "Falar pedido". */
   voiceEnabled?: boolean
+  /** Conversa do WhatsApp de onde o pedido veio: salvar lança por ela, e ela se encerra. */
+  conversation?: { id: number; seen: number; seq: number } | null
 }
 
 type Customer = KnownCustomer
@@ -145,7 +147,7 @@ function CustomerSlot({
   )
 }
 
-export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: Props) {
+export function OrderForm({ catalog, initial, editing, voiceEnabled = false, conversation = null }: Props) {
   const router = useRouter()
   const { upsert } = useQueue()
   const { showNotice } = useNotice()
@@ -336,10 +338,14 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     try {
       let res: Response
       try {
-        res = await fetch(editing ? `/api/admin/orders/${editing.id}` : "/api/admin/orders", {
+        const input = toOrderInput(state)
+        const [url, body] = conversation
+          ? [`/api/admin/whatsapp/${conversation.id}`, { action: "launch", seen: conversation.seen, seq: conversation.seq, order: input }]
+          : [editing ? `/api/admin/orders/${editing.id}` : "/api/admin/orders", input]
+        res = await fetch(url, {
           method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(toOrderInput(state)),
+          body: JSON.stringify(body),
           signal: controller.signal,
         })
       } catch {
@@ -478,7 +484,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false }: P
     <div className="flex flex-col">
       <header className="flex items-center gap-3 border-b border-stone-800 p-4">
         <Link
-          href="/admin"
+          href={conversation ? `/admin/conversas/${conversation.id}` : "/admin"}
           aria-label="Voltar para a fila"
           className="flex h-12 w-12 items-center justify-center rounded-xl border border-stone-700 text-stone-50"
         >

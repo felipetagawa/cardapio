@@ -22,3 +22,10 @@ export async function resetPrinting() {
   await prisma.printJob.deleteMany()
   await prisma.printStation.deleteMany()
 }
+
+// Apaga as conversas do WhatsApp e, junto, os pedidos e as configurações.
+export async function resetWhatsapp() {
+  await prisma.waMessage.deleteMany()
+  await prisma.waConversation.deleteMany()
+  await resetOrders()
+}

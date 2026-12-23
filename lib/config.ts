@@ -6,3 +6,5 @@ export const SHOP_LOCATION: LatLng = { lat: -21.0528, lng: -49.6886 }
 export const LATE_AFTER_MIN = 20
 export const QUEUE_POLL_MS = 3000
 export const TIME_ZONE = "America/Sao_Paulo"
+/** Endereço do cardápio, para mandar ao cliente. */
+export const SITE_URL = "https://cardapio-xi-sage.vercel.app"

@@ -80,8 +80,14 @@ function paymentLine(order: ReceiptOrder): string {
   }
 }
 
+const ORIGIN: Record<ReceiptOrder["source"], string> = {
+  WEB: "Pedido pelo app",
+  WHATSAPP: "Pedido pelo WhatsApp",
+  PANEL: "Lançado no painel",
+}
+
 function header(order: ReceiptOrder): ReceiptLine[] {
-  const origin = order.source === "WEB" ? "Pedido pelo app" : "Lançado no painel"
+  const origin = ORIGIN[order.source]
   return [
     { text: `${origin} · ${stamp(shortFormat, new Date(order.createdAt))}`, align: "center" },
     { text: `#${order.number}`, size: "huge", bold: true, align: "center", invert: true },

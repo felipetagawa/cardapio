@@ -134,6 +134,12 @@ function missing(read: ChatRead, order: ChatOrder, asked: (k: AskKind) => number
   return out
 }
 
+/** O que ainda impede o pedido de sair, em frases. Pagamento e troco não impedem: sai "a combinar". */
+export function blockers(read: ChatRead, order: ChatOrder): string[] {
+  const texts = missing(read, order, () => 0).filter((a) => a.blocks).map((a) => a.text)
+  return Array.from(new Set(texts))
+}
+
 function answer(q: Question, ctx: Context): string | null {
   switch (q.topic) {
     case "PRECO":

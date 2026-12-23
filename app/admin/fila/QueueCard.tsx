@@ -256,6 +256,7 @@ function FlagRow({ order, nothingToFry, badge }: { order: QueueOrder; nothingToF
   const noPayment = (order.stage === "READY" || order.stage === "OUT") && !order.paymentMethod
   const tags: [string, string][] = []
   if (order.source === "WEB") tags.push(["PELO LINK", "border border-sky-700 text-sky-300"])
+  if (order.source === "WHATSAPP") tags.push(["WHATSAPP", "border border-green-700 text-green-300"])
   if (order.pickup) tags.push(["RETIRADA", "bg-stone-700 text-stone-50"])
   if (order.paid) tags.push(["PAGO", "bg-green-900 text-green-200"])
   if (noPayment) tags.push(["Sem pagamento", "bg-red-950 text-red-300"])

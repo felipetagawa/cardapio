@@ -23,6 +23,7 @@ import {
   ValidationError,
   type OrderAction,
   type OrderInput,
+  type OrderSource,
   type QueueOrder,
 } from "./types"
 
@@ -138,9 +139,10 @@ async function loadRow(tx: Tx, id: number, { lock = true }: { lock?: boolean } =
   return row
 }
 
+/** Com `sourceRef`, repetir devolve o pedido que já entrou em vez de criar outro. */
 export async function createOrder(
   input: OrderInput,
-  opts: { source: "PANEL" | "WEB"; now?: Date }
+  opts: { source: OrderSource; sourceRef?: string; now?: Date }
 ): Promise<QueueOrder> {
   const now = opts.now ?? new Date()
   const day = businessDay(now)
@@ -150,6 +152,10 @@ export async function createOrder(
         const items = await resolveItems(tx, input)
         const prices = priceItems(items, input.pickup, input.chargeDelivery)
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${day}))`
+        if (opts.sourceRef) {
+          const same = await tx.order.findUnique({ where: { sourceRef: opts.sourceRef }, select: { id: true } })
+          if (same) return toQueueOrder(await loadRow(tx, same.id, { lock: false }))
+        }
         const max = await tx.order.aggregate({ where: { businessDay: day }, _max: { number: true } })
         const stage: Stage = isComplete({ itemCount: items.length, pickup: input.pickup, address: input.address })
           ? "QUEUED"
@@ -161,6 +167,7 @@ export async function createOrder(
             number: (max._max.number ?? 0) + 1,
             stage,
             source: opts.source,
+            sourceRef: opts.sourceRef ?? null,
             customerName: input.customerName,
             customerPhone: input.customerPhone,
             pickup: input.pickup,

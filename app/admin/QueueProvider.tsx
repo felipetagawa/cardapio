@@ -16,6 +16,8 @@ type QueueState = {
   loaded: boolean
   /** Situação da estação de impressão, que vem junto com a fila; null até a primeira resposta. */
   printer: PrinterStatus | null
+  /** Conversas do WhatsApp esperando um toque; null: WhatsApp desligado. */
+  conversationsWaiting: number | null
   refresh(): Promise<void>
   act(id: number, action: OrderAction): Promise<void>
   /** Põe na lista um pedido que acabou de ser gravado, sem esperar a próxima consulta. */
@@ -51,6 +53,8 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [printer, setPrinter] = useState<PrinterStatus | null>(null)
+  const [conversationsWaiting, setConversationsWaiting] = useState<number | null>(null)
+  const lastWaiting = useRef<number | null>(null)
 
   const lastOrders = useRef<QueueOrder[] | null>(null)
   const failures = useRef(0)
@@ -83,11 +87,21 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
         })
         if (res.status === 401) return goToLogin()
         if (!res.ok) throw new Error(`queue ${res.status}`)
-        const body = (await res.json()) as { orders: QueueOrder[]; isOpen: boolean; printer?: PrinterStatus }
+        const body = (await res.json()) as {
+          orders: QueueOrder[]
+          isOpen: boolean
+          printer?: PrinterStatus
+          conversationsWaiting?: number | null
+        }
         failures.current = 0
         setOnline(true)
         setIsOpen(body.isOpen)
         setPrinter(body.printer ?? null)
+        const waiting = body.conversationsWaiting ?? null
+        setConversationsWaiting(waiting)
+        // Mais uma conversa esperando você toca o mesmo som de pedido novo.
+        if (waiting !== null && lastWaiting.current !== null && waiting > lastWaiting.current) playChime()
+        lastWaiting.current = waiting
         setLoaded(true)
         if (startedAt !== mutations.current) return
         if (shouldChime(lastOrders.current, body.orders)) playChime()
@@ -162,8 +176,8 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ orders, isOpen, online, loaded, printer, refresh, act, upsert }),
-    [orders, isOpen, online, loaded, printer, refresh, act, upsert]
+    () => ({ orders, isOpen, online, loaded, printer, conversationsWaiting, refresh, act, upsert }),
+    [orders, isOpen, online, loaded, printer, conversationsWaiting, refresh, act, upsert]
   )
   return <QueueContext.Provider value={value}>{children}</QueueContext.Provider>
 }

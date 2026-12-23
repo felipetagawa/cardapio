@@ -311,6 +311,27 @@ export function fromQueueOrder(o: QueueOrder): FormState {
   }
 }
 
+/** Pedido montado a partir de uma conversa do WhatsApp → formulário, para corrigir antes de lançar. */
+export function fromOrderInput(input: OrderInput): FormState {
+  return {
+    lines: input.items.reduce<FormLine[]>((acc, i) => addTo(acc, makeLine(i.productId, i.extraIds, 1, i.removals ?? []), i.quantity), []),
+    customerName: input.customerName ?? "",
+    customerPhone: phoneForField(input.customerPhone),
+    pickup: input.pickup,
+    ...addressFields(input.address ?? ""),
+    place:
+      input.lat !== null && input.lng !== null
+        ? { formattedAddress: input.address ?? "", neighborhood: input.neighborhood, lat: input.lat, lng: input.lng, inCity: input.addressInCity, route: null, streetNumber: null }
+        : null,
+    neighborhood: input.neighborhood ?? "",
+    note: input.note ?? "",
+    paymentMethod: input.paymentMethod,
+    changeFor: input.changeFor,
+    paid: input.paid,
+    chargeDelivery: input.chargeDelivery ?? false,
+  }
+}
+
 const textOrNull = (s: string) => (s.trim() === "" ? null : s.trim())
 
 export function toOrderInput(state: FormState): OrderInput {

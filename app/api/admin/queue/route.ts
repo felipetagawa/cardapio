@@ -3,8 +3,12 @@ import { getStoreOpen, listQueue } from "@/lib/orders/service"
 import { getPrinterStatus } from "@/lib/printing/admin"
 import { toErrorResponse } from "@/lib/http"
 import { rejectWithoutSession } from "@/lib/auth/requireSession"
+import { catchUp, inBackground } from "@/lib/whatsapp/background"
+import { countWaiting } from "@/lib/whatsapp/panel"
 
 export const dynamic = "force-dynamic"
+// Uma conversa parada do WhatsApp pode ser lida depois da resposta.
+export const maxDuration = 60
 
 export async function GET(_req: Request) {
   const denied = await rejectWithoutSession()
@@ -19,8 +23,14 @@ export async function GET(_req: Request) {
       return null
     })
     const orders = await listQueue()
+    // null: WhatsApp desligado, e o painel nem mostra a aba. Se falhar, a fila chega mesmo assim.
+    const waiting = await countWaiting(now).catch((e: unknown) => {
+      console.error("Conversas do WhatsApp falharam:", e)
+      return null
+    })
+    inBackground(catchUp())
     return NextResponse.json(
-      { orders, isOpen, serverTime: now.toISOString(), printer },
+      { orders, isOpen, serverTime: now.toISOString(), printer, conversationsWaiting: waiting },
       { headers: { "Cache-Control": "no-store" } }
     )
   } catch (e) {

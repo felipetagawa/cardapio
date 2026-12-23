@@ -78,7 +78,8 @@ model Order {
   businessDay       String
   number            Int
   stage             OrderStage    @default(DRAFT)
-  source            String        @default("PANEL") // PANEL | WEB
+  source            String        @default("PANEL") // PANEL | WEB | WHATSAPP
+  sourceRef         String?       @unique // "wa:<conversa>:<sequência>": a mesma confirmação nunca vira dois pedidos
   customerName      String?
   customerPhone     String? // normalizado: 5517997496112
   pickup            Boolean       @default(false)
@@ -104,6 +105,7 @@ model Order {
   items             OrderItem[]
   changes           OrderChange[]
   printJobs         PrintJob[]
+  waConversations   WaConversation[]
 
   @@unique([businessDay, number])
   @@index([stage])
@@ -128,6 +130,9 @@ model StoreSetting {
   stationCodeHash      String?
   stationCodeExpiresAt DateTime?
   stationCodeFailures  Int       @default(0)
+  // WhatsApp: responder o cliente sozinho, e aceitar o "pode" dele como confirmação (só com as respostas ligadas).
+  waReplies            Boolean   @default(false)
+  waClientConfirms     Boolean   @default(false)
 }
 
 // Celular liberado para abrir o painel. Removido (revokedAt) perde o acesso na hora.
@@ -217,4 +222,49 @@ model PrintStation {
   printerConnected Boolean   @default(false)
   printerState     String? // "ok" | "paper_out" | "cover_open" | "off"
   lastError        String?
+}
+
+// Conversa do WhatsApp, uma por contato. Os campos do pedido valem só para o pedido em andamento.
+model WaConversation {
+  id            Int         @id @default(autoincrement())
+  contact       String      @unique // número como o WhatsApp manda; sem número, o id da pessoa na loja
+  phone         String? // normalizado como em Order.customerPhone
+  name          String? // nome do perfil
+  state         String      @default("IDLE") // IDLE | READING | ASKING | READY | NEEDS_YOU | PAUSED | DONE
+  reason        String? // por que precisa do Felipe, ou um aviso
+  question      String? // o que falta perguntar (ou já foi perguntado)
+  draft         Json? // pedido montado: lib/whatsapp/draft.ts
+  orderSeq      Int         @default(1)
+  windowAfterId Int         @default(0) // mensagens até esta são de pedidos anteriores
+  resumeAfterId Int         @default(0) // "Ler de novo": até esta, áudio e resposta à mão não travam mais
+  lastMessageId Int         @default(0)
+  lastMessageAt DateTime    @default(now())
+  reads         Int         @default(0)
+  failures      Int         @default(0)
+  dueAt         DateTime? // quando olhar de novo; null: nada a fazer
+  lockedUntil   DateTime?
+  lastOrderId   Int?
+  lastOrder     Order?      @relation(fields: [lastOrderId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+  messages      WaMessage[]
+
+  @@index([dueAt])
+  @@index([lastMessageAt])
+}
+
+model WaMessage {
+  id             Int            @id @default(autoincrement())
+  conversationId Int
+  conversation   WaConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  waId           String?        @unique // id no WhatsApp: a mesma mensagem entregue duas vezes entra uma vez só
+  from           String // client | shop | system
+  text           String
+  media          String? // "áudio", "foto"...: o arquivo não é guardado
+  at             DateTime       @default(now()) // quando chegou aqui
+  sentAt         DateTime? // quando foi escrita, segundo o WhatsApp
+  sent           Json? // nas do sistema: o que foi perguntado ou o pedido do resumo
+  status         String? // nas do sistema: SENDING | SENT | FAILED
+
+  @@index([conversationId, id])
+  @@index([at])
 }
