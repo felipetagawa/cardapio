@@ -77,7 +77,8 @@ export const CHAT_INTENTS = ["PEDIDO", "PERGUNTA", "SAUDACAO", "CANCELAR", "RECL
 export const UNCLEAR_KINDS = ["SABOR", "TAMANHO", "QUANTIDADE"] as const
 export const QUESTION_TOPICS = ["PRECO", "SABORES", "TAXA", "HORARIO", "PAGAMENTO", "OUTRA"] as const
 
-const { transcript: _transcript, ...orderProperties } = VOICE_JSON_SCHEMA.properties
+const { transcript: _transcript, items: voiceItems, ...orderProperties } = VOICE_JSON_SCHEMA.properties
+const { extraIds, removals } = voiceItems.items.properties
 
 /**
  * Conversa do WhatsApp em texto: os campos do pedido, mais o que ficou em dúvida, o que o cliente
@@ -86,6 +87,28 @@ const { transcript: _transcript, ...orderProperties } = VOICE_JSON_SCHEMA.proper
 export const CHAT_JSON_SCHEMA = {
   type: "object",
   properties: {
+    items: {
+      ...voiceItems,
+      items: {
+        ...voiceItems.items,
+        properties: {
+          ...voiceItems.items.properties,
+          quantity: { type: "integer", description: "total deste sabor que o cliente pediu, contando os diferentes" },
+          exceptions: {
+            type: "array",
+            description: "pastéis deste item que são diferentes dos outros",
+            items: {
+              type: "object",
+              properties: { quantity: { type: "integer", description: "quantos são assim" }, removals, extraIds },
+              required: ["quantity", "removals", "extraIds"],
+              propertyOrdering: ["quantity", "removals", "extraIds"],
+            },
+          },
+        },
+        required: [...voiceItems.items.required, "exceptions"],
+        propertyOrdering: [...voiceItems.items.propertyOrdering, "exceptions"],
+      },
+    },
     ...orderProperties,
     unclear: {
       type: "array",

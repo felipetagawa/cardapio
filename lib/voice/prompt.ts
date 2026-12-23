@@ -83,6 +83,7 @@ export function buildVoicePrompt(catalog: Catalog, mode: VoiceMode = "order"): s
       "- O cliente escreve com erro, abreviação e sem acento ('calabreza', 'mussa', 'catupiri', 'qro', 'vc', 'dnv'). Entenda pelo sentido.",
       "- 'Carne' sem dizer qual é sempre Carne moída, nunca dúvida. Queijo sem dizer qual é Mussarela: 'carne com queijo' é 'Carne moída c/ Mussarela'; 'pastel de queijo' é 'Mussarela'.",
       ...rules(),
+      "- 'Sem' e acréscimo que valem só para parte dos pastéis vão em 'exceptions' do item, com quantos são assim. 'quantity' continua o total que o cliente disse: não desconte, o sistema faz a conta. '3 de carne, um deles sem cebola' = quantity 3, removals [], exceptions [{quantity 1, removals ['Cebola']}]. '4 de frango, 1 com bacon a mais e 1 sem tomate' = quantity 4 e duas exceptions de 1. Vale para todos, sem 'exceptions', só se o cliente disser: 'todos sem cebola', '3 de carne sem cebola'.",
       "- Dúvida que muda o pedido vai em 'unclear', e o item fica FORA de 'items': SABOR (não disse o sabor, ou serve para mais de um produto, ex.: 'um especial'), TAMANHO (bebida com mais de um tamanho no cardápio, ex.: 'uma coca'), QUANTIDADE ('uns pastéis', 'alguns de frango'). Ponha em 'options' os ids possíveis. Nunca escolha por conta própria.",
       "- 'um de frango', 'me vê frango' e 'frango e calabresa' não são dúvida de quantidade: é 1 de cada.",
       "- 'o mesmo pedido de sempre', 'igual ontem', sem dizer os sabores: 'unclear' QUANTIDADE, sem 'options'.",

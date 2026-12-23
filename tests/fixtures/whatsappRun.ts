@@ -24,13 +24,17 @@ export function toRaw(r: Reading, catalog: Catalog): unknown {
     return found.id
   }
   const product = (name: string) => find(catalog.products, name)
+  const changes = (x: { extras?: string[]; removals?: string[] }) => ({
+    extraIds: (x.extras ?? []).map((e) => find(catalog.extras.filter((c) => c.categorySlug === "salgados"), e)),
+    removals: x.removals ?? [],
+  })
   return {
     ...r,
     items: (r.items ?? []).map((i) => ({
       productId: product(i.name),
       quantity: i.quantity ?? 1,
-      extraIds: (i.extras ?? []).map((e) => find(catalog.extras.filter((x) => x.categorySlug === "salgados"), e)),
-      removals: i.removals ?? [],
+      ...changes(i),
+      exceptions: (i.exceptions ?? []).map((e) => ({ quantity: e.quantity, ...changes(e) })),
       heard: i.heard ?? i.name,
     })),
     unknown: (r.unknown ?? []).map((u) => ({ quantity: 1, reason: "", ...u })),
@@ -43,8 +47,8 @@ export function toRaw(r: Reading, catalog: Catalog): unknown {
 
 export function runChat(chat: Chat, raw: unknown, catalog: Catalog): Reply | Outcome {
   const messages = toMessages(chat)
-  const sizeAsked = messages.some((m) => m.sent?.kind === "ask" && m.sent.asks.includes("size"))
-  return decide(messages, checkChat(raw, catalog, { sizeAsked }), {
+  const asked = messages.flatMap((m) => (m.sent?.kind === "ask" ? m.sent.asks : []))
+  return decide(messages, checkChat(raw, catalog, { asked }), {
     catalog,
     lastAddress: chat.lastAddress ?? null,
     hasOrderToday: false,

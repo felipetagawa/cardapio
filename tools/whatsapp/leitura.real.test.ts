@@ -1,5 +1,6 @@
 // Mede se a IA entende os pedidos escritos. Uso:
 //   npx vitest run -c tools/whatsapp/vitest.config.ts
+// A IA pode acertar uma vez e errar na outra: VEZES=5 repete, e -t "sem cebola" escolhe quais.
 // Numa sessão do Claude na nuvem, com a chave em Network secrets: NODE_USE_ENV_PROXY=1 GEMINI_API_KEY=enfeite antes do npx.
 // Conversas reais (exportadas do WhatsApp, .txt), só para ler o resultado e conferir com os olhos:
 //   CONVERSAS_DIR=~/Documents/conversas-pastelaria LOJA="Japa Pastel" npx vitest run -c tools/whatsapp/vitest.config.ts
@@ -51,7 +52,7 @@ async function read(conversation: ReturnType<typeof toConversation>): Promise<un
 afterAll(() => console.log(`tokens por leitura: ${Math.round(tokens.input / tokens.reads)} + ${Math.round(tokens.output / tokens.reads)} (${tokens.reads} leituras)`))
 
 describe.skipIf(!apiKey)(`conversas de exemplo no ${voiceModel()}`, () => {
-  test.concurrent.each(CHATS)("$name", async (chat) => {
+  test.concurrent.each(Array.from({ length: Number(process.env.VEZES ?? 1) }, () => CHATS).flat())("$name", async (chat) => {
     const raw = await read(toConversation(toMessages(chat)))
     expect(mismatches(runChat(chat, raw, catalog), chat.expected, catalog), JSON.stringify(raw)).toEqual([])
   })

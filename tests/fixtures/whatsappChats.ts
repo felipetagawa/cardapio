@@ -11,7 +11,7 @@ export type Turn =
   /** Resumo já mandado. O pedido dele não importa aqui: o cliente mudou alguma coisa. */
   | { summary: string }
 
-export type ReadItem = { name: string; quantity?: number; extras?: string[]; removals?: string[]; heard?: string }
+export type ReadItem = { name: string; quantity?: number; extras?: string[]; removals?: string[]; heard?: string; exceptions?: { quantity: number; extras?: string[]; removals?: string[] }[] }
 
 export type Reading = {
   items?: ReadItem[]
@@ -183,6 +183,16 @@ export const CHATS: Chat[] = [
     expected: { kind: "ask", asks: ["flavor"], text: /sabor.*especial/i },
   },
   {
+    name: "respondeu o sabor do especial",
+    chat: [
+      { client: "um especial e um de frango, rua sete de setembro 115, pix" },
+      { ask: ["flavor"], text: 'Qual o sabor de "um especial"?' },
+      { client: "calabresa" },
+    ],
+    reading: { items: [{ name: "Frango" }, { name: "Especial Calabresa", heard: "um especial" }], address: rua, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["1x Frango", "1x Especial Calabresa"], total: 36, pay: "PIX" },
+  },
+  {
     name: "mudou de ideia no meio",
     chat: [{ client: "2 de frango e 1 coca lata" }, { client: "alias troca 1 frango por calabresa" }, { client: "e tira a coca" }, { client: "rua sete de setembro 115 pix" }],
     reading: { items: [{ name: "Frango" }, { name: "Calabresa" }], address: rua, paymentMethod: "PIX" },
@@ -286,8 +296,20 @@ export const CHATS: Chat[] = [
   {
     name: "difícil: só um deles sem cebola",
     chat: [{ client: "3 samurai, um deles sem cebola. vou retirar, pago no pix" }],
-    reading: { items: [{ name: "Samurai", quantity: 2 }, { name: "Samurai", removals: ["Cebola"] }], pickup: true, paymentMethod: "PIX" },
+    reading: { items: [{ name: "Samurai", quantity: 3, exceptions: [{ quantity: 1, removals: ["Cebola"] }] }], pickup: true, paymentMethod: "PIX" },
     expected: { kind: "summary", items: ["2x Samurai", "1x Samurai -Cebola"], total: 75, pickup: true, pay: "PIX" },
+  },
+  {
+    name: "difícil: acréscimo só em um",
+    chat: [{ client: "4 de frango, 1 deles com bacon a mais e 1 sem tomate, rua sete de setembro 115 pix" }],
+    reading: { items: [{ name: "Frango", quantity: 4, exceptions: [{ quantity: 1, extras: ["Bacon"] }, { quantity: 1, removals: ["Tomate"] }] }], address: rua, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["2x Frango", "1x Frango +Bacon", "1x Frango -Tomate"], total: 64, pay: "PIX" },
+  },
+  {
+    name: "difícil: todos sem cebola",
+    chat: [{ client: "3 kamikaze sem cebola e sem tomate, vou buscar, pix" }],
+    reading: { items: [{ name: "Kamikaze", quantity: 3, removals: ["Cebola", "Tomate"] }], pickup: true, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["3x Kamikaze -Cebola -Tomate"], total: 75, pickup: true, pay: "PIX" },
   },
   {
     name: "difícil: desfiada não é moída",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { isCourtesy, isShopConfirm, isYes, type ChatMessage, type Sent } from "@/lib/whatsapp/messages"
+import { isCourtesy, isShopConfirm, isYes, type AskKind, type ChatMessage, type Sent } from "@/lib/whatsapp/messages"
 import type { ChatOrder } from "@/lib/whatsapp/order"
 import { checkChat } from "@/lib/whatsapp/read"
 import { decide, GIVE_UP_AFTER_MS, nextStep, QUIET_MS, REMIND_AFTER_MS, type Context } from "@/lib/whatsapp/step"
@@ -129,6 +129,31 @@ describe("quando o Felipe entra", () => {
   test("já tem pedido de hoje", () => {
     expect(decide([client("mais uma coca")], read(full), { ...ctx, hasOrderToday: true })).toMatchObject({ kind: "handoff" })
   })
+})
+
+test("especial sem sabor: se a IA escolheu um, o sistema pergunta mesmo assim", () => {
+  const chosen = (heard: string, asked: AskKind[] = []) => {
+    const raw = toRaw({ ...full, items: [{ name: "Especial Carne moída", heard }] }, catalog)
+    const step = decide([client(heard)], checkChat(raw, catalog, { asked }), ctx)
+    return step.kind === "ask" ? step.asks : step.kind
+  }
+  expect(["um especial", "2 especiais", "especial da casa"].map((h) => chosen(h))).toEqual([["flavor"], ["flavor"], ["flavor"]])
+  expect(["especial de carne", "1 especial carne moida", "especial d carni"].map((h) => chosen(h))).toEqual(["summary", "summary", "summary"])
+  // Depois de perguntar, a resposta ("de carne") vem solta.
+  expect(chosen("um especial", ["flavor"])).toBe("summary")
+})
+
+test("parte dos pastéis diferente: a conta é do sistema", () => {
+  const items = (item: NonNullable<Reading["items"]>[number]) => read({ ...full, items: [item] }).order.items.map((i) => [i.quantity, i.extraIds.length, i.removals])
+  const one = { quantity: 1, removals: ["Cebola"] }
+  expect(items({ name: "Samurai", quantity: 3, exceptions: [one] })).toEqual([[2, 0, []], [1, 0, ["Cebola"]]])
+  // A exceção herda o que vale para todos, sem contar o mesmo acréscimo duas vezes.
+  expect(items({ name: "Samurai", quantity: 2, removals: ["Tomate"], extras: ["Bacon"], exceptions: [{ ...one, extras: ["Bacon"] }] })).toEqual([[1, 1, ["Tomate"]], [1, 1, ["Tomate", "Cebola"]]])
+  // Todos diferentes: não sobra linha vazia.
+  expect(items({ name: "Samurai", quantity: 1, exceptions: [one] })).toEqual([[1, 0, ["Cebola"]]])
+  // Mais exceções que pastéis: não vira pedido.
+  const wrong = read({ ...full, items: [{ name: "Samurai", quantity: 1, exceptions: [one, one] }] })
+  expect(decide([client("…")], wrong, ctx)).toMatchObject({ kind: "handoff" })
 })
 
 test("leitura quebrada ou incompleta nunca vira pedido", () => {
