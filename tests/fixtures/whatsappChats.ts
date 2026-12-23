@@ -211,6 +211,18 @@ export const CHATS: Chat[] = [
     expected: { kind: "handoff", reason: /demora/ },
   },
   {
+    name: "pediu a chave pix",
+    chat: [{ client: "2 de pizza, rua sete de setembro 115. vou fazer o pix, qual a chave?" }],
+    reading: { items: [{ name: "Pizza", quantity: 2 }], address: rua, paymentMethod: "PIX", questions: [{ topic: "OUTRA", heard: "qual a chave?" }] },
+    expected: { kind: "handoff", reason: /chave/ },
+  },
+  {
+    name: "carne com queijo é moída com mussarela",
+    chat: [{ client: "2 de carne com queijo, rua sete de setembro 115, pix" }],
+    reading: { items: [{ name: "Carne moída c/ Mussarela", quantity: 2 }], address: rua, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["2x Carne moída c/ Mussarela"], total: 34, pay: "PIX" },
+  },
+  {
     name: "troco menor que o total",
     chat: [{ client: "3 de pizza, rua sete de setembro 115, dinheiro, troco pra 50" }],
     reading: { items: [{ name: "Pizza", quantity: 3 }], address: rua, paymentMethod: "DINHEIRO", changeFor: 50 },
