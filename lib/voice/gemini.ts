@@ -1,7 +1,7 @@
-import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai"
+import { ApiError, GoogleGenAI, ThinkingLevel, type Part } from "@google/genai"
 import type { Catalog } from "@/lib/catalog"
 import { buildVoicePrompt, type VoiceMode } from "./prompt"
-import { VOICE_JSON_SCHEMA } from "./schema"
+import { CHAT_JSON_SCHEMA, VOICE_JSON_SCHEMA } from "./schema"
 import { parseModelJson, VoiceOutputError } from "./validate"
 
 // A única peça que fala com o Gemini (os testes simulam este módulo).
@@ -83,29 +83,39 @@ export function understandOrder(
 }
 
 /** Áudio ou imagens (prints) + o prompt do modo → JSON do esquema. */
-export async function understandMedia(
+export function understandMedia(
   media: VoiceMedia[],
   catalog: Catalog,
   apiKey: string,
   mode: VoiceMode = "order",
 ): Promise<{ raw: unknown; usage: VoiceUsage }> {
+  const parts = [
+    ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data.toString("base64") } })),
+    { text: buildVoicePrompt(catalog, mode) },
+  ]
+  return generate(parts, VOICE_JSON_SCHEMA, apiKey)
+}
+
+/** Conversa do WhatsApp em texto → JSON do esquema da conversa (lib/whatsapp/read.ts confere). */
+export function understandChat(
+  conversation: { de: "cliente" | "loja"; texto: string }[],
+  catalog: Catalog,
+  apiKey: string,
+): Promise<{ raw: unknown; usage: VoiceUsage }> {
+  const parts = [{ text: buildVoicePrompt(catalog, "chat") }, { text: `CONVERSA = ${JSON.stringify(conversation)}` }]
+  return generate(parts, CHAT_JSON_SCHEMA, apiKey)
+}
+
+async function generate(parts: Part[], schema: unknown, apiKey: string): Promise<{ raw: unknown; usage: VoiceUsage }> {
   const ai = new GoogleGenAI({ apiKey })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const call = ai.models.generateContent({
       model: voiceModel(),
-      contents: [
-        {
-          role: "user",
-          parts: [
-            ...media.map((m) => ({ inlineData: { mimeType: m.mimeType, data: m.data.toString("base64") } })),
-            { text: buildVoicePrompt(catalog, mode) },
-          ],
-        },
-      ],
+      contents: [{ role: "user", parts }],
       config: {
         responseMimeType: "application/json",
-        responseJsonSchema: VOICE_JSON_SCHEMA,
+        responseJsonSchema: schema,
         temperature: 0,
         maxOutputTokens: 2048,
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },

@@ -72,3 +72,56 @@ export const VOICE_JSON_SCHEMA = {
   required: ["transcript", "items", "unknown", "pickup", "paymentMethod", "paid"],
   propertyOrdering: [...VOICE_PROPERTY_ORDER],
 } as const
+
+export const CHAT_INTENTS = ["PEDIDO", "PERGUNTA", "SAUDACAO", "CANCELAR", "RECLAMACAO", "COMPROVANTE", "OUTRO"] as const
+export const UNCLEAR_KINDS = ["SABOR", "TAMANHO", "QUANTIDADE"] as const
+export const QUESTION_TOPICS = ["PRECO", "SABORES", "TAXA", "HORARIO", "OUTRA"] as const
+
+const { transcript: _transcript, ...orderProperties } = VOICE_JSON_SCHEMA.properties
+
+/**
+ * Conversa do WhatsApp em texto: os campos do pedido, mais o que ficou em dúvida, o que o cliente
+ * perguntou e o que ele quer. Sem `transcript`: a conversa já é texto.
+ */
+export const CHAT_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    ...orderProperties,
+    unclear: {
+      type: "array",
+      description: "itens pedidos que não dá para lançar sem perguntar",
+      items: {
+        type: "object",
+        properties: {
+          heard: { type: "string", description: "como o cliente escreveu" },
+          kind: { type: "string", enum: [...UNCLEAR_KINDS] },
+          options: { type: "array", items: { type: "integer" }, description: "ids de produtos possíveis" },
+        },
+        required: ["heard", "kind", "options"],
+        propertyOrdering: ["heard", "kind", "options"],
+      },
+    },
+    usualAddress: { type: "boolean", description: "true se pediu para o endereço de sempre, sem dizer qual" },
+    noChange: { type: "boolean", description: "true se disse que não precisa de troco" },
+    questions: {
+      type: "array",
+      description: "perguntas do cliente ainda sem resposta da loja",
+      items: {
+        type: "object",
+        properties: {
+          topic: { type: "string", enum: [...QUESTION_TOPICS] },
+          productId: { type: "integer" },
+          heard: { type: "string", description: "a pergunta, como o cliente escreveu" },
+        },
+        required: ["topic", "heard"],
+        propertyOrdering: ["heard", "topic", "productId"],
+      },
+    },
+    intent: { type: "string", enum: [...CHAT_INTENTS] },
+  },
+  required: ["items", "unknown", "unclear", "pickup", "usualAddress", "paymentMethod", "noChange", "paid", "questions", "intent"],
+  propertyOrdering: [
+    "items", "unknown", "unclear", "pickup", "address", "usualAddress", "paymentMethod", "changeFor", "noChange", "paid",
+    "customerName", "phone", "note", "questions", "intent",
+  ],
+} as const
