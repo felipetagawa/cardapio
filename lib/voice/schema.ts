@@ -75,7 +75,7 @@ export const VOICE_JSON_SCHEMA = {
 
 export const CHAT_INTENTS = ["PEDIDO", "PERGUNTA", "SAUDACAO", "CANCELAR", "RECLAMACAO", "COMPROVANTE", "OUTRO"] as const
 export const UNCLEAR_KINDS = ["SABOR", "TAMANHO", "QUANTIDADE"] as const
-export const QUESTION_TOPICS = ["PRECO", "SABORES", "TAXA", "HORARIO", "OUTRA"] as const
+export const QUESTION_TOPICS = ["PRECO", "SABORES", "TAXA", "HORARIO", "PAGAMENTO", "OUTRA"] as const
 
 const { transcript: _transcript, ...orderProperties } = VOICE_JSON_SCHEMA.properties
 

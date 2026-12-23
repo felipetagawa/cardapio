@@ -144,6 +144,8 @@ function answer(q: Question, ctx: Context): string | null {
       return `A entrega é ${formatBRL(DELIVERY_FEE)}. A partir de ${formatBRL(FREE_DELIVERY_FROM)} é grátis.`
     case "HORARIO":
       return `Atendemos de ${STORE_HOURS_LABEL.toLocaleLowerCase("pt-BR").replace(" · ", ", das ")}.`
+    case "PAGAMENTO":
+      return "Aceitamos pix, dinheiro e cartão."
     default:
       return null
   }

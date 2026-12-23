@@ -9,7 +9,7 @@ export default defineConfig({
     root: path.resolve(__dirname, "../.."),
     include: ["tools/whatsapp/**/*.real.test.ts"],
     environment: "node",
-    testTimeout: 60_000,
+    testTimeout: 200_000,
     maxConcurrency: 5,
   },
 })

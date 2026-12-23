@@ -8,6 +8,8 @@ import type { AskKind } from "@/lib/whatsapp/messages"
 export type Turn =
   | { client: string }
   | { ask: AskKind[]; text: string }
+  /** Resumo já mandado. O pedido dele não importa aqui: o cliente mudou alguma coisa. */
+  | { summary: string }
 
 export type ReadItem = { name: string; quantity?: number; extras?: string[]; removals?: string[]; heard?: string }
 
@@ -23,7 +25,7 @@ export type Reading = {
   noChange?: boolean
   paid?: boolean
   note?: string
-  questions?: { topic: "PRECO" | "SABORES" | "TAXA" | "HORARIO" | "OUTRA"; product?: string; heard: string }[]
+  questions?: { topic: "PRECO" | "SABORES" | "TAXA" | "HORARIO" | "PAGAMENTO" | "OUTRA"; product?: string; heard: string }[]
   intent?: string
 }
 
@@ -263,5 +265,77 @@ export const CHATS: Chat[] = [
     chat: [{ client: "2 de pizza no pix" }, pediuEndereco, { client: "aqui perto da praça" }, pediuEndereco, { client: "na praça ué" }],
     reading: { items: [{ name: "Pizza", quantity: 2 }], paymentMethod: "PIX" },
     expected: { kind: "handoff", reason: /Perguntei 2 vezes/ },
+  },
+
+  // Mais difíceis: abreviação, conta dentro da frase, mudança em cima da hora.
+  {
+    name: "difícil: tudo abreviado e com erro",
+    chat: [{ client: "bnoite ve ai p mim 2 crn c xedar 1 frgo c catupiri e 1 guarana 2lt r 7 de setenbro 115 dinhero n precisa troco" }],
+    reading: {
+      items: [{ name: "Carne moída c/ Cheddar", quantity: 2 }, { name: "Frango c/ Catupiry" }, { name: "Guaraná 2 L", heard: "1 guarana 2lt" }],
+      address: rua, paymentMethod: "DINHEIRO", noChange: true,
+    },
+    expected: { kind: "summary", items: ["2x Carne moída c/ Cheddar", "1x Frango c/ Catupiry", "1x Guaraná 2 L"], total: 66, address: /115/, pay: "DINHEIRO" },
+  },
+  {
+    name: "difícil: total e depois a divisão",
+    chat: [{ client: "Quero 4 pastéis, sendo 2 de carne, 1 de pizza e 1 de palmito com catupiry. Rua Sete de Setembro 115, cartão" }],
+    reading: { items: [{ name: "Carne moída", quantity: 2 }, { name: "Pizza" }, { name: "Palmito c/ Catupiry" }], address: rua, paymentMethod: "CARTAO" },
+    expected: { kind: "summary", items: ["2x Carne moída", "1x Pizza", "1x Palmito c/ Catupiry"], total: 65, pay: "CARTAO" },
+  },
+  {
+    name: "difícil: só um deles sem cebola",
+    chat: [{ client: "3 samurai, um deles sem cebola. vou retirar, pago no pix" }],
+    reading: { items: [{ name: "Samurai", quantity: 2 }, { name: "Samurai", removals: ["Cebola"] }], pickup: true, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["2x Samurai", "1x Samurai -Cebola"], total: 75, pickup: true, pay: "PIX" },
+  },
+  {
+    name: "difícil: desfiada não é moída",
+    chat: [{ client: "1 de carne desfiada com cheddar e 1 de carne normal, rua sete de setembro 115 pix" }],
+    reading: { items: [{ name: "Carne desfiada c/ Cheddar" }, { name: "Carne moída" }], address: rua, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["1x Carne desfiada c/ Cheddar", "1x Carne moída"], total: 33, pay: "PIX" },
+  },
+  {
+    name: "difícil: o mesmo pedido de sempre",
+    chat: [{ client: "boa noite me ve o mesmo pedido de sempre, rua sete de setembro 115, pix" }],
+    reading: { unclear: [{ heard: "o mesmo pedido de sempre", kind: "QUANTIDADE" }], address: rua, paymentMethod: "PIX" },
+    expected: { kind: "ask", asks: ["quantity"], text: /Quais sabores/ },
+  },
+  {
+    name: "difícil: muda depois do resumo",
+    chat: [
+      { client: "2 de calabresa com cheddar, rua sete de setembro 115, pix" },
+      { summary: "Confere pra mim:\n2x Calabresa c/ Cheddar\n\nEntrega: Rua Sete de Setembro, 115\nTaxa de entrega: grátis\nPagamento: Pix\n*Total: R$ 34,00*\n\nPosso mandar fazer?" },
+      { client: "pode, mas faz 3 e poe uma coca lata. e vou pagar no cartao" },
+    ],
+    reading: { items: [{ name: "Calabresa c/ Cheddar", quantity: 3 }, { name: "Coca-Cola lata 350 ml", heard: "uma coca lata" }], address: rua, paymentMethod: "CARTAO" },
+    expected: { kind: "summary", items: ["3x Calabresa c/ Cheddar", "1x Coca-Cola lata 350 ml"], total: 57, pay: "CARTAO" },
+  },
+  {
+    name: "difícil: corrige o endereço",
+    chat: [{ client: "2 bauru rua sete de setembro 115 pix" }, { client: "opa numero errado, é 151" }],
+    reading: { items: [{ name: "Bauru", quantity: 2 }], address: { ...rua, number: "151" }, paymentMethod: "PIX" },
+    expected: { kind: "summary", items: ["2x Bauru"], total: 34, address: /, 151$/, pay: "PIX" },
+  },
+  {
+    name: "difícil: doce, salgado e bebidas em latas",
+    chat: [{ client: "1 prestigio 1 bis branco 1 portuguesa e 3 coca latinha. é p rua sete de setembro 115, ap 12. troco p 100" }],
+    reading: {
+      items: [{ name: "Prestígio" }, { name: "BIS Branco" }, { name: "Portuguesa" }, { name: "Coca-Cola lata 350 ml", quantity: 3, heard: "3 coca latinha" }],
+      address: { ...rua, reference: "ap 12" }, changeFor: 100,
+    },
+    expected: { kind: "summary", items: ["1x Prestígio", "1x BIS Branco", "1x Portuguesa", "3x Coca-Cola lata 350 ml"], total: 67, pay: "DINHEIRO", changeFor: 100, text: /12/ },
+  },
+  {
+    name: "difícil: pergunta se aceita cartão junto do pedido",
+    chat: [{ client: "vcs aceitam cartao? quero 2 de mussarela, rua sete de setembro 115" }],
+    reading: { items: [{ name: "Mussarela", quantity: 2 }], address: rua, paymentMethod: "CARTAO", questions: [{ topic: "PAGAMENTO", heard: "vcs aceitam cartao?" }] },
+    expected: { kind: "summary", items: ["2x Mussarela"], total: 30, pay: "CARTAO", text: /^Aceitamos pix, dinheiro e cartão\.\n\nConfere/ },
+  },
+  {
+    name: "difícil: não é pedido",
+    chat: [{ client: "Oi, tudo bem? Aqui é da distribuidora, queria falar com o responsável pelas compras" }],
+    reading: { intent: "OUTRO" },
+    expected: { kind: "handoff", reason: /./ },
   },
 ]

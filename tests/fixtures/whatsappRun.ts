@@ -10,7 +10,9 @@ export function toMessages(chat: Chat): ChatMessage[] {
   return chat.chat.map((t, i) =>
     "client" in t
       ? { from: "client", text: t.client, at: i * 5_000 }
-      : { from: "system", text: t.text, at: i * 5_000, sent: { kind: "ask", asks: t.ask } }
+      : "summary" in t
+        ? { from: "system", text: t.summary, at: i * 5_000, sent: { kind: "answer" } }
+        : { from: "system", text: t.text, at: i * 5_000, sent: { kind: "ask", asks: t.ask } }
   )
 }
 
