@@ -10,12 +10,12 @@ const MAX_BYTES = 2 * 1024 * 1024
 export const MAX_PRINTS = 3
 export const MAX_PRINT_BYTES = 3 * 1024 * 1024
 const MAX_PRINT_TOTAL = 4 * 1024 * 1024
-const PRINT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]
+export const PRINT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]
 
 const fail = (status: number, code: string, error: string, detail?: string) =>
   NextResponse.json({ code, error, ...(detail ? { detail } : {}) }, { status })
 
-const mimeOf = (file: File) => (file.type || "").split(";")[0].trim().toLowerCase()
+export const mimeOf = (file: File) => (file.type || "").split(";")[0].trim().toLowerCase()
 
 type Opts = { showDetail?: boolean }
 

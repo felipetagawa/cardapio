@@ -12,6 +12,8 @@ test.each([
   // A estação de impressão não tem cookie: cada rota confere o token dela.
   ["/api/station/poll", "POST", null],
   ["/api/station/pair", "POST", null],
+  // O atalho do iPhone também não: a rota confere a chave do aparelho.
+  ["/api/atalho/print", "POST", null],
   ["/", "GET", null],
   // Diagnóstico da voz confere o próprio token; a rota de voz do painel continua protegida.
   ["/api/admin/voice-order/diag", "POST", null],

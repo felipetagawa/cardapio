@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { maxDuration, POST } from "@/app/api/atalho/print/route"
+import { revokeDevice } from "@/lib/auth/devices"
+import prisma from "@/lib/prisma"
+import { createShortcutKey, revokeShortcutKey } from "@/lib/shortcut/keys"
+import { NOTICE } from "@/lib/shortcut/notice"
+import { MAX_PRINT_BYTES } from "@/lib/voice/pipeline"
+import { resetVoiceSlots, VOICE_LIMIT } from "@/lib/voice/rateLimit"
+import { resetDevices, resetOrders } from "./db"
+
+const processSnap = vi.fn()
+vi.mock("@/lib/shortcut/process", () => ({ processSnap: (...args: unknown[]) => processSnap(...args) }))
+
+let key: string
+let deviceId: string
+
+function request(files: { type: string; size: number }[], authorization: string | null = `Bearer ${key}`) {
+  const form = new FormData()
+  files.forEach((f, i) => form.append("images", new File([new Uint8Array(f.size)], `print${i}.jpg`, { type: f.type })))
+  return new Request("http://localhost/api/atalho/print", { method: "POST", body: form, headers: authorization ? { authorization } : {} })
+}
+const jpg = (size = 200_000) => ({ type: "image/jpeg", size })
+const answer = async (req: Request) => {
+  const res = await POST(req)
+  expect(res.status).toBe(200)
+  expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8")
+  expect(res.headers.get("cache-control")).toBe("no-store")
+  return res.text()
+}
+
+beforeEach(async () => {
+  await resetDevices()
+  await resetOrders()
+  resetVoiceSlots()
+  vi.stubEnv("GEMINI_API_KEY", "teste")
+  processSnap.mockReset().mockResolvedValue("Nº 1: 2 Pizza. Imprimindo.")
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  deviceId = (await prisma.device.create({ data: { name: "Celular do atalho" } })).id
+  key = await createShortcutKey(deviceId)
+})
+afterEach(() => vi.unstubAllEnvs())
+
+test("chave válida: devolve o aviso, com a imagem e o aparelho", async () => {
+  expect(await answer(request([jpg(1234)]))).toBe("Nº 1: 2 Pizza. Imprimindo.")
+  const [image, device] = processSnap.mock.calls[0]
+  expect([image.mimeType, image.data.length, device]).toEqual(["image/jpeg", 1234, deviceId])
+  expect(maxDuration).toBe(60)
+})
+
+test("sem chave, chave inventada, desligada ou de aparelho removido: nem lê o corpo", async () => {
+  const bad = [null, "Bearer inventada"]
+  for (const authorization of bad) {
+    const req = request([jpg()], authorization)
+    expect(await answer(req)).toBe(NOTICE.failed)
+    expect(req.bodyUsed).toBe(false)
+  }
+  await revokeShortcutKey(deviceId)
+  expect(await answer(request([jpg()]))).toBe(NOTICE.failed)
+  key = await createShortcutKey(deviceId)
+  await revokeDevice(deviceId)
+  expect(await answer(request([jpg()]))).toBe(NOTICE.failed)
+  expect(processSnap).not.toHaveBeenCalled()
+})
+
+test("arquivo que não serve: não chega na leitura", async () => {
+  const bad = [[{ type: "application/pdf", size: 1000 }], [], [jpg(), jpg()], [jpg(0)], [jpg(MAX_PRINT_BYTES + 1)]]
+  for (const files of bad) expect(await answer(request(files))).toBe(NOTICE.failed)
+  const notForm = new Request("http://localhost/api/atalho/print", { method: "POST", body: "oi", headers: { authorization: `Bearer ${key}` } })
+  expect(await answer(notForm)).toBe(NOTICE.failed)
+  expect(processSnap).not.toHaveBeenCalled()
+})
+
+test("a 31ª em 10 minutos espera", async () => {
+  for (let i = 0; i < VOICE_LIMIT; i++) expect(await answer(request([jpg(10)]))).toBe("Nº 1: 2 Pizza. Imprimindo.")
+  expect(await answer(request([jpg(10)]))).toBe(NOTICE.limited)
+  expect(processSnap).toHaveBeenCalledTimes(VOICE_LIMIT)
+})
+
+test("erro inesperado ainda responde em texto", async () => {
+  processSnap.mockRejectedValue(new Error("caiu"))
+  expect(await answer(request([jpg()]))).toBe(NOTICE.failed)
+})
