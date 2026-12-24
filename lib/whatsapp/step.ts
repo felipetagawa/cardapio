@@ -134,10 +134,14 @@ function missing(read: ChatRead, order: ChatOrder, asked: (k: AskKind) => number
   return out
 }
 
-/** O que ainda impede o pedido de sair, em frases. Pagamento e troco não impedem: sai "a combinar". */
+/** O que ainda impede o pedido de sair, pergunta por pergunta. Pagamento e troco não impedem: sai "a combinar". */
+export function blockingAsks(read: ChatRead, order: ChatOrder): { kind: AskKind; text: string }[] {
+  return missing(read, order, () => 0).filter((a) => a.blocks).map((a) => ({ kind: a.kinds[0], text: a.text }))
+}
+
+/** O mesmo, só as frases e sem repetir. */
 export function blockers(read: ChatRead, order: ChatOrder): string[] {
-  const texts = missing(read, order, () => 0).filter((a) => a.blocks).map((a) => a.text)
-  return Array.from(new Set(texts))
+  return Array.from(new Set(blockingAsks(read, order).map((a) => a.text)))
 }
 
 function answer(q: Question, ctx: Context): string | null {

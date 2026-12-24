@@ -1,0 +1,60 @@
+import type { Catalog } from "@/lib/catalog"
+import { sameAddress } from "@/lib/domain/changes"
+import { removalsKey } from "@/lib/domain/removals"
+import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
+import type { ChatRead } from "@/lib/whatsapp/read"
+import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
+
+// Lançar, segurar ou ignorar o que foi lido no print. Funções puras: o cupom sai sem ninguém
+// conferir, então qualquer dúvida segura.
+
+export type SnapWarning = "paid" | "change"
+
+export type SnapDecision =
+  | { kind: "launch"; order: ChatOrder; warnings: SnapWarning[] }
+  | { kind: "hold"; order: ChatOrder; missing: string[] }
+  | { kind: "nothing" }
+
+const SHORT: Partial<Record<string, string>> = { address: "falta o endereço", number: "falta o número da casa" }
+
+export function decideSnap(read: ChatRead, catalog: Catalog): SnapDecision {
+  const built = buildOrder(read, catalog, null)
+  // Pix visto no print nunca entra como pago: quem confere o pagamento é uma pessoa.
+  const order: ChatOrder = { ...built, paid: false }
+  const { problems } = read.order
+  const strange = problems.find((p) => p.kind === "badQuantity")
+
+  if (order.items.length === 0 && read.unclear.length === 0 && !strange && !problems.some((p) => p.kind === "unknownItem")) {
+    return { kind: "nothing" }
+  }
+  const hold = (missing: string[]): SnapDecision => ({ kind: "hold", order, missing })
+
+  if (read.intent === "CANCELAR") return hold(["parece que o cliente desistiu"])
+  if (strange && "heard" in strange) return hold([`quantidade estranha: "${strange.heard}"`])
+  const perProduct = new Map<string, number>()
+  for (const i of order.items) perProduct.set(i.name, (perProduct.get(i.name) ?? 0) + i.quantity)
+  const many = Array.from(perProduct).find(([, n]) => n > MAX_SAME_ITEM)
+  if (many) return hold([`${many[1]} de ${many[0]}, confere?`])
+  const asks = blockingAsks(read, order)
+  if (asks.length > 0) return hold(Array.from(new Set(asks.map((a) => SHORT[a.kind] ?? a.text))))
+
+  const warnings: SnapWarning[] = []
+  if (built.paid || read.intent === "COMPROVANTE") warnings.push("paid")
+  if (read.changeFor !== null && read.changeFor < order.total) warnings.push("change")
+  return { kind: "launch", order, warnings }
+}
+
+/** Sem olhar a ordem das linhas nem como os iguais foram agrupados. */
+function itemsKey(order: ChatOrder): string {
+  const count = new Map<string, number>()
+  for (const i of order.items) {
+    const key = `${i.productId}|${[...i.extraIds].sort((a, b) => a - b).join("+")}|${removalsKey(i.removals)}`
+    count.set(key, (count.get(key) ?? 0) + i.quantity)
+  }
+  return JSON.stringify(Array.from(count).sort())
+}
+
+/** Pagamento e observação não fazem outro pedido: o print seguinte costuma trazer só isso a mais. */
+export function sameSnapOrder(a: ChatOrder, b: ChatOrder): boolean {
+  return itemsKey(a) === itemsKey(b) && a.pickup === b.pickup && (a.pickup || sameAddress(a.address, b.address))
+}
