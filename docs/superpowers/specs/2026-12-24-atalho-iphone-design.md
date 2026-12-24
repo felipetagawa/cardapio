@@ -138,6 +138,9 @@ do Felipe a "publicar?".
 - Meta e Apple: R$ 0.
 - IA: no pedido por voz medimos cerca de R$ 0,015 por pedido, e o preço do Google dobra em 01/01/2027. O
   print ainda não foi medido; a etapa 2 mede.
+- Medição do print: **ainda não feita** (24/12, sem chave do Gemini no ambiente de construção). O medidor e
+  os 20 prints inventados estão em `tools/atalho/`; o comando está no topo de
+  `tools/atalho/leitura.real.test.ts` e mostra tokens e tempo por print.
 
 ## Riscos
 

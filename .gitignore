@@ -52,3 +52,10 @@ tools/voz/audios/
 # Conversas exportadas do WhatsApp têm dados de clientes: nunca aqui.
 tools/whatsapp/**/*.txt
 tools/whatsapp/**/*.zip
+
+# Prints do atalho: nunca no Git (os reais têm dados de clientes; os inventados são gerados).
+tools/atalho/**/*.png
+tools/atalho/**/*.jpg
+tools/atalho/**/*.jpeg
+tools/atalho/**/*.heic
+tools/atalho/inventados/saida/
