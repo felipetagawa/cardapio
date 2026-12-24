@@ -1,0 +1,247 @@
+import { beforeEach, expect, test, vi } from "vitest"
+import { loadCatalog } from "@/lib/catalog"
+import { applyOrderAction, createOrder, deleteOrder, listQueue, setStoreOpen } from "@/lib/orders/service"
+import prisma from "@/lib/prisma"
+import { processSnap } from "@/lib/shortcut/process"
+import { VoiceUpstreamError } from "@/lib/voice/gemini"
+import type { Reading } from "../fixtures/whatsappChats"
+import { toRaw } from "../fixtures/whatsappRun"
+import { resetDevices, resetOrders, resetPrinting } from "./db"
+
+const understandSnap = vi.fn()
+vi.mock("@/lib/orders/service", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/orders/service")>()
+  return { ...real, createOrder: vi.fn(real.createOrder) }
+})
+vi.mock("@/lib/voice/gemini", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/voice/gemini")>()),
+  understandSnap: (...args: unknown[]) => understandSnap(...args),
+}))
+
+const usage = { promptTokens: 1500, outputTokens: 150, totalTokens: 1650 }
+const address = { street: "Rua Sete de Setembro", number: "115" }
+const full: Reading = { items: [{ name: "Pizza", quantity: 2 }], address, paymentMethod: "PIX" }
+const noNumber: Reading = { ...full, address: { street: address.street } }
+
+let logs: unknown[][]
+const catalog = await loadCatalog()
+const raw = (r: Reading, title = "Maria", transcript = "cliente: quero 2 pizza") => ({ ...(toRaw(r, catalog) as object), contactTitle: title, transcript })
+/** O que o Gemini vai responder nas próximas leituras, na ordem (a última se repete). */
+function reads(...answers: object[]) {
+  understandSnap.mockReset()
+  answers.forEach((a, i) => (i === answers.length - 1 ? understandSnap.mockResolvedValue({ raw: a, usage }) : understandSnap.mockResolvedValueOnce({ raw: a, usage })))
+}
+let images = 0
+const image = (content = `print ${++images}`) => ({ data: Buffer.from(content), mimeType: "image/jpeg" })
+const NOW = new Date("2026-12-24T22:00:00Z")
+const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
+const snap = (img = image(), now = NOW) => processSnap(img, "aparelho-1", now)
+const rows = () => prisma.shortcutRead.findMany({ orderBy: { id: "asc" } })
+const statuses = async () => (await rows()).map((r) => r.status)
+const orders = () => prisma.order.findMany({ orderBy: { id: "asc" } })
+const station = () => prisma.printStation.create({ data: { tokenHash: "x", lastSeenAt: NOW, printerConnected: true, printerState: "ok" } })
+
+beforeEach(async () => {
+  await prisma.shortcutRead.deleteMany()
+  await resetPrinting()
+  await resetOrders()
+  await resetDevices()
+  await setStoreOpen(true)
+  logs = []
+  vi.spyOn(console, "info").mockImplementation((...args) => void logs.push(args))
+  vi.spyOn(console, "error").mockImplementation((...args) => void logs.push(args))
+  vi.stubEnv("GEMINI_API_KEY", "teste")
+  reads(raw(full))
+})
+
+test("pedido completo: entra na fila, cria o cupom e avisa", async () => {
+  await station()
+  expect(await snap()).toBe("Nº 1 · Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Imprimindo.")
+  const [order] = await orders()
+  expect(order).toMatchObject({ stage: "QUEUED", source: "SHORTCUT", customerName: "Maria", paid: false, deliveryFee: 0, total: 34 })
+  expect(order.sourceRef).toMatch(/^print:[0-9a-f]{64}$/)
+  expect(await prisma.printJob.findMany()).toMatchObject([{ orderId: order.id, kind: "NEW", status: "PENDING" }])
+  expect(await rows()).toMatchObject([{ status: "LAUNCHED", orderId: order.id, contactKey: "nome:maria", deviceId: "aparelho-1" }])
+  expect(await listQueue()).toHaveLength(1)
+})
+
+test("taxa de R$ 5 abaixo de R$ 30, como no site", async () => {
+  reads(raw({ ...full, items: [{ name: "Pizza" }] }))
+  expect(await snap()).toContain("Entrega R$ 5,00. R$ 22,00.")
+  expect((await orders())[0]).toMatchObject({ deliveryFee: 5, total: 22 })
+})
+
+test("'já paguei' entra como não pago", async () => {
+  reads(raw({ ...full, paid: true }))
+  expect(await snap()).toContain("Diz que pagou: confira o Pix.")
+  expect((await orders())[0].paid).toBe(false)
+})
+
+test("contato que é um número vira o telefone do pedido", async () => {
+  reads(raw(full, "+55 17 90000-0001"))
+  await snap()
+  expect((await orders())[0]).toMatchObject({ customerPhone: "5517900000001", customerName: null })
+})
+
+test("o aviso diz como está a impressora", async () => {
+  expect(await snap()).toContain("Não imprime sozinho: imprima pelo painel.")
+  await station()
+  await setStoreOpen(false)
+  reads(raw(full, "Ana"))
+  expect(await snap()).toContain("Loja fechada no painel")
+  await prisma.printStation.updateMany({ data: { printerConnected: false } })
+  await setStoreOpen(true)
+  reads(raw(full, "Bia"))
+  expect(await snap()).toContain("Impressora desligada: sai quando ela voltar.")
+})
+
+test("faltou o número: segura, e o print seguinte é lido junto e lança um só", async () => {
+  reads(raw(noNumber, "Maria", "cliente: 2 pizza na rua sete de setembro"))
+  expect(await snap()).toBe("Maria: falta o número da casa. Não imprimi.")
+  expect(await orders()).toHaveLength(0)
+  expect(await rows()).toMatchObject([{ status: "HELD", missing: ["falta o número da casa"], text: "cliente: 2 pizza na rua sete de setembro", draft: { name: null } }])
+
+  // O segundo print mostra só o fim: sozinho não é pedido nenhum.
+  reads(raw({ paymentMethod: "PIX" }, "Maria", "cliente: 115"), raw(full, "Maria", "tudo junto"))
+  expect(await snap(image(), at(3))).toMatch(/^Nº 1 · Maria: 2 Pizza/)
+  expect(understandSnap.mock.calls.map((c) => c[1])).toEqual([null, "cliente: 2 pizza na rua sete de setembro"])
+  expect(await orders()).toHaveLength(1)
+  expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
+})
+
+test("print segurado há mais de 15 minutos não é juntado", async () => {
+  reads(raw(noNumber))
+  await snap()
+  reads(raw(noNumber))
+  await snap(image(), at(16))
+  expect(understandSnap).toHaveBeenCalledTimes(1)
+  expect(understandSnap.mock.calls[0][1]).toBeNull()
+})
+
+test("segurar de novo fecha o segurado anterior do contato", async () => {
+  reads(raw(noNumber))
+  await snap()
+  reads(raw(noNumber), raw(noNumber))
+  await snap(image(), at(1))
+  expect(await statuses()).toEqual(["CLOSED", "HELD"])
+})
+
+test("não é conversa: nada entra, nem na faixa", async () => {
+  reads(raw({}, "", ""))
+  expect(await snap()).toBe("Não achei pedido nesse print.")
+  expect(await statuses()).toEqual(["CLOSED"])
+  expect(await orders()).toHaveLength(0)
+})
+
+test("a mesma imagem duas vezes: um pedido e o mesmo aviso", async () => {
+  const img = image()
+  const first = await snap(img)
+  expect(await snap(img, at(1))).toBe(first)
+  expect(await orders()).toHaveLength(1)
+  expect(understandSnap).toHaveBeenCalledTimes(1)
+})
+
+test("a mesma imagem enquanto a primeira ainda está sendo lida", async () => {
+  let release!: () => void
+  understandSnap.mockReset()
+  understandSnap.mockImplementation(() => new Promise((resolve) => (release = () => resolve({ raw: raw(full), usage }))))
+  const img = image()
+  const first = snap(img)
+  await vi.waitFor(() => expect(understandSnap).toHaveBeenCalled())
+  expect(await snap(img, new Date(NOW.getTime() + 5_000))).toBe("Já estou lendo esse print.")
+  release()
+  expect(await first).toMatch(/^Nº 1/)
+})
+
+test("leitura que morreu no meio recomeça depois de um minuto", async () => {
+  const img = image()
+  understandSnap.mockReset()
+  understandSnap.mockReturnValue(new Promise(() => {}))
+  void snap(img)
+  await vi.waitFor(() => expect(understandSnap).toHaveBeenCalled())
+  reads(raw(full))
+  expect(await snap(img, at(2))).toMatch(/^Nº 1/)
+  expect(await statuses()).toEqual(["LAUNCHED"])
+})
+
+test("imagens diferentes com o mesmo pedido, juntas: um pedido só", async () => {
+  const [a, b] = await Promise.all([snap(), snap()])
+  expect(await orders()).toHaveLength(1)
+  expect([a, b].filter((n) => n.startsWith("Nº 1 · "))).toHaveLength(1)
+  expect([a, b]).toContain("Esse já entrou: nº 1.")
+  expect((await statuses()).sort()).toEqual(["CLOSED", "LAUNCHED"])
+})
+
+test("mesmo nome, pedido diferente: não lança e fica na faixa", async () => {
+  await snap()
+  reads(raw({ ...full, items: [{ name: "Frango" , quantity: 3 }] }))
+  expect(await snap(image(), at(20))).toBe("Maria já tem o nº 1. Mude no painel.")
+  expect(await orders()).toHaveLength(1)
+  expect(await rows()).toMatchObject([{ status: "LAUNCHED" }, { status: "HELD", missing: ["já tem o nº 1"], notice: "Maria já tem o nº 1. Mude no painel." }])
+})
+
+test("pedido anterior cancelado ou apagado não segura o novo", async () => {
+  await snap()
+  await applyOrderAction((await orders())[0].id, "cancel")
+  expect(await snap(image(), at(5))).toMatch(/^Nº 2 · Maria/)
+  await deleteOrder((await orders())[1].id)
+  expect(await snap(image(), at(10))).toMatch(/^Nº \d · Maria/)
+  expect(await orders()).toHaveLength(2)
+})
+
+test("o pedido de ontem não segura o de hoje", async () => {
+  await snap(image(), at(-24 * 60))
+  expect(await snap()).toMatch(/^Nº 1 · Maria/)
+})
+
+test("sem contato, só o mesmo pedido das últimas 2 horas conta como repetido", async () => {
+  reads(raw(full, ""))
+  expect(await snap()).toMatch(/^Nº 1: 2 Pizza/)
+  expect(await snap(image(), at(30))).toBe("Esse já entrou: nº 1.")
+  expect(await snap(image(), at(121))).toMatch(/^Nº 2: 2 Pizza/)
+  reads(raw({ ...full, items: [{ name: "Frango" }] }, ""))
+  expect(await snap(image(), at(122))).toMatch(/^Nº 3: 1 Frango/)
+})
+
+test("impressão direta desligada: segura para conferir", async () => {
+  await prisma.storeSetting.update({ where: { id: 1 }, data: { snapAutoLaunch: false } })
+  expect(await snap()).toBe("Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Confira na Fila.")
+  expect(await orders()).toHaveLength(0)
+  expect(await rows()).toMatchObject([{ status: "HELD", missing: [] }])
+})
+
+test("IA fora do ar: fica marcado como não lido, e a mesma imagem funciona depois", async () => {
+  const img = image()
+  understandSnap.mockReset()
+  understandSnap.mockRejectedValue(new VoiceUpstreamError("busy", "Gemini 503"))
+  expect(await snap(img)).toBe("Não deu certo. Lance pelo painel.")
+  expect(await statuses()).toEqual(["FAILED"])
+  expect(await orders()).toHaveLength(0)
+
+  reads(raw(full))
+  expect(await snap(img, at(1))).toMatch(/^Nº 1/)
+  expect(await statuses()).toEqual(["LAUNCHED"])
+})
+
+test("se o pedido não puder ser criado, avisa e não fica pendurado", async () => {
+  vi.mocked(createOrder).mockRejectedValueOnce(new Error("sem banco para a Maria"))
+  expect(await snap()).toBe("Não deu certo. Lance pelo painel.")
+  expect(await statuses()).toEqual(["FAILED"])
+  expect(JSON.stringify(logs)).not.toContain("Maria")
+})
+
+test("o pedido que já entrou não vira 'não deu certo' se algo falhar depois", async () => {
+  await station()
+  vi.spyOn(prisma.printStation, "findFirst").mockRejectedValue(new Error("caiu"))
+  expect(await snap()).toMatch(/^Nº 1 · Maria/)
+  expect(await statuses()).toEqual(["LAUNCHED"])
+  vi.restoreAllMocks()
+})
+
+test("o log não tem nome, rua nem sabor", async () => {
+  await snap()
+  reads(raw(noNumber, "Joana"))
+  await snap()
+  expect(logs.length).toBeGreaterThan(0)
+  expect(JSON.stringify(logs)).not.toMatch(/Maria|Joana|Sete de Setembro|Pizza/i)
+})
