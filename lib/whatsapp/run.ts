@@ -3,8 +3,10 @@ import { SITE_URL } from "@/lib/config"
 import { loadCatalog } from "@/lib/catalog"
 import { businessDay } from "@/lib/domain/businessDay"
 import { createOrder, findCustomer } from "@/lib/orders/service"
+import { findTwin } from "@/lib/orders/twin"
 import type { OrderInput, QueueOrder } from "@/lib/orders/types"
 import prisma, { TX_OPTIONS } from "@/lib/prisma"
+import { settlePrints } from "@/lib/shortcut/settle"
 import { understandChat, voiceModel, VoiceUpstreamError } from "@/lib/voice/gemini"
 import { VoiceOutputError } from "@/lib/voice/validate"
 import { draftInput, type Draft } from "./draft"
@@ -12,8 +14,9 @@ import { isShopConfirm, toConversation, type Sent } from "./messages"
 import { buildOrder } from "./order"
 import { sendText } from "./provider"
 import { checkChat } from "./read"
+import { LOOKS_LIKE } from "./settle"
 import { blockers, decide, GIVE_UP_AFTER_MS, nextStep, REMIND_AFTER_MS, type Outcome } from "./step"
-import { closeOrder, commit, errorInfo, toChatMessage, type WaState } from "./store"
+import { closeOrder, commit, errorInfo, MISSING_INFO, toChatMessage, type WaState } from "./store"
 
 // Leva uma conversa ao próximo passo: lê com a IA, responde, lança ou chama o Felipe. As decisões são
 // de step.ts; aqui ficam a trava, o banco e o envio.
@@ -30,12 +33,25 @@ const LATE_MS = 30 * 60_000
 const NEEDS_YOU = (reason: string) => ({ state: "NEEDS_YOU" satisfies WaState, reason, dueAt: null })
 const orderRef = (c: Pick<WaConversation, "id" | "orderSeq">) => `wa:${c.id}:${c.orderSeq}`
 
+/** Quando o pedido começou: a hora do cliente, porque o aviso pode chegar aqui depois do print. */
+const startOf = (m: Pick<WaMessage, "at" | "sentAt">) => m.sentAt ?? m.at
+
 type Open = Prisma.WaConversationGetPayload<{ include: { lastOrder: { select: { id: true; businessDay: true; stage: true } } } }>
 
-/** Põe na Fila o pedido da conversa. Duas confirmações juntas (Felipe e cliente) dão um pedido só. */
-export async function launch(c: Pick<WaConversation, "id" | "orderSeq">, input: OrderInput, seen: number, now: Date): Promise<QueueOrder> {
-  const order = await createOrder(input, { source: "WHATSAPP", sourceRef: orderRef(c), now })
+/**
+ * Põe na Fila o pedido da conversa. Duas confirmações juntas (Felipe e cliente) dão um pedido só, e o
+ * que já entrou pelo print do atalho, depois da primeira mensagem deste pedido, também não repete.
+ */
+export async function launch(c: Pick<WaConversation, "id" | "orderSeq" | "windowAfterId" | "name">, input: OrderInput, seen: number, now: Date): Promise<QueueOrder> {
+  const first = await prisma.waMessage.findFirst({ where: { conversationId: c.id, id: { gt: c.windowAfterId } }, orderBy: { id: "asc" }, select: { at: true, sentAt: true } })
+  const order = await createOrder(input, {
+    source: "WHATSAPP",
+    sourceRef: orderRef(c),
+    now,
+    ...(first ? { twin: { sources: ["SHORTCUT"], since: startOf(first), names: [c.name] } } : {}),
+  })
   await closeOrder(c, seen, order.id)
+  await settlePrints(order, [c.name], now)
   return order
 }
 
@@ -171,12 +187,23 @@ async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMe
 
   const order = buildOrder(chat, catalog, customer?.address ?? null)
   const draft: Draft = { order, missing: blockers(chat, order), name: chat.order.customerName }
+  // O print dos dois toques pode ter posto este mesmo pedido na Fila enquanto a conversa era lida.
+  const twin = order.items.length > 0
+    ? await findTwin(prisma, { ...order, phone: c.phone, names: [draft.name, c.name] }, { sources: ["SHORTCUT"], since: startOf(rows[0]), now })
+    : null
+  const same = twin?.kind === "same" && draft.missing.length === 0 ? twin : null
   const hasOrderToday =
     (c.lastOrder !== null && isToday(c.lastOrder, now)) ||
     (c.phone !== null &&
-      (await prisma.order.count({ where: { customerPhone: c.phone, businessDay: businessDay(now), stage: { not: "CANCELED" } } })) > 0)
+      (await prisma.order.count({ where: { customerPhone: c.phone, businessDay: businessDay(now), stage: { not: "CANCELED" }, ...(same ? { id: { not: same.id } } : {}) } })) > 0)
   const result = decide(open, chat, { catalog, lastAddress: customer?.address ?? null, hasOrderToday, menuUrl: SITE_URL }, shopConfirmed)
   const kept = { draft: order.items.length > 0 ? (draft as unknown as Prisma.InputJsonValue) : Prisma.DbNull, failures: 0 }
+
+  // Cancelamento, reclamação e pergunta continuam com uma pessoa, mesmo com o pedido já na Fila.
+  if (result.kind !== "handoff" && result.kind !== "answer" && twin) {
+    if (same) return closeOrder(c, c.lastMessageId, same.id)
+    return void (await commit(c, { ...kept, ...NEEDS_YOU(LOOKS_LIKE(twin.number)), question: null }))
+  }
 
   switch (result.kind) {
     case "confirmed":
@@ -186,7 +213,7 @@ async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMe
     case "ask":
       if (replies) return reply(c, result.text, { kind: "ask", asks: result.asks }, { ...kept, state: "ASKING", question: result.text }, inMs(REMIND_AFTER_MS))
       // Ninguém perguntou ao cliente: quem pergunta é o Felipe.
-      return void (await commit(c, { ...kept, ...NEEDS_YOU("Falta informação."), question: result.text }))
+      return void (await commit(c, { ...kept, ...NEEDS_YOU(MISSING_INFO), question: result.text }))
     case "answer":
       if (replies) return reply(c, result.text, { kind: "answer" }, { ...kept, state: "IDLE", question: null }, null)
       return void (await commit(c, { ...kept, ...NEEDS_YOU("Fez uma pergunta."), question: result.text }))

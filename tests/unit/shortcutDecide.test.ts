@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { decideSnap, sameSnapOrder } from "@/lib/shortcut/decide"
+import { sameContent } from "@/lib/orders/twin"
+import { decideSnap } from "@/lib/shortcut/decide"
 import { holdNotice, launchNotice, NOTICE, reviewNotice } from "@/lib/shortcut/notice"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import { checkChat } from "@/lib/whatsapp/read"
@@ -127,11 +128,12 @@ describe("o mesmo pedido", () => {
   const base = orderOf({ ...full, items: [{ name: "Pizza", quantity: 2 }, { name: "Coca-Cola 2 L", heard: "coca 2l" }] })
 
   test("itens em outra ordem, pagamento e observação não contam", () => {
-    expect(sameSnapOrder(base, { ...base, items: [...base.items].reverse(), paymentMethod: "DINHEIRO", note: "portão azul", address: "rua sete de setembro , 115" })).toBe(true)
+    const other: ChatOrder = { ...base, items: [...base.items].reverse(), paymentMethod: "DINHEIRO", note: "portão azul", address: "rua sete de setembro , 115" }
+    expect(sameContent(base, other)).toBe(true)
   })
   test("a mesma coisa em uma linha ou em duas", () => {
     const [pizza, coca] = base.items
-    expect(sameSnapOrder(base, { ...base, items: [{ ...pizza, quantity: 1 }, coca, { ...pizza, quantity: 1 }] })).toBe(true)
+    expect(sameContent(base, { ...base, items: [{ ...pizza, quantity: 1 }, coca, { ...pizza, quantity: 1 }] })).toBe(true)
   })
   test("quantidade, sem, retirada ou endereço diferente é outro pedido", () => {
     const [pizza, coca] = base.items
@@ -141,7 +143,7 @@ describe("o mesmo pedido", () => {
       { ...base, items: [pizza] },
       { ...base, pickup: true, address: null },
       { ...base, address: "Rua Sete de Setembro, 116" },
-    ]) expect(sameSnapOrder(base, other)).toBe(false)
+    ]) expect(sameContent(base, other)).toBe(false)
   })
 })
 

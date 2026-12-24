@@ -26,6 +26,7 @@ import {
   type OrderSource,
   type QueueOrder,
 } from "./types"
+import { findTwin } from "./twin"
 
 type Tx = Prisma.TransactionClient
 type Opts = { now?: Date }
@@ -139,10 +140,13 @@ async function loadRow(tx: Tx, id: number, { lock = true }: { lock?: boolean } =
   return row
 }
 
-/** Com `sourceRef`, repetir devolve o pedido que já entrou em vez de criar outro. */
+/**
+ * Com `sourceRef`, repetir devolve o pedido que já entrou em vez de criar outro. Com `twin`, o mesmo
+ * pedido vindo de outro caminho também: quem chama vê pelo `source` do que voltou.
+ */
 export async function createOrder(
   input: OrderInput,
-  opts: { source: OrderSource; sourceRef?: string; now?: Date }
+  opts: { source: OrderSource; sourceRef?: string; now?: Date; twin?: { sources: OrderSource[]; since?: Date; names?: (string | null)[] } }
 ): Promise<QueueOrder> {
   const now = opts.now ?? new Date()
   const day = businessDay(now)
@@ -155,6 +159,11 @@ export async function createOrder(
         if (opts.sourceRef) {
           const same = await tx.order.findUnique({ where: { sourceRef: opts.sourceRef }, select: { id: true } })
           if (same) return toQueueOrder(await loadRow(tx, same.id, { lock: false }))
+        }
+        if (opts.twin) {
+          const who = { phone: input.customerPhone, names: [input.customerName, ...(opts.twin.names ?? [])] }
+          const twin = await findTwin(tx, { ...input, ...who }, { ...opts.twin, now })
+          if (twin?.kind === "same") return toQueueOrder(await loadRow(tx, twin.id, { lock: false }))
         }
         const max = await tx.order.aggregate({ where: { businessDay: day }, _max: { number: true } })
         const stage: Stage = isComplete({ itemCount: items.length, pickup: input.pickup, address: input.address })

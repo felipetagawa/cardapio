@@ -3,16 +3,20 @@ import { Prisma, type ShortcutRead } from "@prisma/client"
 import { loadCatalog } from "@/lib/catalog"
 import { businessDay } from "@/lib/domain/businessDay"
 import { createOrder, findCustomer, getStoreOpen } from "@/lib/orders/service"
+import { findTwin, sameContent } from "@/lib/orders/twin"
+import type { QueueOrder } from "@/lib/orders/types"
 import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { getPrinterStatus } from "@/lib/printing/admin"
 import { understandSnap, voiceModel, VoiceUpstreamError, type VoiceMedia, type VoiceUsage } from "@/lib/voice/gemini"
 import { VoiceOutputError } from "@/lib/voice/validate"
 import { draftInput, type Draft } from "@/lib/whatsapp/draft"
 import type { ChatOrder } from "@/lib/whatsapp/order"
+import { settleConversations } from "@/lib/whatsapp/settle"
 import { errorInfo } from "@/lib/whatsapp/store"
-import { decideSnap, sameSnapOrder, type SnapDraft } from "./decide"
+import { decideSnap, type SnapDraft } from "./decide"
 import { holdNotice, launchNotice, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
 import { checkSnap, contactKey, type SnapRead } from "./read"
+import { OTHER_WAYS } from "./settle"
 
 // Do print ao pedido: grava que chegou, lê com a IA, decide e põe na Fila. O aviso que volta é tudo
 // o que a pessoa vê no iPhone. O log leva só tempos, tamanhos, modelo e situação: nada do cliente.
@@ -118,7 +122,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
       snap = await ask(held.text)
       if (contact.key.startsWith("nome:") && alone.kind === "launch") {
         const joined = decideSnap(snap, catalog)
-        mixed = joined.kind === "launch" && !sameSnapOrder(alone.order, joined.order)
+        mixed = joined.kind === "launch" && !sameContent(alone.order, joined.order)
       }
     }
   }
@@ -160,24 +164,36 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   const setting = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { snapAutoLaunch: true } })
   // Desligado, a conferência é de uma pessoa, mas o pedido repetido é barrado do mesmo jeito.
   const direct = setting?.snapAutoLaunch !== false
-  const turn = await takeTurn(row, contact, decision.order, kept, now, direct)
+  const names = [contact.name, draft.name]
+  const turn = await takeTurn(row, contact, names, decision.order, kept, now, direct)
   const warnings = decision.warnings
   const warned = (text: string) => [text, ...warnings.map((w) => WARNINGS[w])].join(" ")
-  if (turn.kind === "same") return done("CLOSED", warned(`Esse já entrou: nº ${turn.number}.`), { ...kept, orderId: turn.orderId })
-  if (turn.kind === "other") return hold(warned(`${contact.who} já tem o nº ${turn.number}. Mude no painel.`), [`já tem o nº ${turn.number}`])
+  const repeated = (found: { number: number; orderId: number }) =>
+    done("CLOSED", warned(`Esse já entrou: nº ${found.number}.`), { ...kept, orderId: found.orderId })
+  if (turn.kind === "same") return repeated(turn)
+  if (turn.kind === "other") return hold(warned(`${contact.who ?? "Esse endereço"} já tem o nº ${turn.number}. Mude no painel.`), [`já tem o nº ${turn.number}`])
+  if (turn.kind === "maybe") {
+    const missing = [`parece igual ao nº ${turn.number}`]
+    return hold(warned(holdNotice(contact.who, missing)), missing)
+  }
   if (turn.kind === "busy" || !direct) return hold(reviewNotice(contact.who, decision.order, catalog, warnings), [])
 
   const ref = sourceRef(row.imageHash)
   let order: { id: number; number: number }
+  let created: QueueOrder | null = null
   try {
     const customer = contact.phone ? await findCustomer(contact.phone) : null
-    order = await createOrder(draftInput(draft, contact, customer), { source: "SHORTCUT", sourceRef: ref, now })
+    created = await createOrder(draftInput(draft, contact, customer), { source: "SHORTCUT", sourceRef: ref, now, twin: { sources: OTHER_WAYS, names } })
+    order = created
   } catch (e) {
     // Pode ter entrado e só a resposta do banco se perdeu: dizer "lance pelo painel" faria dois.
     const saved = await prisma.order.findUnique({ where: { sourceRef: ref }, select: { id: true, number: true } })
     if (!saved) throw e
     order = saved
   }
+
+  // Lançado pela conversa neste mesmo instante.
+  if (created && created.source !== "SHORTCUT") return repeated({ number: order.number, orderId: order.id })
 
   // Daqui em diante o pedido existe: nada pode virar "Não deu certo".
   const notice = launchNotice(
@@ -187,6 +203,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   try {
     await done("LAUNCHED", notice, { ...kept, orderId: order.id })
     await closeHeld(contact.key, row.id)
+    if (created) await settleConversations(created, now)
   } catch (e) {
     console.error("shortcut-snap", { id: row.id, ...errorInfo(e) })
   }
@@ -196,13 +213,14 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
 type Turn =
   | { kind: "free" }
   | { kind: "busy" }
-  | { kind: "same" | "other"; number: number; orderId: number }
+  | { kind: "same" | "other" | "maybe"; number: number; orderId: number }
 
 /**
- * Este contato já tem pedido hoje vindo de um print? Com uma trava por contato, para dois prints
- * juntos não passarem os dois: quem chega primeiro e vai criar o pedido (`mark`) fica LAUNCHING.
+ * Este contato já tem pedido hoje, vindo de um print ou de outro caminho? Com uma trava por contato,
+ * para dois prints juntos não passarem os dois: quem chega primeiro e vai criar o pedido (`mark`)
+ * fica LAUNCHING.
  */
-async function takeTurn(row: Row, contact: Contact, order: ChatOrder, kept: Record<string, unknown>, now: Date, mark: boolean): Promise<Turn> {
+async function takeTurn(row: Row, contact: Contact, names: (string | null)[], order: ChatOrder, kept: Record<string, unknown>, now: Date, mark: boolean): Promise<Turn> {
   for (let attempt = 0; attempt < WAIT_TRIES; attempt++) {
     const turn = await prisma.$transaction(async (tx): Promise<Turn | null> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contact.key ?? "sem-contato"}))`
@@ -224,13 +242,16 @@ async function takeTurn(row: Row, contact: Contact, order: ChatOrder, kept: Reco
         }
         if (!found || found.stage === "CANCELED" || found.businessDay !== today) continue
         const sent = (other.draft as Draft | null)?.order
-        active.push({ number: found.number, orderId: found.id, same: sent !== undefined && sameSnapOrder(sent, order) })
+        active.push({ number: found.number, orderId: found.id, same: sent !== undefined && sameContent(sent, order) })
       }
 
       const same = active.find((a) => a.same)
       if (same) return { kind: "same", number: same.number, orderId: same.orderId }
+      const twin = await findTwin(tx, { ...order, phone: contact.phone, names }, { sources: OTHER_WAYS, now })
+      if (twin?.kind === "same") return { kind: "same", number: twin.number, orderId: twin.id }
       // Sem contato, não dá para saber se é a mesma pessoa: pedido diferente é de outra.
       if (contact.key && active.length > 0) return { kind: "other", number: active[0].number, orderId: active[0].orderId }
+      if (twin) return { kind: twin.kind, number: twin.number, orderId: twin.id }
 
       if (mark) {
         await tx.shortcutRead.update({ where: { id: row.id }, data: { ...(kept as Prisma.ShortcutReadUncheckedUpdateInput), status: "LAUNCHING" } })

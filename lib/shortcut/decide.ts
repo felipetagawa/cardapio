@@ -1,6 +1,4 @@
 import type { Catalog } from "@/lib/catalog"
-import { sameAddress } from "@/lib/domain/changes"
-import { removalsKey } from "@/lib/domain/removals"
 import type { Draft } from "@/lib/whatsapp/draft"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
@@ -56,19 +54,4 @@ export function decideSnap(snap: Pick<SnapRead, "chat" | "unread" | "cutStart">,
   if (asks.length > 0) return hold(Array.from(new Set(asks.map((a) => SHORT[a.kind] ?? a.text))))
 
   return { kind: "launch", order, warnings }
-}
-
-/** Sem olhar a ordem das linhas nem como os iguais foram agrupados. */
-function itemsKey(order: ChatOrder): string {
-  const count = new Map<string, number>()
-  for (const i of order.items) {
-    const key = `${i.productId}|${[...i.extraIds].sort((a, b) => a - b).join("+")}|${removalsKey(i.removals)}`
-    count.set(key, (count.get(key) ?? 0) + i.quantity)
-  }
-  return JSON.stringify(Array.from(count).sort())
-}
-
-/** Pagamento e observação não fazem outro pedido: o print seguinte costuma trazer só isso a mais. */
-export function sameSnapOrder(a: ChatOrder, b: ChatOrder): boolean {
-  return itemsKey(a) === itemsKey(b) && a.pickup === b.pickup && (a.pickup || sameAddress(a.address, b.address))
 }

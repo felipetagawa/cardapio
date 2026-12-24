@@ -2,9 +2,11 @@ import { findCustomer, createOrder, getOrder } from "@/lib/orders/service"
 import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
 import prisma from "@/lib/prisma"
 import { draftInput } from "@/lib/whatsapp/draft"
+import { settleConversations } from "@/lib/whatsapp/settle"
 import type { SnapDraft } from "./decide"
 import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
+import { OTHER_WAYS } from "./settle"
 
 // A faixa da Fila: os prints que não viraram pedido, e os botões dela. Um aviso que ninguém viu no
 // iPhone não pode virar pedido perdido.
@@ -80,8 +82,13 @@ export async function launchHeld(id: number, order: OrderInput, now: Date): Prom
   if (same) return getOrder(same.id)
   // Outro print do contato entrou no lugar deste, ou foi descartado: criar daria pedido em dobro.
   if (row.status !== "HELD") throw new ValidationError(GONE)
-  const created = await createOrder(order, { source: "SHORTCUT", sourceRef: ref, now })
+  const created = await createOrder(order, { source: "SHORTCUT", sourceRef: ref, now, twin: { sources: OTHER_WAYS, names: [row.contactTitle] } })
+  // Quem está na tela decide: devolver o outro pedido calado poderia perder um segundo de verdade.
+  if (created.source !== "SHORTCUT") {
+    throw new ValidationError(`Igual ao nº ${created.number}, que já entrou hoje. Descarte o print ou, se for outro pedido, lance pelo botão de pedido novo.`)
+  }
   await prisma.shortcutRead.update({ where: { id }, data: { status: "LAUNCHED", orderId: created.id } })
+  await settleConversations(created, now)
   return created
 }
 

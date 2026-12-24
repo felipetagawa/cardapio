@@ -13,6 +13,9 @@ import { QUIET_MS } from "./step"
  */
 export type WaState = "IDLE" | "READING" | "ASKING" | "READY" | "NEEDS_YOU" | "PAUSED" | "DONE"
 
+/** Motivo de quem só espera um dado que falta (o resto da conversa está em ordem). */
+export const MISSING_INFO = "Falta informação."
+
 /** Sem mensagem por este tempo, a próxima começa um pedido novo. */
 const NEW_ORDER_AFTER_MS = 3 * 60 * 60_000
 /** As conversas são apagadas depois disto. */

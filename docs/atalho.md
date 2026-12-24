@@ -99,7 +99,7 @@ Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido po
 
 ## Desligar
 
-- **Não imprimir direto:** Mais → Impressora → desligue **Imprimir direto pelo atalho**. Os prints passam a esperar na faixa. O pedido repetido continua sendo barrado.
+- **Não imprimir direto:** Mais → Impressora → desligue **Imprimir direto pelo atalho**. Os prints passam a esperar na faixa. O pedido repetido continua sendo barrado, mesmo que tenha entrado pelo WhatsApp, pelo site ou pelo painel.
 - **Desligar o atalho de um celular:** Mais → Aparelhos → **Desligar atalho**. Vale na hora.
 
 ## O que é guardado
