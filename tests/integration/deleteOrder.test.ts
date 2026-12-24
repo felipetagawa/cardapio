@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import prisma from "@/lib/prisma"
 import { POST as create } from "@/app/api/admin/orders/route"
 import { DELETE } from "@/app/api/admin/orders/[id]/route"
-import { resetOrders } from "./db"
+import { resetOrders, resetPrinting } from "./db"
 import { signIn, signOut } from "./session"
 
 vi.mock("next/headers", () => import("./session").then((m) => ({ cookies: m.testCookies })))
@@ -18,6 +18,7 @@ async function newOrder() {
 }
 
 beforeEach(async () => {
+  await resetPrinting() // com estação pareada, o pedido já nasce com o cupom que o teste cria
   await resetOrders()
   await signIn()
 })
