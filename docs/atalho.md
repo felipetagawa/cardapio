@@ -25,15 +25,17 @@ No app **Atalhos**, toque em **+** e coloque estas quatro ações, nesta ordem:
 3. **Obter Conteúdo do URL**
 4. **Mostrar Notificação**, com o resultado da ação 3
 
-Na ação **Obter Conteúdo do URL**:
+Na ação **Obter Conteúdo do URL**, toque na setinha ao lado do endereço para abrir os campos:
 
 | Campo | O que pôr |
 |---|---|
 | URL | `https://www.japapastel.com.br/api/atalho/print` |
 | Método | `POST` |
-| Cabeçalho | nome `Authorization`, valor `Bearer ` (com um espaço) e a chave colada |
-| Corpo da solicitação | **Formulário** |
-| Campo do formulário | nome `images`, tipo **Arquivo**, valor **Imagem Convertida** |
+| Cabeçalhos | nome `Authorization` e valor `Bearer `, um espaço e a chave colada |
+| Pedir Corpo | **Arquivo** |
+| Arquivo | o bloquinho azul **Imagem Convertida** |
+
+Cole `Authorization` em vez de digitar: uma letra errada já dá `Não deu certo`.
 
 Dê o nome **Pedido** ao atalho.
 
@@ -83,7 +85,7 @@ O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido 
 | `Muitos prints agora. ...` | Passou de 30 em 10 minutos. Espere um pouco. |
 | `Não deu certo. Lance pelo painel.` | Lance o pedido pelo painel. |
 
-Se **todo** print dá `Não deu certo`, crie outra chave e troque no atalho.
+Se **todo** print dá `Não deu certo`, confira a tabela do passo 2. Se estiver tudo igual, crie outra chave e troque no atalho.
 
 Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido pode ter entrado.
 

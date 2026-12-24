@@ -114,8 +114,9 @@ pedido repetido valem do mesmo jeito: o que já foi lançado não volta para con
 ## Para quem for construir
 
 - **Rota nova `POST /api/atalho/print`**, fora de `/api/admin` (o middleware exige cookie lá). Autenticação
-  `Authorization: Bearer`, como a placa da impressora (`hashToken` em `lib/printing/station.ts`). Aceita o
-  campo `images`, com os tipos e tetos de `handlePrintUpload`.
+  `Authorization: Bearer`, como a placa da impressora (`hashToken` em `lib/printing/station.ts`). Aceita a
+  imagem como corpo inteiro (o do guia: o campo de formulário confundiu na montagem) ou num formulário, com
+  os tipos e tetos de `handlePrintUpload`.
 - **Responde texto puro com status 200**, também nos erros esperados, para o atalho só mostrar o que veio.
 - **"Ler print", voz e Conversas não mudam de comportamento.** O atalho tem módulo próprio, `lib/shortcut/`.
 - **Modo novo do prompt**, com esquema próprio: as regras e a conferência da leitura de conversa
