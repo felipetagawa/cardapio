@@ -14,7 +14,7 @@ import type { QueueOrder } from "@/lib/orders/types"
 
 const printer = (over: Partial<PrinterStatus> = {}): PrinterStatus => ({
   configured: true, online: true, printerConnected: true, printerState: "ok", lastSeenAt: "2026-11-30T22:00:00.000Z",
-  firmware: "1.0.0", autoPrint: true, problem: null, waiting: 0, pairedAt: "2026-11-30T21:50:00.000Z", ...over,
+  firmware: "1.0.0", autoPrint: true, snapAutoLaunch: true, problem: null, waiting: 0, pairedAt: "2026-11-30T21:50:00.000Z", ...over,
 })
 const noStation = printer({
   configured: false, online: false, printerConnected: false, printerState: null, lastSeenAt: null, firmware: null, pairedAt: null,

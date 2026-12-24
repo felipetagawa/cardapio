@@ -3,12 +3,16 @@ import { getStoreOpen, listQueue } from "@/lib/orders/service"
 import { getPrinterStatus } from "@/lib/printing/admin"
 import { toErrorResponse } from "@/lib/http"
 import { rejectWithoutSession } from "@/lib/auth/requireSession"
+import { listHeld, purgeOldReads } from "@/lib/shortcut/panel"
 import { catchUp, inBackground } from "@/lib/whatsapp/background"
 import { countWaiting } from "@/lib/whatsapp/panel"
 
 export const dynamic = "force-dynamic"
 // Uma conversa parada do WhatsApp pode ser lida depois da resposta.
 export const maxDuration = 60
+
+const PURGE_EVERY_MS = 24 * 60 * 60_000
+let lastPurge = 0
 
 export async function GET(_req: Request) {
   const denied = await rejectWithoutSession()
@@ -28,9 +32,18 @@ export async function GET(_req: Request) {
       console.error("Conversas do WhatsApp falharam:", e)
       return null
     })
+    // Prints do atalho que não viraram pedido. Se falhar, a fila chega mesmo assim.
+    const heldPrints = await listHeld(now).catch((e: unknown) => {
+      console.error("Prints do atalho falharam:", e)
+      return []
+    })
     inBackground(catchUp())
+    if (now.getTime() - lastPurge > PURGE_EVERY_MS) {
+      lastPurge = now.getTime()
+      inBackground(purgeOldReads(now))
+    }
     return NextResponse.json(
-      { orders, isOpen, serverTime: now.toISOString(), printer, conversationsWaiting: waiting },
+      { orders, isOpen, serverTime: now.toISOString(), printer, conversationsWaiting: waiting, heldPrints },
       { headers: { "Cache-Control": "no-store" } }
     )
   } catch (e) {

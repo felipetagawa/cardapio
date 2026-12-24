@@ -46,6 +46,10 @@ type Props = {
   voiceEnabled?: boolean
   /** Conversa do WhatsApp de onde o pedido veio: salvar lança por ela, e ela se encerra. */
   conversation?: { id: number; seen: number; seq: number } | null
+  /** Print do atalho de onde o pedido veio: salvar lança por ele, e ele sai da faixa. */
+  heldId?: number | null
+  /** Recado no topo da tela: o que falta no print. */
+  note?: string | null
 }
 
 type Customer = KnownCustomer
@@ -147,9 +151,9 @@ function CustomerSlot({
   )
 }
 
-export function OrderForm({ catalog, initial, editing, voiceEnabled = false, conversation = null }: Props) {
+export function OrderForm({ catalog, initial, editing, voiceEnabled = false, conversation = null, heldId = null, note = null }: Props) {
   const router = useRouter()
-  const { upsert } = useQueue()
+  const { upsert, removeHeld } = useQueue()
   const { showNotice } = useNotice()
   // "Desfazer" depois de escolher uma sugestão de endereço: o texto que estava digitado antes.
   const [addressUndo, setAddressUndo] = useState<{ key: number; street: string; number: string } | null>(null)
@@ -341,7 +345,9 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
         const input = toOrderInput(state)
         const [url, body] = conversation
           ? [`/api/admin/whatsapp/${conversation.id}`, { action: "launch", seen: conversation.seen, seq: conversation.seq, order: input }]
-          : [editing ? `/api/admin/orders/${editing.id}` : "/api/admin/orders", input]
+          : heldId !== null
+            ? [`/api/admin/atalho/${heldId}`, { action: "launch", order: input }]
+            : [editing ? `/api/admin/orders/${editing.id}` : "/api/admin/orders", input]
         res = await fetch(url, {
           method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -362,6 +368,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
       if (!res.ok) throw new Error(await errorMessage(res))
       const { order } = (await res.json()) as { order: QueueOrder }
       upsert(order)
+      if (heldId !== null) removeHeld(heldId)
       const draft = order.stage === "DRAFT"
       if (!editing) {
         showNotice(draft ? `Rascunho #${order.number} guardado` : `Pedido #${order.number} na fila`, order.id)
@@ -511,6 +518,11 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
       </header>
 
       <main className="flex flex-col gap-6 p-4">
+        {note && (
+          <p role="note" className="rounded-xl border border-amber-600 bg-amber-950 px-3.5 py-3 text-[16px] font-bold text-amber-100">
+            {note}
+          </p>
+        )}
         {closed && (
           <p role="alert" className="rounded-xl border border-red-800 bg-red-950 px-3.5 py-3 text-[16px] font-bold text-red-200">
             Esse pedido já foi encerrado e não pode mais ser editado.

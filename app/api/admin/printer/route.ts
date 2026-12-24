@@ -6,7 +6,7 @@ import { rejectWithoutSession } from "@/lib/auth/requireSession"
 
 export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "no-store" }
-const ACTIONS = ["code", "test", "autoPrint", "remove"] as const
+const ACTIONS = ["code", "test", "autoPrint", "snapAuto", "remove"] as const
 
 export async function GET(_req: Request) {
   const denied = await rejectWithoutSession()

@@ -8,7 +8,7 @@ import { canReuseCode, codeMinutesLeft, justPaired, lastSeenText, printerSentenc
 import { REQUEST_TIMEOUT_MS, errorMessage, goToLogin, timeoutSignal, useQueue } from "../QueueProvider"
 import { UndoToast } from "../UndoToast"
 
-type Action = "code" | "test" | "autoPrint" | "remove"
+type Action = "code" | "test" | "autoPrint" | "snapAuto" | "remove"
 type PairingCode = { code: string; expiresAt: string; issuedAt: string }
 
 // O código fica guardado na aba: recarregar a página no meio da configuração não troca o código
@@ -64,6 +64,39 @@ const btnBase = "flex min-h-[56px] w-full items-center justify-center gap-2 roun
 const btnPrimary = `${btnBase} bg-orange-500 text-[19px] font-extrabold text-stone-900`
 const btnOutline = `${btnBase} border border-stone-700 text-[17px] text-stone-100`
 
+// Mantém o botão novo na tela até a consulta da fila confirmar (como o "Loja aberta").
+function useOptimistic(server: boolean, saving: boolean): [boolean, (value: boolean | null) => void] {
+  const [pending, setPending] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (pending === null || saving) return
+    if (pending === server) return setPending(null)
+    const timer = setTimeout(() => setPending(null), 8000)
+    return () => clearTimeout(timer)
+  }, [pending, saving, server])
+  return [pending ?? server, setPending]
+}
+
+function Toggle({ label, hint, on, onClick, disabled }: { label: string; hint: string; on: boolean; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-stone-700 bg-stone-900 px-4 py-2.5 text-left disabled:opacity-70"
+    >
+      <span className="flex flex-1 flex-col">
+        <span className="text-[18px] font-bold text-stone-50">{label}</span>
+        <span className="text-[14px] text-stone-400">{hint}</span>
+      </span>
+      <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-green-500" : "bg-stone-600"}`}>
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  )
+}
+
 export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
   // A fila já consulta a cada 3 s (e para quando o app está escondido) e traz a impressora junto.
   // Até a primeira resposta, vale o que a página trouxe do servidor.
@@ -77,7 +110,6 @@ export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
   const [paired, setPaired] = useState(false)
   const [busy, setBusy] = useState<Action | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [autoPending, setAutoPending] = useState<boolean | null>(null)
   const [notice, setNotice] = useState<{ key: number; message: string } | null>(null)
 
   const autoCodeAsked = useRef(false)
@@ -92,7 +124,8 @@ export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
   const connected = status.configured && status.online
   const sentence = printerSentence(status)
   const SentenceIcon = TONE_ICON[sentence.tone]
-  const autoPrint = autoPending ?? status.autoPrint
+  const [autoPrint, setAutoPending] = useOptimistic(status.autoPrint, busy === "autoPrint")
+  const [snapAuto, setSnapPending] = useOptimistic(status.snapAutoLaunch, busy === "snapAuto")
 
   const requestCode = useCallback(async () => {
     const round = setupRound.current
@@ -151,14 +184,6 @@ export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
     setPaired(true)
   }, [setup, code, status])
 
-  // Mantém o "Imprimir sozinho" novo na tela até a consulta da fila confirmar (como o "Loja aberta").
-  useEffect(() => {
-    if (autoPending === null || busy === "autoPrint") return
-    if (autoPending === status.autoPrint) return setAutoPending(null)
-    const timer = setTimeout(() => setAutoPending(null), 8000)
-    return () => clearTimeout(timer)
-  }, [autoPending, busy, status.autoPrint])
-
   const run = async (action: Action, work: () => Promise<void>) => {
     if (busy) return
     setBusy(action)
@@ -185,15 +210,14 @@ export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
       setNotice({ key: Date.now(), message })
     })
 
-  const toggleAutoPrint = () => {
+  const toggle = (action: "autoPrint" | "snapAuto", next: boolean, setPending: (v: boolean | null) => void) => {
     if (busy) return
-    const next = !autoPrint
-    setAutoPending(next)
-    void run("autoPrint", async () => {
+    setPending(next)
+    void run(action, async () => {
       try {
-        await postPrinter("autoPrint", next)
+        await postPrinter(action, next)
       } catch (e) {
-        setAutoPending(null)
+        setPending(null)
         throw e
       }
     })
@@ -278,29 +302,20 @@ export function PrinterScreen({ initial }: { initial: PrinterStatus }) {
             <Printer size={22} strokeWidth={2.4} aria-hidden="true" /> {busy === "test" ? "Enviando…" : "Imprimir teste"}
           </button>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoPrint}
-            onClick={toggleAutoPrint}
+          <Toggle
+            label="Imprimir sozinho"
+            hint={autoPrint ? "Cada pedido novo sai na hora." : "Pedido novo só sai quando você tocar em Imprimir."}
+            on={autoPrint}
+            onClick={() => toggle("autoPrint", !autoPrint, setAutoPending)}
             disabled={busy !== null}
-            className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-stone-700 bg-stone-900 px-4 py-2.5 text-left disabled:opacity-70"
-          >
-            <span className="flex flex-1 flex-col">
-              <span className="text-[18px] font-bold text-stone-50">Imprimir sozinho</span>
-              <span className="text-[14px] text-stone-400">
-                {autoPrint ? "Cada pedido novo sai na hora." : "Pedido novo só sai quando você tocar em Imprimir."}
-              </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${autoPrint ? "bg-green-500" : "bg-stone-600"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${autoPrint ? "left-[22px]" : "left-0.5"}`}
-              />
-            </span>
-          </button>
+          />
+          <Toggle
+            label="Imprimir direto pelo atalho"
+            hint={snapAuto ? "Pedido completo entra na fila e imprime." : "O print fica na Fila para você conferir."}
+            on={snapAuto}
+            onClick={() => toggle("snapAuto", !snapAuto, setSnapPending)}
+            disabled={busy !== null}
+          />
 
           {status.configured && !setup && (
             <button type="button" onClick={setupAgain} disabled={busy !== null} className={btnOutline}>

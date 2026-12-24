@@ -14,6 +14,8 @@ export type PrinterStatus = {
   lastSeenAt: string | null
   firmware: string | null
   autoPrint: boolean
+  /** Atalho do iPhone: pedido completo entra na fila sem conferência. */
+  snapAutoLaunch: boolean
   problem: string | null
   waiting: number
   /** Quando a estação atual foi pareada; o painel compara com a hora do código para saber se ela é nova. */
@@ -34,14 +36,15 @@ export async function getPrinterStatus(now: Date, storeOpen?: boolean): Promise<
   const [station, waiting, setting] = await Promise.all([
     prisma.printStation.findFirst({ orderBy: { lastSeenAt: { sort: "desc", nulls: "last" } } }),
     prisma.printJob.count({ where: { status: "PENDING" } }),
-    prisma.storeSetting.findUnique({ where: { id: 1 }, select: { autoPrint: true, isOpen: true } }),
+    prisma.storeSetting.findUnique({ where: { id: 1 }, select: { autoPrint: true, isOpen: true, snapAutoLaunch: true } }),
   ])
   const autoPrint = setting?.autoPrint ?? true
+  const snapAutoLaunch = setting?.snapAutoLaunch ?? true
   const isOpen = storeOpen ?? setting?.isOpen ?? false
   if (!station) {
     return {
       configured: false, online: false, printerConnected: false, printerState: null,
-      lastSeenAt: null, firmware: null, autoPrint, problem: null, waiting, pairedAt: null,
+      lastSeenAt: null, firmware: null, autoPrint, snapAutoLaunch, problem: null, waiting, pairedAt: null,
     }
   }
   const lastSeen = station.lastSeenAt
@@ -53,13 +56,13 @@ export async function getPrinterStatus(now: Date, storeOpen?: boolean): Promise<
   else if (!station.printerConnected) problem = "Impressora desligada ou longe da estação"
   return {
     configured: true, online, printerConnected: station.printerConnected, printerState: station.printerState,
-    lastSeenAt: lastSeen ? lastSeen.toISOString() : null, firmware: station.firmware, autoPrint, problem, waiting,
+    lastSeenAt: lastSeen ? lastSeen.toISOString() : null, firmware: station.firmware, autoPrint, snapAutoLaunch, problem, waiting,
     pairedAt: station.createdAt.toISOString(),
   }
 }
 
 export async function printerAction(
-  action: "code" | "test" | "autoPrint" | "remove",
+  action: "code" | "test" | "autoPrint" | "snapAuto" | "remove",
   value: unknown,
   now: Date
 ): Promise<unknown> {
@@ -77,6 +80,10 @@ export async function printerAction(
       if (typeof value !== "boolean") throw new ValidationError("Informe ligado ou desligado")
       await prisma.storeSetting.upsert({ where: { id: 1 }, update: { autoPrint: value }, create: { id: 1, autoPrint: value } })
       return { autoPrint: value }
+    case "snapAuto":
+      if (typeof value !== "boolean") throw new ValidationError("Informe ligado ou desligado")
+      await prisma.storeSetting.upsert({ where: { id: 1 }, update: { snapAutoLaunch: value }, create: { id: 1, snapAutoLaunch: value } })
+      return { snapAutoLaunch: value }
     case "remove":
       await prisma.$transaction(async (tx) => {
         await tx.printStation.deleteMany()

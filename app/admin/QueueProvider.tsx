@@ -6,6 +6,7 @@ import { ACTIVE_STAGES } from "@/lib/domain/stage"
 import type { OrderAction, QueueOrder } from "@/lib/orders/types"
 // Só o tipo: admin.ts usa o Prisma e não pode ir para o navegador.
 import type { PrinterStatus } from "@/lib/printing/admin"
+import type { HeldPrint } from "@/lib/shortcut/panel"
 import { shouldChime } from "./fila/queueView"
 import { playChime } from "./chime"
 
@@ -18,6 +19,10 @@ type QueueState = {
   printer: PrinterStatus | null
   /** Conversas do WhatsApp esperando um toque; null: WhatsApp desligado. */
   conversationsWaiting: number | null
+  /** Prints do atalho que não viraram pedido, para a faixa acima da fila. */
+  heldPrints: HeldPrint[]
+  /** Tira da faixa um print que acabou de ser lançado ou descartado. */
+  removeHeld(id: number): void
   refresh(): Promise<void>
   act(id: number, action: OrderAction): Promise<void>
   /** Põe na lista um pedido que acabou de ser gravado, sem esperar a próxima consulta. */
@@ -55,6 +60,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   const [printer, setPrinter] = useState<PrinterStatus | null>(null)
   const [conversationsWaiting, setConversationsWaiting] = useState<number | null>(null)
   const lastWaiting = useRef<number | null>(null)
+  const [heldPrints, setHeldPrints] = useState<HeldPrint[]>([])
 
   const lastOrders = useRef<QueueOrder[] | null>(null)
   const failures = useRef(0)
@@ -76,6 +82,11 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
     [applyOrders]
   )
 
+  const removeHeld = useCallback((id: number) => {
+    mutations.current += 1
+    setHeldPrints((rows) => rows.filter((r) => r.id !== id))
+  }, [])
+
   const refresh = useCallback((): Promise<void> => {
     if (inFlight.current) return inFlight.current
     const startedAt = mutations.current
@@ -92,6 +103,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
           isOpen: boolean
           printer?: PrinterStatus
           conversationsWaiting?: number | null
+          heldPrints?: HeldPrint[]
         }
         failures.current = 0
         setOnline(true)
@@ -104,6 +116,7 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
         lastWaiting.current = waiting
         setLoaded(true)
         if (startedAt !== mutations.current) return
+        setHeldPrints(body.heldPrints ?? [])
         if (shouldChime(lastOrders.current, body.orders)) playChime()
         applyOrders(body.orders)
       } catch {
@@ -176,8 +189,8 @@ export function QueueProvider({ children }: { children: React.ReactNode }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ orders, isOpen, online, loaded, printer, conversationsWaiting, refresh, act, upsert }),
-    [orders, isOpen, online, loaded, printer, conversationsWaiting, refresh, act, upsert]
+    () => ({ orders, isOpen, online, loaded, printer, conversationsWaiting, heldPrints, removeHeld, refresh, act, upsert }),
+    [orders, isOpen, online, loaded, printer, conversationsWaiting, heldPrints, removeHeld, refresh, act, upsert]
   )
   return <QueueContext.Provider value={value}>{children}</QueueContext.Provider>
 }

@@ -9,6 +9,7 @@ import type { QueueOrder } from "@/lib/orders/types"
 import { useNotice } from "./AdminShell"
 import { useQueue } from "./QueueProvider"
 import { UndoToast } from "./UndoToast"
+import { HeldPrints } from "./fila/HeldPrints"
 import { QueueCard, type UndoableAction } from "./fila/QueueCard"
 import { StoreToggle } from "./fila/StoreToggle"
 import { filterAndSort, type QueueFilter } from "./fila/queueView"
@@ -133,6 +134,7 @@ export default function QueuePage() {
       </header>
 
       <main className="flex flex-col gap-3 px-4 pb-6 pt-4">
+        <HeldPrints />
         {!loaded ? (
           <p className="py-10 text-center text-[17px] text-stone-400">Carregando a fila…</p>
         ) : visible.length === 0 ? (

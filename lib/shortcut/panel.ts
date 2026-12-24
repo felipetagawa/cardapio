@@ -1,0 +1,82 @@
+import { findCustomer, createOrder, getOrder } from "@/lib/orders/service"
+import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
+import prisma from "@/lib/prisma"
+import { draftInput, type Draft } from "@/lib/whatsapp/draft"
+import { contactKey } from "./read"
+
+// A faixa da Fila: os prints que não viraram pedido, e os botões dela. Um aviso que ninguém viu no
+// iPhone não pode virar pedido perdido.
+
+const LIST_HOURS = 12
+const KEEP_DAYS = 7
+/** Parado há mais que isto sendo lido ou lançado: a função morreu, o print não foi lido. */
+const STALE_MS = 60_000
+
+export type HeldPrint = { id: number; who: string | null; missing: string[]; failed: boolean; at: string }
+
+const sourceRef = (imageHash: string) => `print:${imageHash}`
+const GONE = "Esse print já saiu da faixa. Confira na Fila."
+
+export async function listHeld(now: Date): Promise<HeldPrint[]> {
+  const rows = await prisma.shortcutRead.findMany({
+    where: {
+      createdAt: { gte: new Date(now.getTime() - LIST_HOURS * 60 * 60_000) },
+      OR: [{ status: { in: ["HELD", "FAILED"] } }, { status: { in: ["READING", "LAUNCHING"] }, createdAt: { lt: new Date(now.getTime() - STALE_MS) } }],
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, status: true, imageHash: true, contactTitle: true, missing: true, createdAt: true },
+  })
+  // LAUNCHING parado cujo pedido entrou: não há nada para fazer.
+  const launching = rows.filter((r) => r.status === "LAUNCHING").map((r) => sourceRef(r.imageHash))
+  const entered = new Set(
+    launching.length === 0
+      ? []
+      : (await prisma.order.findMany({ where: { sourceRef: { in: launching } }, select: { sourceRef: true } })).map((o) => o.sourceRef)
+  )
+  return rows
+    .filter((r) => !entered.has(sourceRef(r.imageHash)))
+    .map((r) => {
+      const held = r.status === "HELD"
+      return { id: r.id, who: held ? r.contactTitle : null, missing: held ? r.missing : [], failed: !held, at: r.createdAt.toISOString() }
+    })
+}
+
+/** O que foi lido, para abrir na tela de lançar e completar. */
+export async function getHeldInput(id: number): Promise<{ input: OrderInput | null; who: string | null; missing: string[] }> {
+  const row = await prisma.shortcutRead.findUnique({ where: { id } })
+  if (!row) throw new NotFoundError("Esse print não existe mais")
+  const draft = row.status === "HELD" ? (row.draft as Draft | null) : null
+  if (!draft) return { input: null, who: null, missing: [] }
+  const key = contactKey(row.contactTitle)
+  const phone = key?.startsWith("tel:") ? key.slice(4) : null
+  const contact = { phone, name: phone ? null : row.contactTitle }
+  return {
+    // O botão da taxa abre como na conta do aviso: a regra do site.
+    input: { ...draftInput(draft, contact, phone ? await findCustomer(phone) : null), chargeDelivery: draft.order.deliveryFee > 0 },
+    who: row.contactTitle,
+    missing: row.missing,
+  }
+}
+
+/** Salvar a tela aberta pela faixa. Salvar duas vezes devolve o mesmo pedido. */
+export async function launchHeld(id: number, order: OrderInput, now: Date): Promise<QueueOrder> {
+  const row = await prisma.shortcutRead.findUnique({ where: { id } })
+  if (!row) throw new NotFoundError("Esse print não existe mais")
+  const ref = sourceRef(row.imageHash)
+  const same = await prisma.order.findUnique({ where: { sourceRef: ref }, select: { id: true } })
+  if (same) return getOrder(same.id)
+  // Outro print do contato entrou no lugar deste, ou foi descartado: criar daria pedido em dobro.
+  if (row.status !== "HELD") throw new ValidationError(GONE)
+  const created = await createOrder(order, { source: "SHORTCUT", sourceRef: ref, now })
+  await prisma.shortcutRead.update({ where: { id }, data: { status: "LAUNCHED", orderId: created.id } })
+  return created
+}
+
+export async function discardHeld(id: number): Promise<void> {
+  await prisma.shortcutRead.updateMany({ where: { id, status: { in: ["HELD", "FAILED", "READING", "LAUNCHING"] } }, data: { status: "CLOSED" } })
+}
+
+/** O texto lido do cliente não fica para sempre. Os pedidos continuam. */
+export async function purgeOldReads(now: Date): Promise<void> {
+  await prisma.shortcutRead.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - KEEP_DAYS * 24 * 60 * 60_000) } } })
+}
