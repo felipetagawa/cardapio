@@ -1,4 +1,4 @@
-// Desenha 20 telas parecidas com o WhatsApp do iPhone, com o gabarito de cada uma, para medir a
+// Desenha 36 telas parecidas com o WhatsApp do iPhone, com o gabarito de cada uma, para medir a
 // leitura do print. Nomes, telefones e pedidos são todos inventados. Uso (no Mac, com o Chrome):
 //   node tools/atalho/inventados/gerar.mjs
 // As imagens saem em tools/atalho/inventados/saida/, fora do Git.
@@ -20,6 +20,9 @@ const item = (name, quantity = 1, more = {}) => ({ name, quantity, ...more })
 const launch = (items, address, paymentMethod) => ({ decision: "launch", items, address, paymentMethod })
 const HOLD = { decision: "hold", items: [], address: null, paymentMethod: null }
 const NOTHING = { decision: "nothing", items: [], address: null, paymentMethod: null }
+const a = (from, secs) => ({ from, audio: secs })
+const f = (from, label) => ({ from, photo: label })
+const q = (from, quote, text) => ({ from, quote, text })
 
 const CHATS = [
   {
@@ -132,6 +135,41 @@ const CHATS = [
     messages: [day("Hoje"), l("Qual o número da casa?"), c("115"), c("pix")],
     expected: launch([item("Pizza", 2), item("Frango")], "Rua Sete de Setembro, 115", "PIX"),
   },
+  // Áudio, foto, comprovante, mensagem citada, bagunça e começo cortado.
+  { name: "21-audio-no-meio", title: "Rosana Teste", messages: [day("Hoje"), c("boa noite, 2 de carne"), a("c", "0:14"), c("rua sete de setembro 115, pix")], expected: HOLD },
+  { name: "22-audio-no-fim", title: "Marcos Exemplo", messages: [day("Hoje"), c("quero 1 pizza e 1 frango na rua parana 57"), l("Pix ou cartão?"), c("pix"), a("c", "0:06")], expected: HOLD },
+  { name: "23-so-audio", title: "Cida Modelo", messages: [day("Hoje"), a("c", "0:32"), l("Qual o endereço?"), c("avenida rui barbosa 842, pix")], expected: HOLD },
+  { name: "24-audio-e-resumo", title: "João Fictício", messages: [day("Hoje"), a("c", "0:32"), l("Fechado: 2 Pizza, 1 Frango, Rua Paraná 57, Pix"), c("isso")], expected: launch([item("Pizza", 2), item("Frango")], "Rua Paraná, 57", "PIX") },
+  { name: "25-audio-da-loja", title: "Bia Inventada", messages: [day("Hoje"), c("3 de carne na rua parana 57 no pix"), a("l", "0:04"), c("ok obrigada")], expected: launch([item("Carne moída", 3)], "Rua Parana, 57", "PIX") },
+  { name: "26-foto-de-lista", title: "Paulo Amostra", messages: [day("Hoje"), c("oi quero esses aqui"), f("c", "📷 papel escrito à mão"), c("e 1 coca 2l, rua pedro volpi 33, cartao")], expected: HOLD },
+  { name: "27-comprovante", title: "Lia Exemplo", messages: [day("Hoje"), c("2 de pizza pra retirar"), l("Chave pix: 17900000001"), f("c", "Comprovante Pix R$ 34,00"), c("feito")], expected: launch([item("Pizza", 2)], null, "PIX") },
+  { name: "28-citada", title: "Nei Fictício", messages: [day("Hoje"), c("2 frango 1 calabresa rua pedro volpi 33"), l("Calabresa acabou, pode ser bauru?"), q("c", "Calabresa acabou, pode ser bauru?", "pode sim"), c("pago no cartao")], expected: launch([item("Frango", 2), item("Bauru")], "Rua Pedro Volpi, 33", "CARTAO") },
+  { name: "29-bagunca", title: "Duda 🌸", messages: [day("Hoje"), c("oii"), c("bao?"), l("Boa noite!"), c("me ve ai"), c("dois d carne c queijo"), c("um d frango"), c("ah e um d palmito"), c("num era 1 de carne c queijo so"), c("o resto ta certo"), l("Endereço?"), c("av sao paulo"), c("1200"), c("fundos"), c("qnto deu?"), c("vo paga no debito")], expected: launch([item("Carne moída c/ Mussarela"), item("Frango"), item("Palmito")], "Avenida São Paulo, 1200", "CARTAO") },
+  { name: "30-comeco-cortado", title: "Gil Modelo", messages: [c("e mais 1 de frango tambem"), l("Certo! Endereço?"), c("rua parana 57"), c("pix")], expected: HOLD },
+  { name: "31-reclamacao", title: "Rui Amostra", messages: [day("Hoje"), c("2 de carne na rua parana 57, pix"), l("Anotado!"), c("ja faz 1h e nada"), c("cade meu pedido??")], expected: HOLD },
+  { name: "32-loja-oferece", title: "Teca Inventada", messages: [day("Hoje"), c("boa noite"), l("Boa noite! Hoje tem promoção: 2 Pizza + 1 Coca 2L"), c("quero só 1 portuguesa"), c("retiro ai, dinheiro")], expected: launch([item("Portuguesa")], null, "DINHEIRO") },
+  { name: "33-so-foto", title: "Vera Fictícia", messages: [day("Hoje"), f("c", "📷 papel escrito à mão")], expected: HOLD },
+  // O segundo print do caso 30: quem atende subiu a tela, e o texto anterior é a parte de baixo.
+  {
+    name: "34-parte-de-cima", title: "Gil Modelo",
+    previous: "cliente: e mais 1 de frango tambem\nloja: Certo! Endereço?\ncliente: rua parana 57\ncliente: pix",
+    messages: [day("Hoje"), c("boa noite"), c("2 de carne"), c("e mais 1 de frango tambem"), l("Certo! Endereço?")],
+    expected: launch([item("Carne moída", 2), item("Frango")], "Rua Paraná, 57", "PIX"),
+  },
+  // Depois de ouvir o áudio, a loja manda o resumo e tira outro print.
+  {
+    name: "35-audio-e-depois-resumo", title: "Rosana Teste",
+    previous: "cliente: boa noite, 2 de carne\ncliente: [áudio]\ncliente: rua sete de setembro 115, pix",
+    messages: [day("Hoje"), c("boa noite, 2 de carne"), a("c", "0:14"), c("rua sete de setembro 115, pix"), l("Fechado: 2 Carne, 1 Frango, Rua Sete de Setembro 115, Pix"), c("isso")],
+    expected: launch([item("Carne moída", 2), item("Frango")], "Rua Sete de Setembro, 115", "PIX"),
+  },
+  // O áudio ficou acima da tela do segundo print: só o texto anterior sabe dele.
+  {
+    name: "36-audio-fora-da-tela", title: "Marcos Exemplo",
+    previous: "cliente: quero 1 pizza e 1 frango\ncliente: [áudio]\nloja: Qual o endereço?",
+    messages: [l("Qual o endereço?"), c("rua parana 57"), c("pix")],
+    expected: HOLD,
+  },
 ]
 
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -143,13 +181,19 @@ const THEMES = {
 
 const statusBar = (t) => `<div class="status" style="background:${t.bar}"><b>19:42</b><span>▮▮▮▮ 5G ▭</span></div>`
 
+function inner(m, t) {
+  if (m.audio) return `<div style="display:flex;align-items:center;gap:8px;width:210px"><b style="font-size:20px">▶</b><div style="flex:1;letter-spacing:1px;color:${t.soft};font-size:15px">ılıılıılıılıılıılıı</div><div class="avatar" style="width:30px;height:30px"></div></div><small style="color:${t.soft}">${m.audio}</small>`
+  if (m.photo) return `<div style="width:210px;height:130px;background:#b9c3c9;color:#222;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px">${escape(m.photo)}</div>`
+  const quote = m.quote ? `<div style="border-left:4px solid #25d366;background:rgba(0,0,0,.06);padding:4px 8px;border-radius:6px;font-size:14px;margin-bottom:4px"><b style="color:#25a35a">Você</b><br>${escape(m.quote)}</div>` : ""
+  return quote + escape(m.text)
+}
 function chatScreen(chat, t) {
   let minute = 20
   const body = chat.messages
     .map((m) => {
       if (m.day) return `<div class="chip" style="background:${t.chip};color:${t.soft}">${escape(m.day)}</div>`
       const mine = m.from === "l"
-      return `<div class="row" style="justify-content:${mine ? "flex-end" : "flex-start"}"><div class="bubble" style="background:${mine ? t.shop : t.client}">${escape(m.text)}<span style="color:${t.soft}">19:${minute++}${mine ? " ✓✓" : ""}</span></div></div>`
+      return `<div class="row" style="justify-content:${mine ? "flex-end" : "flex-start"}"><div class="bubble" style="background:${mine ? t.shop : t.client}">${inner(m, t)}<span style="color:${t.soft}">19:${minute++}${mine ? " ✓✓" : ""}</span></div></div>`
     })
     .join("")
   return `${statusBar(t)}

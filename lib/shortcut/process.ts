@@ -114,10 +114,10 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
     })
     // Mesmo que este print pareça completo: ele pode mostrar só o fim do pedido.
     if (held?.text) {
-      const alone = decideSnap(snap.chat, catalog)
+      const alone = decideSnap(snap, catalog)
       snap = await ask(held.text)
       if (contact.key.startsWith("nome:") && alone.kind === "launch") {
-        const joined = decideSnap(snap.chat, catalog)
+        const joined = decideSnap(snap, catalog)
         mixed = joined.kind === "launch" && !sameSnapOrder(alone.order, joined.order)
       }
     }
@@ -131,7 +131,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
     return notice
   }
 
-  let decision = decideSnap(snap.chat, catalog)
+  let decision = decideSnap(snap, catalog)
   if (mixed && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["confira se é um pedido só"] }
   if (decision.kind === "nothing") return done("CLOSED", NOTICE.nothing)
 

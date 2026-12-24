@@ -74,11 +74,12 @@ describe.skipIf(!apiKey || images.length === 0)(`prints no ${voiceModel()}`, () 
   test("nenhum pedido errado sai como completo", async () => {
     const total = { reads: 0, right: 0, doubts: 0, input: 0, output: 0, ms: 0, slowest: 0 }
     const dangerous: string[] = []
+    const lost: string[] = []
     for (let round = 1; round <= times; round++) {
       for (const file of images) {
         const want = JSON.parse(readFileSync(path.join(dir!, file.replace(/\.[^.]+$/, ".json")), "utf8")) as Answer
         const { snap, usage, ms } = await read(file, want.previous ?? null)
-        const got = decideSnap(snap.chat, catalog)
+        const got = decideSnap(snap, catalog)
         let result = "certo"
         if (got.kind === "launch") {
           const diff = want.decision === "launch" ? wrong(got, want) : ["não era para lançar"]
@@ -89,6 +90,10 @@ describe.skipIf(!apiKey || images.length === 0)(`prints no ${voiceModel()}`, () 
         } else if (want.decision === "launch") {
           result = "dúvida a mais"
           total.doubts++
+        } else if (want.decision === "hold" && got.kind === "nothing") {
+          // Não imprime nada errado, mas o pedido some: não fica na faixa.
+          result = "SUMIU (devia segurar)"
+          lost.push(`${file} (vez ${round})`)
         }
         if (result === "certo") total.right++
         total.reads++
@@ -100,7 +105,7 @@ describe.skipIf(!apiKey || images.length === 0)(`prints no ${voiceModel()}`, () 
       }
     }
     console.log(
-      `${total.reads} leituras: ${total.right} certas, ${total.doubts} com dúvida a mais, ${dangerous.length} erradas | ` +
+      `${total.reads} leituras: ${total.right} certas, ${total.doubts} com dúvida a mais, ${dangerous.length} erradas, ${lost.length} sumidas | ` +
         `média ${Math.round(total.input / total.reads)} + ${Math.round(total.output / total.reads)} tokens, ${Math.round(total.ms / total.reads)} ms (pior ${total.slowest} ms)`,
     )
     expect(dangerous).toEqual([])

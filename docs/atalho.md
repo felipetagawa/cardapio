@@ -51,6 +51,14 @@ Se na primeira vez o iPhone perguntar se o atalho pode se conectar ao site, toqu
 
 Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro print. Os prints do mesmo contato dos últimos 15 minutos são lidos juntos.
 
+### Áudio, foto e pedido comprido
+
+O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido não imprime.
+
+- Ouça o áudio (ou veja a foto) e mande para o cliente `Fechado:` com o pedido inteiro, o endereço e o pagamento. Depois faça outro print: o resumo da loja vale e o pedido entra.
+- Se preferir lançar à mão pela faixa, não faça outro print depois. Se a faixa mostrar o mesmo áudio de novo, **Descarte**, para não sair em dobro.
+- Se o começo do pedido ficou acima da tela, suba até ele e faça outro print. Os dois são lidos juntos.
+
 ## O que cada aviso quer dizer
 
 | Aviso | O que fazer |
@@ -63,6 +71,9 @@ Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro
 | `... Confira o troco.` | O valor do troco é menor que o total. |
 | `Maria: falta o número da casa. Não imprimi.` | Pergunte ao cliente e faça outro print, ou abra pela faixa na Fila. |
 | `... Confira na Fila.` | Abra o print na faixa e lance. |
+| `Maria: mandou áudio: ouça antes. Não imprimi.` | Ouça, mande `Fechado: ...` e faça outro print. |
+| `Maria: mandou foto: veja antes. Não imprimi.` | Veja a foto, mande `Fechado: ...` e faça outro print. |
+| `Maria: o começo do pedido não aparece: suba a tela e faça outro print. Não imprimi.` | Suba até o começo do pedido e faça outro print. |
 | `Maria: parece uma reclamação. Não imprimi.` | Fale com o cliente. Se for para fazer de novo, abra pela faixa. |
 | `Maria: confira se é um pedido só. Não imprimi.` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
 | `Esse já entrou: nº 12.` | Nada. O pedido não foi repetido. Se vier junto `Diz que pagou`, olhe o banco. |

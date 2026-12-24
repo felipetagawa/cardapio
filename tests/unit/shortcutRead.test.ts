@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { checkSnap, contactKey } from "@/lib/shortcut/read"
 import { buildVoicePrompt } from "@/lib/voice/prompt"
-import { SNAP_JSON_SCHEMA } from "@/lib/voice/schema"
+import { CHAT_JSON_SCHEMA, SNAP_JSON_SCHEMA, VOICE_JSON_SCHEMA } from "@/lib/voice/schema"
 import { VoiceOutputError } from "@/lib/voice/validate"
 import { seedCatalogFixture } from "../fixtures/seedCatalogFixture"
 import { voiceCatalog } from "../fixtures/voiceCatalog"
@@ -37,6 +37,27 @@ describe("leitura do print", () => {
   test("o esquema pede a transcrição e o contato primeiro", () => {
     expect(SNAP_JSON_SCHEMA.propertyOrdering.slice(0, 2)).toEqual(["transcript", "contactTitle"])
     expect(SNAP_JSON_SCHEMA.required).toEqual(expect.arrayContaining(["transcript", "contactTitle", "intent", "items"]))
+  })
+
+  test("o esquema do atalho pede o que não deu para ler e o começo cortado; os outros não", () => {
+    expect(SNAP_JSON_SCHEMA.properties.unread.enum).toEqual(["NENHUM", "AUDIO", "FOTO"])
+    expect(SNAP_JSON_SCHEMA.properties.cutStart.type).toBe("boolean")
+    expect(SNAP_JSON_SCHEMA.required).toEqual(expect.arrayContaining(["unread", "cutStart"]))
+    expect(SNAP_JSON_SCHEMA.propertyOrdering).toEqual(expect.arrayContaining(["unread", "cutStart"]))
+    for (const schema of [VOICE_JSON_SCHEMA, CHAT_JSON_SCHEMA]) expect(Object.keys(schema.properties)).not.toContain("unread")
+  })
+
+  test("mídia e começo cortado vêm na leitura; ausente ou estranho em unread fica sem valor", () => {
+    const raw = toRaw({}, catalog) as object
+    expect(checkSnap({ ...raw, unread: "AUDIO", cutStart: true }, catalog)).toMatchObject({ unread: "AUDIO", cutStart: true })
+    expect(checkSnap({ ...raw, unread: "NENHUM", cutStart: false }, catalog)).toMatchObject({ unread: "NENHUM", cutStart: false })
+    for (const unread of [undefined, "VIDEO", 1]) expect(checkSnap({ ...raw, unread }, catalog).unread).toBeNull()
+  })
+
+  test("o prompt explica a mídia, o começo cortado e a ordem dos dois prints", () => {
+    const p = buildVoicePrompt(catalog, "snap")
+    for (const s of ["'unread'", "'cutStart'", "cliente: [áudio]", "cliente: [foto]", "comprovante", "figurinha", "anterior ou posterior", "mensagens repetidas"]) expect(p).toContain(s)
+    expect(p).not.toContain("tirado antes")
   })
 
   test("prompt do atalho", () => {

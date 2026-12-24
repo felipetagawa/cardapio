@@ -33,7 +33,7 @@ let images = 0
 async function snap(r: Reading | Error, title = "Maria", now = NOW) {
   // Vale para as duas leituras: um print segurado do mesmo contato faz ler de novo, juntando.
   if (r instanceof Error) understandSnap.mockRejectedValue(r)
-  else understandSnap.mockResolvedValue({ raw: { ...(toRaw(r, catalog) as object), contactTitle: title, transcript: "conversa" }, usage })
+  else understandSnap.mockResolvedValue({ raw: { ...(toRaw(r, catalog) as object), contactTitle: title, transcript: "conversa", unread: "NENHUM", cutStart: false }, usage })
   await processSnap({ data: Buffer.from(`faixa ${++images}`), mimeType: "image/jpeg" }, "aparelho-1", now)
   return prisma.shortcutRead.findFirstOrThrow({ orderBy: { id: "desc" } })
 }

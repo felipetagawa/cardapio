@@ -74,6 +74,8 @@ export const VOICE_JSON_SCHEMA = {
 } as const
 
 export const CHAT_INTENTS = ["PEDIDO", "PERGUNTA", "SAUDACAO", "CANCELAR", "RECLAMACAO", "COMPROVANTE", "OUTRO"] as const
+/** Print do atalho: mídia do cliente que pode ter parte do pedido e não dá para ler na tela. */
+export const UNREAD_CHOICES = ["NENHUM", "AUDIO", "FOTO"] as const
 export const UNCLEAR_KINDS = ["SABOR", "TAMANHO", "QUANTIDADE"] as const
 export const QUESTION_TOPICS = ["PRECO", "SABORES", "TAXA", "HORARIO", "PAGAMENTO", "OUTRA"] as const
 
@@ -151,15 +153,22 @@ export const CHAT_JSON_SCHEMA = {
 
 /**
  * Print do atalho do iPhone: os campos da conversa, mais o texto lido (para juntar com o print
- * seguinte) e o nome no topo da tela (para saber de quem é).
+ * seguinte), o nome no topo da tela (para saber de quem é) e o que a tela não mostra do pedido
+ * (mídia, ou começo acima da tela).
  */
 export const SNAP_JSON_SCHEMA = {
   ...CHAT_JSON_SCHEMA,
   properties: {
     transcript: { type: "string", description: "as mensagens do pedido atual, na ordem, uma por linha, 'cliente:' ou 'loja:', sem horários" },
     contactTitle: { type: "string", description: "o texto do topo da conversa, como está na tela" },
+    unread: {
+      type: "string",
+      enum: [...UNREAD_CHOICES],
+      description: "áudio (AUDIO) ou foto, vídeo ou documento (FOTO) do cliente no pedido atual que pode ter parte do pedido",
+    },
+    cutStart: { type: "boolean", description: "true se a primeira mensagem do pedido na tela continua algo que não aparece" },
     ...CHAT_JSON_SCHEMA.properties,
   },
-  required: ["transcript", "contactTitle", ...CHAT_JSON_SCHEMA.required],
-  propertyOrdering: ["transcript", "contactTitle", ...CHAT_JSON_SCHEMA.propertyOrdering],
+  required: ["transcript", "contactTitle", "unread", "cutStart", ...CHAT_JSON_SCHEMA.required],
+  propertyOrdering: ["transcript", "contactTitle", "unread", "cutStart", ...CHAT_JSON_SCHEMA.propertyOrdering],
 } as const

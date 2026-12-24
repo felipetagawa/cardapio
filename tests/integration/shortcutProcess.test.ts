@@ -26,7 +26,13 @@ const noNumber: Reading = { ...full, address: { street: address.street } }
 
 let logs: unknown[][]
 const catalog = await loadCatalog()
-const raw = (r: Reading, title = "Maria", transcript = "cliente: quero 2 pizza") => ({ ...(toRaw(r, catalog) as object), contactTitle: title, transcript })
+const raw = (r: Reading, title = "Maria", transcript = "cliente: quero 2 pizza") => ({
+  ...(toRaw(r, catalog) as object),
+  contactTitle: title,
+  transcript,
+  unread: "NENHUM",
+  cutStart: false,
+})
 /** O que o Gemini vai responder nas próximas leituras, na ordem (a última se repete). */
 function reads(...answers: object[]) {
   understandSnap.mockReset()
@@ -177,6 +183,21 @@ test("pedido que já entrou: o aviso do Pix vai junto, e o pedido não muda", as
   reads(raw({ ...twoPizzasMore, paid: true }))
   expect(await snap(image(), at(2))).toBe("Maria já tem o nº 1. Mude no painel. Diz que pagou: confira o Pix.")
   expect((await orders()).map((o) => o.paid)).toEqual([false])
+})
+
+test("áudio na conversa: não cria pedido, avisa e fica na faixa", async () => {
+  reads({ ...raw(full), unread: "AUDIO" })
+  expect(await snap()).toBe("Maria: mandou áudio: ouça antes. Não imprimi.")
+  expect(await orders()).toHaveLength(0)
+  expect(await listHeld(at(1))).toMatchObject([{ who: "Maria", missing: ["mandou áudio: ouça antes"] }])
+})
+
+test("começo cortado e depois o resto: o print seguinte é lido junto e lança um só", async () => {
+  reads({ ...raw(noNumber, "Maria", "cliente: e mais 1 de frango"), cutStart: true })
+  expect(await snap()).toBe("Maria: o começo do pedido não aparece: suba a tela e faça outro print. Não imprimi.")
+  reads(raw(noNumber), raw(full, "Maria", "tudo junto"))
+  expect(await snap(image(), at(1))).toContain("Nº 1 · Maria")
+  expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
 })
 
 test("print segurado há mais de 15 minutos não é juntado", async () => {

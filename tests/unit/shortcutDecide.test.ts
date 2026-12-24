@@ -12,7 +12,9 @@ const catalog = await seedCatalogFixture()
 const address = { street: "Rua Sete de Setembro", number: "115" }
 const full: Reading = { items: [{ name: "Pizza", quantity: 2 }], address, paymentMethod: "PIX" }
 const read = (r: Reading) => checkChat(toRaw(r, catalog), catalog)
-const decide = (r: Reading) => decideSnap(read(r), catalog)
+const seen = (r: Reading, over: { unread?: "NENHUM" | "AUDIO" | "FOTO" | null; cutStart?: boolean } = {}) =>
+  decideSnap({ chat: read(r), unread: "NENHUM", cutStart: false, ...over }, catalog)
+const decide = (r: Reading) => seen(r)
 const missingOf = (r: Reading) => {
   const d = decide(r)
   return d.kind === "hold" ? d.missing : d.kind
@@ -80,6 +82,33 @@ describe("o que fazer com o print", () => {
   test("reclamação com pedido na tela: segura mesmo completo", () => {
     expect(missingOf({ ...full, intent: "RECLAMACAO" })).toEqual(["parece uma reclamação"])
     expect(decide({ intent: "RECLAMACAO" })).toEqual({ kind: "nothing" })
+  })
+
+  const held = (r: Reading, over: Parameters<typeof seen>[1]) => {
+    const d = seen(r, over)
+    return d.kind === "hold" ? d.missing : d.kind
+  }
+  const CUT = "o começo do pedido não aparece: suba a tela e faça outro print"
+
+  test("áudio, foto ou começo cortado seguram o pedido que parece completo", () => {
+    expect(held(full, { unread: "AUDIO" })).toEqual(["mandou áudio: ouça antes"])
+    expect(held(full, { unread: "FOTO" })).toEqual(["mandou foto: veja antes"])
+    expect(held(full, { cutStart: true })).toEqual([CUT])
+    expect(held(full, { unread: "AUDIO", cutStart: true })).toEqual(["mandou áudio: ouça antes", CUT])
+    // Sem saber se havia mídia, também não imprime.
+    expect(held(full, { unread: null })).toEqual(["pode ter áudio ou foto: confira a conversa"])
+  })
+
+  test("só áudio ou só foto, sem item nenhum, fica na faixa em vez de sumir", () => {
+    expect(held({}, { unread: "AUDIO" })).toEqual(["mandou áudio: ouça antes"])
+    expect(held({ address, paymentMethod: "PIX" }, { unread: "FOTO" })).toEqual(["mandou foto: veja antes"])
+    expect(held({}, { unread: null })).toBe("nothing")
+    expect(held({}, { cutStart: true })).toBe("nothing")
+  })
+
+  test("desistência e reclamação vêm antes da mídia", () => {
+    expect(held({ ...full, intent: "CANCELAR" }, { unread: "AUDIO" })).toEqual(["parece que o cliente desistiu"])
+    expect(held({ ...full, intent: "RECLAMACAO" }, { cutStart: true })).toEqual(["parece uma reclamação"])
   })
 
   test("sem itens, sem dúvidas e sem item desconhecido: nada", () => {

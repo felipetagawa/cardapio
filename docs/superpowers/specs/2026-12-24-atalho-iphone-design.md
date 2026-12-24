@@ -61,6 +61,9 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 | Sabor em dúvida ou fora do cardápio | `Maria: "especial" é qual? Não imprimi.` | Não |
 | Cliente desistiu na última mensagem | `Maria: parece que o cliente desistiu. Não imprimi.` | Não |
 | Reclamação com pedido na tela | `Maria: parece uma reclamação. Não imprimi.` | Não |
+| Cliente mandou áudio (mesmo com itens em texto, ou só o áudio) | `Maria: mandou áudio: ouça antes. Não imprimi.` | Não |
+| Cliente mandou foto, vídeo ou documento que pode ter o pedido | `Maria: mandou foto: veja antes. Não imprimi.` | Não |
+| A primeira mensagem na tela continua algo que não aparece | `Maria: o começo do pedido não aparece: suba a tela e faça outro print. Não imprimi.` | Não |
 | Mesmo nome (sem número): o print sozinho estava completo e junto com o anterior muda itens ou endereço | `Maria: confira se é um pedido só. Não imprimi.` Os dois prints ficam na faixa | Não |
 | Mais de 10 do mesmo sabor | `Maria: 20 de Carne, confere? Não imprimi.` | Não |
 | Mesmo pedido de novo | `Esse já entrou: nº 12.` (com `Diz que pagou` ou `Confira o troco`, se for o caso) | Não |
@@ -86,6 +89,11 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 - Se a loja mandou um resumo ("Fechado: 2 carne, 1 queijo, Rua X 115, Pix"), ele manda sobre o resto.
   Recomendado em conversa longa.
 - Devolve também o nome do contato no topo da tela, para reconhecer a mesma pessoa.
+- A IA não ouve áudio nem lê foto: diz se o cliente mandou mídia que pode ter parte do pedido (`unread`) e
+  se o começo ficou acima da tela (`cutStart`). Qualquer um dos dois segura. Não contam mídia da loja,
+  comprovante, figurinha e mídia anterior a um resumo da loja. Por isso, depois de ouvir um áudio, a loja
+  manda `Fechado: ...` e tira outro print.
+- O print anterior pode ser de um pedaço de cima ou de baixo da conversa: a ordem vem das mensagens repetidas.
 - Preço, taxa, total e troco são contas do sistema, nunca da IA.
 
 ### Segurança
@@ -124,7 +132,7 @@ pedido repetido valem do mesmo jeito: o que já foi lançado não volta para con
 ## Etapas
 
 1. **Teste no iPhone do Felipe, sem código.** Feito em 24/12: o Felipe disse que funcionou.
-2. **Leitura.** Modo novo da IA e a regra de decisão, testados com 20 prints inventados. Os pedidos chegam no
+2. **Leitura.** Modo novo da IA e a regra de decisão, testados com prints inventados. Os pedidos chegam no
    celular do pai, então os prints reais ficam para a etapa 5. **Para seguir: nenhum pedido errado passa como
    completo.** Dúvida a mais é aceitável.
 3. **Sistema.** Rota, chave em Aparelhos, faixa na Fila e liga/desliga.
@@ -141,11 +149,14 @@ do Felipe a "publicar?".
 ## Custo
 
 - Meta e Apple: R$ 0.
-- IA: no pedido por voz medimos cerca de R$ 0,015 por pedido, e o preço do Google dobra em 01/01/2027. O
-  print ainda não foi medido; a etapa 2 mede.
-- Medição do print: **ainda não feita** (24/12, sem chave do Gemini no ambiente de construção). O medidor e
-  os 20 prints inventados estão em `tools/atalho/`; o comando está no topo de
-  `tools/atalho/leitura.real.test.ts` e mostra tokens e tempo por print.
+- IA: no pedido por voz medimos cerca de R$ 0,015 por pedido, e o preço do Google dobra em 01/01/2027.
+- Medição do print (24/12, `gemini-3.6-flash`): 36 telas inventadas, 3 rodadas, 108 leituras. Média de
+  5.404 tokens de entrada e 244 de saída por print, 2,6 s (pior 3,6 s). O valor em reais não foi calculado.
+- Resultado: 102 certas, nenhuma dúvida a mais e **nenhuma lançada errada**. As outras 6 são duas telas sem
+  item escrito (“o mesmo de ontem” e o cliente que desistiu), que respondem `Não achei pedido nesse print` em
+  vez de ficar na faixa.
+- São telas desenhadas, não prints de verdade. O medidor está em `tools/atalho/` e o comando no topo de
+  `tools/atalho/leitura.real.test.ts`.
 
 ## Riscos
 
