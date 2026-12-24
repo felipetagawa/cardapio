@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { loadCatalog } from "@/lib/catalog"
 import { applyOrderAction, createOrder, deleteOrder, listQueue, setStoreOpen } from "@/lib/orders/service"
 import prisma from "@/lib/prisma"
+import { getHeldInput, launchHeld, listHeld } from "@/lib/shortcut/panel"
 import { processSnap } from "@/lib/shortcut/process"
 import { VoiceUpstreamError } from "@/lib/voice/gemini"
 import type { Reading } from "../fixtures/whatsappChats"
@@ -136,6 +137,46 @@ test("mesmo nome: se juntar dá o mesmo pedido, lança e fecha o segurado", asyn
 test("com número de telefone no topo, a leitura junta vale", async () => {
   expect(await completeAfterHeld("+55 17 90000-0001", twoPizzasMore)).toContain("Nº 1 · +55 17 90000-0001: 4 Pizza.")
   expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
+})
+
+// Impressão direta desligada: o primeiro print espera na faixa e alguém lança por lá.
+async function launchedByHand() {
+  await prisma.storeSetting.update({ where: { id: 1 }, data: { snapAutoLaunch: false } })
+  await snap()
+  const [held] = await rows()
+  return launchHeld(held.id, (await getHeldInput(held.id)).input!, NOW)
+}
+
+test("desligado: o mesmo pedido depois de lançado à mão não volta para a faixa", async () => {
+  await launchedByHand()
+  expect(await snap(image(), at(1))).toBe("Esse já entrou: nº 1.")
+  expect(await listHeld(at(2))).toEqual([])
+  expect(await orders()).toHaveLength(1)
+})
+
+test("desligado: pedido diferente do já lançado fica na faixa avisando o número", async () => {
+  await launchedByHand()
+  reads(raw(twoPizzasMore))
+  expect(await snap(image(), at(1))).toBe("Maria já tem o nº 1. Mude no painel.")
+  expect(await listHeld(at(2))).toMatchObject([{ who: "Maria", missing: ["já tem o nº 1"] }])
+  expect(await orders()).toHaveLength(1)
+})
+
+test("desligado: com o pedido cancelado, o print volta a esperar conferência", async () => {
+  const order = await launchedByHand()
+  await applyOrderAction(order.id, "cancel")
+  expect(await snap(image(), at(1))).toContain("Confira na Fila.")
+  expect(await listHeld(at(2))).toMatchObject([{ missing: [] }])
+  expect(await orders()).toHaveLength(1)
+})
+
+test("pedido que já entrou: o aviso do Pix vai junto, e o pedido não muda", async () => {
+  await snap()
+  reads(raw({ ...full, paid: true }))
+  expect(await snap(image(), at(1))).toBe("Esse já entrou: nº 1. Diz que pagou: confira o Pix.")
+  reads(raw({ ...twoPizzasMore, paid: true }))
+  expect(await snap(image(), at(2))).toBe("Maria já tem o nº 1. Mude no painel. Diz que pagou: confira o Pix.")
+  expect((await orders()).map((o) => o.paid)).toEqual([false])
 })
 
 test("print segurado há mais de 15 minutos não é juntado", async () => {

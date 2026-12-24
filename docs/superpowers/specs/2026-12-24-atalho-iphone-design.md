@@ -63,8 +63,8 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 | Reclamação com pedido na tela | `Maria: parece uma reclamação. Não imprimi.` | Não |
 | Mesmo nome (sem número): o print sozinho estava completo e junto com o anterior muda itens ou endereço | `Maria: confira se é um pedido só. Não imprimi.` Os dois prints ficam na faixa | Não |
 | Mais de 10 do mesmo sabor | `Maria: 20 de Carne, confere? Não imprimi.` | Não |
-| Mesmo pedido de novo | `Esse já entrou: nº 12.` | Não |
-| Mesmo contato, pedido diferente | `Maria já tem o nº 12. Mude no painel.` | Não |
+| Mesmo pedido de novo | `Esse já entrou: nº 12.` (com `Diz que pagou` ou `Confira o troco`, se for o caso) | Não |
+| Mesmo contato, pedido diferente | `Maria já tem o nº 12. Mude no painel.` (com os mesmos avisos) | Não |
 | Não é conversa ou não tem pedido | `Não achei pedido nesse print.` | Não |
 | Sem internet, IA fora do ar ou chave removida | `Não deu certo. Lance pelo painel.` | Não |
 
@@ -100,7 +100,8 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 ### Botão de emergência
 
 Em Mais → Impressora, **"Imprimir direto pelo atalho"**, que começa ligado. Desligado, os prints vão para
-a faixa da Fila, já preenchidos, e alguém confirma. É para uma noite em que a IA esteja errando.
+a faixa da Fila, já preenchidos, e alguém confirma. É para uma noite em que a IA esteja errando. As regras de
+pedido repetido valem do mesmo jeito: o que já foi lançado não volta para conferir.
 
 ## Para quem for construir
 

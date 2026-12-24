@@ -65,7 +65,7 @@ Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro
 | `... Confira na Fila.` | Abra o print na faixa e lance. |
 | `Maria: parece uma reclamação. Não imprimi.` | Fale com o cliente. Se for para fazer de novo, abra pela faixa. |
 | `Maria: confira se é um pedido só. Não imprimi.` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
-| `Esse já entrou: nº 12.` | Nada. O pedido não foi repetido. |
+| `Esse já entrou: nº 12.` | Nada. O pedido não foi repetido. Se vier junto `Diz que pagou`, olhe o banco. |
 | `Maria já tem o nº 12. Mude no painel.` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra pela faixa. |
 | `Não achei pedido nesse print.` | Confira se a conversa certa estava aberta e se o pedido é de hoje. |
 | `Já estou lendo esse print.` | Espere o aviso. |
@@ -86,7 +86,7 @@ Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido po
 
 ## Desligar
 
-- **Não imprimir direto:** Mais → Impressora → desligue **Imprimir direto pelo atalho**. Os prints passam a esperar na faixa.
+- **Não imprimir direto:** Mais → Impressora → desligue **Imprimir direto pelo atalho**. Os prints passam a esperar na faixa. O pedido repetido continua sendo barrado.
 - **Desligar o atalho de um celular:** Mais → Aparelhos → **Desligar atalho**. Vale na hora.
 
 ## O que é guardado

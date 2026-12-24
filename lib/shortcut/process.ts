@@ -11,7 +11,7 @@ import { draftInput, type Draft } from "@/lib/whatsapp/draft"
 import type { ChatOrder } from "@/lib/whatsapp/order"
 import { errorInfo } from "@/lib/whatsapp/store"
 import { decideSnap, sameSnapOrder, type SnapDraft } from "./decide"
-import { holdNotice, launchNotice, NOTICE, reviewNotice, type PrinterMood } from "./notice"
+import { holdNotice, launchNotice, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
 import { checkSnap, contactKey, type SnapRead } from "./read"
 
 // Do print ao pedido: grava que chegou, lê com a IA, decide e põe na Fila. O aviso que volta é tudo
@@ -158,12 +158,14 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   if (decision.kind === "hold") return hold(holdNotice(contact.who, decision.missing), decision.missing)
 
   const setting = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { snapAutoLaunch: true } })
-  if (setting?.snapAutoLaunch === false) return hold(reviewNotice(contact.who, decision.order, catalog, decision.warnings), [])
-
-  const turn = await takeTurn(row, contact, decision.order, kept, now)
-  if (turn.kind === "same") return done("CLOSED", `Esse já entrou: nº ${turn.number}.`, { ...kept, orderId: turn.orderId })
-  if (turn.kind === "other") return hold(`${contact.who} já tem o nº ${turn.number}. Mude no painel.`, [`já tem o nº ${turn.number}`])
-  if (turn.kind === "busy") return hold(reviewNotice(contact.who, decision.order, catalog, decision.warnings), [])
+  // Desligado, a conferência é de uma pessoa, mas o pedido repetido é barrado do mesmo jeito.
+  const direct = setting?.snapAutoLaunch !== false
+  const turn = await takeTurn(row, contact, decision.order, kept, now, direct)
+  const warnings = decision.warnings
+  const warned = (text: string) => [text, ...warnings.map((w) => WARNINGS[w])].join(" ")
+  if (turn.kind === "same") return done("CLOSED", warned(`Esse já entrou: nº ${turn.number}.`), { ...kept, orderId: turn.orderId })
+  if (turn.kind === "other") return hold(warned(`${contact.who} já tem o nº ${turn.number}. Mude no painel.`), [`já tem o nº ${turn.number}`])
+  if (turn.kind === "busy" || !direct) return hold(reviewNotice(contact.who, decision.order, catalog, warnings), [])
 
   const ref = sourceRef(row.imageHash)
   let order: { id: number; number: number }
@@ -192,15 +194,15 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
 }
 
 type Turn =
-  | { kind: "launch" }
+  | { kind: "free" }
   | { kind: "busy" }
   | { kind: "same" | "other"; number: number; orderId: number }
 
 /**
  * Este contato já tem pedido hoje vindo de um print? Com uma trava por contato, para dois prints
- * juntos não passarem os dois: quem chega primeiro fica marcado como LAUNCHING.
+ * juntos não passarem os dois: quem chega primeiro e vai criar o pedido (`mark`) fica LAUNCHING.
  */
-async function takeTurn(row: Row, contact: Contact, order: ChatOrder, kept: Record<string, unknown>, now: Date): Promise<Turn> {
+async function takeTurn(row: Row, contact: Contact, order: ChatOrder, kept: Record<string, unknown>, now: Date, mark: boolean): Promise<Turn> {
   for (let attempt = 0; attempt < WAIT_TRIES; attempt++) {
     const turn = await prisma.$transaction(async (tx): Promise<Turn | null> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contact.key ?? "sem-contato"}))`
@@ -230,8 +232,10 @@ async function takeTurn(row: Row, contact: Contact, order: ChatOrder, kept: Reco
       // Sem contato, não dá para saber se é a mesma pessoa: pedido diferente é de outra.
       if (contact.key && active.length > 0) return { kind: "other", number: active[0].number, orderId: active[0].orderId }
 
-      await tx.shortcutRead.update({ where: { id: row.id }, data: { ...(kept as Prisma.ShortcutReadUncheckedUpdateInput), status: "LAUNCHING" } })
-      return { kind: "launch" }
+      if (mark) {
+        await tx.shortcutRead.update({ where: { id: row.id }, data: { ...(kept as Prisma.ShortcutReadUncheckedUpdateInput), status: "LAUNCHING" } })
+      }
+      return { kind: "free" }
     }, TX_OPTIONS)
     if (turn) return turn
     await sleep(WAIT_MS)

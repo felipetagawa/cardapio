@@ -227,9 +227,8 @@ model ShortcutRead {
 1. Gravar `READING` com o `imageHash`. Já existe: devolver o `notice` gravado; `READING` ou `LAUNCHING` há menos de 60 s devolve `NOTICE.reading`; `FAILED` ou parado há mais tempo recomeça na mesma linha.
 2. Ler. Se houver `HELD` do mesmo `contactKey` nos últimos 15 min, **ler de novo com o texto dele**, mesmo que a primeira leitura pareça completa: o segundo print pode mostrar só o fim do pedido.
 3. `decideSnap`. `nothing` → `CLOSED`. `hold` → `HELD`, fechando o `HELD` anterior do contato.
-4. `launch` com `snapAutoLaunch` desligado → `HELD`, `missing: []`, `reviewNotice`.
-5. `launch`: numa transação com `pg_advisory_xact_lock(hashtext(contactKey))`, procurar no mesmo `businessDay` outro `LAUNCHING` ou `LAUNCHED` do contato cujo pedido não esteja `CANCELED` nem apagado. Igual por `sameSnapOrder` → `CLOSED`, `Esse já entrou: nº 12.` Diferente → `HELD`, `missing: ["já tem o nº 12"]`, `Maria já tem o nº 12. Mude no painel.` Nenhum → `LAUNCHING`. Sem `contactKey`, a trava usa `"sem-contato"` e só o pedido igual das últimas 2 h conta.
-6. `createOrder(input, { source: "SHORTCUT", sourceRef: "print:" + imageHash, now })`, `LAUNCHED`, fechar `HELD` do contato, `launchNotice`.
+4. `launch`, ligado ou desligado: numa transação com `pg_advisory_xact_lock(hashtext(contactKey))`, procurar no mesmo `businessDay` outro `LAUNCHING` ou `LAUNCHED` do contato cujo pedido não esteja `CANCELED` nem apagado. Igual por `sameSnapOrder` → `CLOSED`, `Esse já entrou: nº 12.` Diferente → `HELD`, `missing: ["já tem o nº 12"]`, `Maria já tem o nº 12. Mude no painel.` Nenhum → `LAUNCHING` (com `snapAutoLaunch` desligado: não marca; `HELD`, `missing: []`, `reviewNotice`). Sem `contactKey`, a trava usa `"sem-contato"` e só o pedido igual das últimas 2 h conta. Em `Esse já entrou` e `já tem o nº`, os avisos de Pix e troco vão junto no texto.
+5. `createOrder(input, { source: "SHORTCUT", sourceRef: "print:" + imageHash, now })`, `LAUNCHED`, fechar `HELD` do contato, `launchNotice`.
 7. Qualquer erro → `FAILED` e `NOTICE.failed`.
 
 - [ ] **Step 1: Testes que falham**
@@ -242,6 +241,7 @@ model ShortcutRead {
   - **mesmo nome, pedido diferente: nenhum pedido novo e um `HELD`** (Review Focus 2)
   - pedido anterior apagado ou cancelado: o novo entra
   - `snapAutoLaunch: false`: `HELD` sem falta, nenhum pedido
+  - `snapAutoLaunch: false` depois de lançar pela faixa: o mesmo pedido não volta; diferente fica com `já tem o nº`; com o primeiro cancelado, volta a conferir
   - **`VoiceUpstreamError`: `FAILED`, `NOTICE.failed`, nenhum pedido; a mesma imagem depois funciona** (Review Focus 5)
   - o log não contém nome, rua nem sabor
 - [ ] **Step 2:** Ver falhar. **Step 3:** Implementar. `PrinterMood`: `autoPrint` desligado ou sem estação → `manual`; `problem` → `offline`; loja fechada → `closed`; senão `ok`. **Step 4:** Passa.
