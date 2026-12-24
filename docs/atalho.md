@@ -63,6 +63,8 @@ Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro
 | `... Confira o troco.` | O valor do troco é menor que o total. |
 | `Maria: falta o número da casa. Não imprimi.` | Pergunte ao cliente e faça outro print, ou abra pela faixa na Fila. |
 | `... Confira na Fila.` | Abra o print na faixa e lance. |
+| `Maria: parece uma reclamação. Não imprimi.` | Fale com o cliente. Se for para fazer de novo, abra pela faixa. |
+| `Maria: confira se é um pedido só. Não imprimi.` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
 | `Esse já entrou: nº 12.` | Nada. O pedido não foi repetido. |
 | `Maria já tem o nº 12. Mude no painel.` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra pela faixa. |
 | `Não achei pedido nesse print.` | Confira se a conversa certa estava aberta e se o pedido é de hoje. |
@@ -78,6 +80,8 @@ Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido po
 
 - **Abrir** mostra a tela de pedido já preenchida, com o que falta escrito em cima. Salvar lança o pedido.
 - **Descartar** tira o print da faixa.
+- `Diz que pagou: confira o Pix` e `Confira o troco` aparecem também na faixa e no topo da tela.
+- `Print das 19:42 não foi lido. Veja se o pedido já entrou.`: um segundo toque pode ter dado certo. Olhe a Fila antes de lançar à mão.
 - A faixa guarda os prints das últimas 12 horas.
 
 ## Desligar

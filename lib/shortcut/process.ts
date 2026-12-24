@@ -10,7 +10,7 @@ import { VoiceOutputError } from "@/lib/voice/validate"
 import { draftInput, type Draft } from "@/lib/whatsapp/draft"
 import type { ChatOrder } from "@/lib/whatsapp/order"
 import { errorInfo } from "@/lib/whatsapp/store"
-import { decideSnap, sameSnapOrder } from "./decide"
+import { decideSnap, sameSnapOrder, type SnapDraft } from "./decide"
 import { holdNotice, launchNotice, NOTICE, reviewNotice, type PrinterMood } from "./notice"
 import { checkSnap, contactKey, type SnapRead } from "./read"
 
@@ -104,14 +104,23 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   }
 
   let snap = await ask(null)
-  let contact = contactOf(snap.contactTitle)
+  const contact = contactOf(snap.contactTitle)
+  // Só o nome não diz que é a mesma pessoa: a leitura junta pode somar o pedido de outra.
+  let mixed = false
   if (contact.key) {
     const held = await prisma.shortcutRead.findFirst({
       where: { contactKey: contact.key, status: "HELD", id: { not: row.id }, createdAt: { gte: new Date(now.getTime() - MERGE_MS) }, text: { not: null } },
       orderBy: { createdAt: "desc" },
     })
     // Mesmo que este print pareça completo: ele pode mostrar só o fim do pedido.
-    if (held?.text) snap = await ask(held.text)
+    if (held?.text) {
+      const alone = decideSnap(snap.chat, catalog)
+      snap = await ask(held.text)
+      if (contact.key.startsWith("nome:") && alone.kind === "launch") {
+        const joined = decideSnap(snap.chat, catalog)
+        mixed = joined.kind === "launch" && !sameSnapOrder(alone.order, joined.order)
+      }
+    }
   }
 
   const log = (status: SnapStatus) =>
@@ -122,10 +131,16 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
     return notice
   }
 
-  const decision = decideSnap(snap.chat, catalog)
+  let decision = decideSnap(snap.chat, catalog)
+  if (mixed && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["confira se é um pedido só"] }
   if (decision.kind === "nothing") return done("CLOSED", NOTICE.nothing)
 
-  const draft: Draft = { order: decision.order, missing: decision.kind === "hold" ? decision.missing : [], name: snap.chat.order.customerName }
+  const draft: SnapDraft = {
+    order: decision.order,
+    missing: decision.kind === "hold" ? decision.missing : [],
+    name: snap.chat.order.customerName,
+    warnings: decision.warnings,
+  }
   const kept = {
     contactKey: contact.key,
     contactTitle: contact.title,
@@ -135,19 +150,20 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   }
   const hold = async (notice: string, missing: string[]) => {
     await done("HELD", notice, { ...kept, missing })
-    await closeHeld(contact.key, row.id)
+    // Na dúvida de serem duas pessoas, o anterior continua na faixa: fechar perderia o pedido dele.
+    if (!mixed) await closeHeld(contact.key, row.id)
     return notice
   }
 
   if (decision.kind === "hold") return hold(holdNotice(contact.who, decision.missing), decision.missing)
 
   const setting = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { snapAutoLaunch: true } })
-  if (setting?.snapAutoLaunch === false) return hold(reviewNotice(contact.who, decision.order, catalog), [])
+  if (setting?.snapAutoLaunch === false) return hold(reviewNotice(contact.who, decision.order, catalog, decision.warnings), [])
 
   const turn = await takeTurn(row, contact, decision.order, kept, now)
   if (turn.kind === "same") return done("CLOSED", `Esse já entrou: nº ${turn.number}.`, { ...kept, orderId: turn.orderId })
   if (turn.kind === "other") return hold(`${contact.who} já tem o nº ${turn.number}. Mude no painel.`, [`já tem o nº ${turn.number}`])
-  if (turn.kind === "busy") return hold(reviewNotice(contact.who, decision.order, catalog), [])
+  if (turn.kind === "busy") return hold(reviewNotice(contact.who, decision.order, catalog, decision.warnings), [])
 
   const ref = sourceRef(row.imageHash)
   let order: { id: number; number: number }

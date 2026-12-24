@@ -58,8 +58,8 @@ test("segurado e não lido aparecem; lançado e sem pedido não; o mais antigo p
   await snap(full, "Bia", at(2))
   await snap({}, "", at(3))
   expect(await listHeld(at(5))).toEqual([
-    { id: expect.any(Number), who: "Maria", missing: ["falta o número da casa"], failed: false, at: NOW.toISOString() },
-    { id: expect.any(Number), who: null, missing: [], failed: true, at: at(1).toISOString() },
+    { id: expect.any(Number), who: "Maria", missing: ["falta o número da casa"], warnings: [], failed: false, at: NOW.toISOString() },
+    { id: expect.any(Number), who: null, missing: [], warnings: [], failed: true, at: at(1).toISOString() },
   ])
   expect(await listHeld(at(13 * 60))).toEqual([])
 })
@@ -83,7 +83,23 @@ test("abrir traz itens, endereço e pagamento lidos", async () => {
     },
   })
   const failed = await snap(new Error("caiu"))
-  expect(await getHeldInput(failed.id)).toEqual({ input: null, who: null, missing: [] })
+  expect(await getHeldInput(failed.id)).toEqual({ input: null, who: null, missing: [], warnings: [] })
+})
+
+test("com impressão direta desligada, o aviso de Pix vai no iPhone, na faixa e na tela", async () => {
+  await printerAction("snapAuto", false, NOW)
+  const row = await snap({ ...full, paid: true })
+  expect(row.notice).toContain("Diz que pagou: confira o Pix. Confira na Fila.")
+  expect(await listHeld(NOW)).toMatchObject([{ missing: [], warnings: ["Diz que pagou: confira o Pix."] }])
+  expect(await getHeldInput(row.id)).toMatchObject({ warnings: ["Diz que pagou: confira o Pix."], input: { paid: false } })
+})
+
+test("print segurado antes de existirem os avisos continua abrindo", async () => {
+  const row = await snap(noNumber)
+  const { warnings, ...old } = row.draft as Record<string, unknown>
+  await prisma.shortcutRead.update({ where: { id: row.id }, data: { draft: old as object } })
+  expect(await listHeld(NOW)).toMatchObject([{ warnings: [] }])
+  expect((await getHeldInput(row.id)).input).not.toBeNull()
 })
 
 test("lançar duas vezes cria um pedido e tira da faixa", async () => {

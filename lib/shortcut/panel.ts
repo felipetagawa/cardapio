@@ -1,7 +1,9 @@
 import { findCustomer, createOrder, getOrder } from "@/lib/orders/service"
 import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
 import prisma from "@/lib/prisma"
-import { draftInput, type Draft } from "@/lib/whatsapp/draft"
+import { draftInput } from "@/lib/whatsapp/draft"
+import type { SnapDraft } from "./decide"
+import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
 
 // A faixa da Fila: os prints que não viraram pedido, e os botões dela. Um aviso que ninguém viu no
@@ -12,9 +14,10 @@ const KEEP_DAYS = 7
 /** Parado há mais que isto sendo lido ou lançado: a função morreu, o print não foi lido. */
 const STALE_MS = 60_000
 
-export type HeldPrint = { id: number; who: string | null; missing: string[]; failed: boolean; at: string }
+export type HeldPrint = { id: number; who: string | null; missing: string[]; warnings: string[]; failed: boolean; at: string }
 
 const sourceRef = (imageHash: string) => `print:${imageHash}`
+const warningTexts = (draft: SnapDraft | null) => (draft?.warnings ?? []).map((w) => WARNINGS[w])
 const GONE = "Esse print já saiu da faixa. Confira na Fila."
 
 export async function listHeld(now: Date): Promise<HeldPrint[]> {
@@ -24,7 +27,7 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
       OR: [{ status: { in: ["HELD", "FAILED"] } }, { status: { in: ["READING", "LAUNCHING"] }, createdAt: { lt: new Date(now.getTime() - STALE_MS) } }],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, status: true, imageHash: true, contactTitle: true, missing: true, createdAt: true },
+    select: { id: true, status: true, imageHash: true, contactTitle: true, missing: true, draft: true, createdAt: true },
   })
   // LAUNCHING parado cujo pedido entrou: não há nada para fazer.
   const launching = rows.filter((r) => r.status === "LAUNCHING").map((r) => sourceRef(r.imageHash))
@@ -37,16 +40,25 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
     .filter((r) => !entered.has(sourceRef(r.imageHash)))
     .map((r) => {
       const held = r.status === "HELD"
-      return { id: r.id, who: held ? r.contactTitle : null, missing: held ? r.missing : [], failed: !held, at: r.createdAt.toISOString() }
+      return {
+        id: r.id,
+        who: held ? r.contactTitle : null,
+        missing: held ? r.missing : [],
+        warnings: held ? warningTexts(r.draft as SnapDraft | null) : [],
+        failed: !held,
+        at: r.createdAt.toISOString(),
+      }
     })
 }
 
 /** O que foi lido, para abrir na tela de lançar e completar. */
-export async function getHeldInput(id: number): Promise<{ input: OrderInput | null; who: string | null; missing: string[] }> {
+export async function getHeldInput(
+  id: number
+): Promise<{ input: OrderInput | null; who: string | null; missing: string[]; warnings: string[] }> {
   const row = await prisma.shortcutRead.findUnique({ where: { id } })
   if (!row) throw new NotFoundError("Esse print não existe mais")
-  const draft = row.status === "HELD" ? (row.draft as Draft | null) : null
-  if (!draft) return { input: null, who: null, missing: [] }
+  const draft = row.status === "HELD" ? (row.draft as SnapDraft | null) : null
+  if (!draft) return { input: null, who: null, missing: [], warnings: [] }
   const key = contactKey(row.contactTitle)
   const phone = key?.startsWith("tel:") ? key.slice(4) : null
   const contact = { phone, name: phone ? null : row.contactTitle }
@@ -55,6 +67,7 @@ export async function getHeldInput(id: number): Promise<{ input: OrderInput | nu
     input: { ...draftInput(draft, contact, phone ? await findCustomer(phone) : null), chargeDelivery: draft.order.deliveryFee > 0 },
     who: row.contactTitle,
     missing: row.missing,
+    warnings: warningTexts(draft),
   }
 }
 

@@ -39,6 +39,13 @@ describe("o que fazer com o print", () => {
     expect(decide({ ...full, paymentMethod: "DINHEIRO", changeFor: 50 })).toMatchObject({ kind: "launch", warnings: [], order: { changeFor: 50 } })
   })
 
+  test("segurado também leva os avisos de Pix e troco", () => {
+    const noNumber: Reading = { ...full, address: { street: "Rua Sete de Setembro" } }
+    expect(decide({ ...noNumber, paid: true })).toMatchObject({ kind: "hold", warnings: ["paid"], order: { paid: false } })
+    expect(decide({ ...noNumber, paymentMethod: "DINHEIRO", changeFor: 20 })).toMatchObject({ kind: "hold", warnings: ["change"] })
+    expect(decide(noNumber)).toMatchObject({ kind: "hold", warnings: [] })
+  })
+
   test("endereço: falta, falta o número, ou S/N", () => {
     expect(missingOf({ ...full, address: undefined })).toEqual(["falta o endereço"])
     expect(missingOf({ ...full, address: { street: "Rua Sete de Setembro" } })).toEqual(["falta o número da casa"])
@@ -68,6 +75,11 @@ describe("o que fazer com o print", () => {
 
   test("cliente desistiu: segura mesmo completo", () => {
     expect(missingOf({ ...full, intent: "CANCELAR" })).toEqual(["parece que o cliente desistiu"])
+  })
+
+  test("reclamação com pedido na tela: segura mesmo completo", () => {
+    expect(missingOf({ ...full, intent: "RECLAMACAO" })).toEqual(["parece uma reclamação"])
+    expect(decide({ intent: "RECLAMACAO" })).toEqual({ kind: "nothing" })
   })
 
   test("sem itens, sem dúvidas e sem item desconhecido: nada", () => {
@@ -133,6 +145,9 @@ describe("textos do aviso", () => {
     expect(holdNotice("Maria", ["falta o endereço", "Quantos de Pizza?"])).toBe("Maria: falta o endereço; Quantos de Pizza? Não imprimi.")
     expect(holdNotice(null, ["falta o endereço"])).toBe("Falta o endereço. Não imprimi.")
     expect(reviewNotice("Maria", orderOf(full), catalog)).toBe("Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Confira na Fila.")
+    expect(reviewNotice("Maria", orderOf(full), catalog, ["paid", "change"])).toBe(
+      "Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Diz que pagou: confira o Pix. Confira o troco. Confira na Fila.",
+    )
     expect(NOTICE).toEqual({
       nothing: "Não achei pedido nesse print.",
       failed: "Não deu certo. Lance pelo painel.",

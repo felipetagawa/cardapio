@@ -27,7 +27,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: { c
   const initial = input
     ? fromOrderInput(input)
     : { ...EMPTY_FORM, customerName: chat?.name ?? "", customerPhone: chat?.phone?.replace(/^55/, "") ?? "" }
-  const note = printId === null ? null : held?.input ? heldNote(held.who, held.missing) : "Esse print já saiu da faixa. Confira na Fila."
+  const note = printId === null ? null : held?.input ? heldNote(held.who, held.missing, held.warnings) : "Esse print já saiu da faixa. Confira na Fila."
   return (
     <OrderForm
       catalog={catalog}

@@ -22,7 +22,7 @@ const MOODS: Record<PrinterMood, string> = {
   manual: "Não imprime sozinho: imprima pelo painel.",
 }
 
-const WARNINGS: Record<SnapWarning, string> = { paid: "Diz que pagou: confira o Pix.", change: "Confira o troco." }
+export const WARNINGS: Record<SnapWarning, string> = { paid: "Diz que pagou: confira o Pix.", change: "Confira o troco." }
 
 /** Itens, onde, pagamento, taxa e total, cada um numa frase. */
 function summary(o: ChatOrder, catalog: Catalog): string {
@@ -62,6 +62,6 @@ export function holdNotice(who: string | null, missing: string[]): string {
   return named(who, `${list}${/[?.]$/.test(list) ? "" : "."} Não imprimi.`)
 }
 
-export function reviewNotice(who: string | null, order: ChatOrder, catalog: Catalog): string {
-  return named(who, `${summary(order, catalog)} Confira na Fila.`)
+export function reviewNotice(who: string | null, order: ChatOrder, catalog: Catalog, warnings: SnapWarning[] = []): string {
+  return named(who, [summary(order, catalog), ...warnings.map((w) => WARNINGS[w]), "Confira na Fila."].join(" "))
 }

@@ -54,12 +54,14 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 |---|---|---|
 | Completo | `Nº 12 · Maria: 2 Carne, 1 Queijo. Rua São Paulo, 115. Pix. R$ 38. Imprimindo.` | Sim |
 | Falta só o pagamento | Igual, com `Pagamento a combinar` | Sim |
-| Cliente diz que já pagou | Igual, com `Diz que pagou: confira o Pix` | Sim, como não pago |
+| Cliente diz que já pagou | Igual, com `Diz que pagou: confira o Pix` (também na faixa e na tela de lançar, se o print for segurado) | Sim, como não pago |
 | Impressora fora do ar | Igual, com `Impressora desligada: sai quando ela voltar` | Quando ela voltar |
 | Loja fechada no painel | Igual, com `Loja fechada no painel: o cupom pode demorar` | Sim, mais devagar |
 | Falta endereço, número, sabor ou quantidade | `Maria: falta o número da casa. Não imprimi.` | Não |
 | Sabor em dúvida ou fora do cardápio | `Maria: "especial" é qual? Não imprimi.` | Não |
 | Cliente desistiu na última mensagem | `Maria: parece que o cliente desistiu. Não imprimi.` | Não |
+| Reclamação com pedido na tela | `Maria: parece uma reclamação. Não imprimi.` | Não |
+| Mesmo nome (sem número): o print sozinho estava completo e junto com o anterior muda itens ou endereço | `Maria: confira se é um pedido só. Não imprimi.` Os dois prints ficam na faixa | Não |
 | Mais de 10 do mesmo sabor | `Maria: 20 de Carne, confere? Não imprimi.` | Não |
 | Mesmo pedido de novo | `Esse já entrou: nº 12.` | Não |
 | Mesmo contato, pedido diferente | `Maria já tem o nº 12. Mude no painel.` | Não |
@@ -73,6 +75,8 @@ Atrás (iPhone 8 ou mais novo). Também pode virar ícone na tela ou ir no Botã
 - Todo print com pedido que não entrou, ou que a IA não conseguiu ler, aparece numa faixa na Fila: **"Maria: falta o número da casa"**, com
   **Abrir** (formulário já preenchido) e **Descartar**. Assim, um aviso que ninguém viu não vira pedido
   perdido.
+- A faixa mostra os avisos de Pix e troco. Print que a IA não leu aparece como
+  `Print das 19:42 não foi lido. Veja se o pedido já entrou.`, porque um segundo toque pode ter dado certo.
 
 ### Regras de leitura
 

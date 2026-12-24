@@ -1,6 +1,7 @@
 import type { Catalog } from "@/lib/catalog"
 import { sameAddress } from "@/lib/domain/changes"
 import { removalsKey } from "@/lib/domain/removals"
+import type { Draft } from "@/lib/whatsapp/draft"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import type { ChatRead } from "@/lib/whatsapp/read"
 import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
@@ -10,9 +11,12 @@ import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
 
 export type SnapWarning = "paid" | "change"
 
+/** O rascunho guardado com o print. Leituras antigas não têm os avisos. */
+export type SnapDraft = Draft & { warnings?: SnapWarning[] }
+
 export type SnapDecision =
   | { kind: "launch"; order: ChatOrder; warnings: SnapWarning[] }
-  | { kind: "hold"; order: ChatOrder; missing: string[] }
+  | { kind: "hold"; order: ChatOrder; missing: string[]; warnings: SnapWarning[] }
   | { kind: "nothing" }
 
 const SHORT: Partial<Record<string, string>> = { address: "falta o endereço", number: "falta o número da casa" }
@@ -27,9 +31,13 @@ export function decideSnap(read: ChatRead, catalog: Catalog): SnapDecision {
   if (order.items.length === 0 && read.unclear.length === 0 && !strange && !problems.some((p) => p.kind === "unknownItem")) {
     return { kind: "nothing" }
   }
-  const hold = (missing: string[]): SnapDecision => ({ kind: "hold", order, missing })
+  const warnings: SnapWarning[] = []
+  if (built.paid || read.intent === "COMPROVANTE") warnings.push("paid")
+  if (read.changeFor !== null && read.changeFor < order.total) warnings.push("change")
+  const hold = (missing: string[]): SnapDecision => ({ kind: "hold", order, missing, warnings })
 
   if (read.intent === "CANCELAR") return hold(["parece que o cliente desistiu"])
+  if (read.intent === "RECLAMACAO") return hold(["parece uma reclamação"])
   if (strange && "heard" in strange) return hold([`quantidade estranha: "${strange.heard}"`])
   const perProduct = new Map<string, number>()
   for (const i of order.items) perProduct.set(i.name, (perProduct.get(i.name) ?? 0) + i.quantity)
@@ -38,9 +46,6 @@ export function decideSnap(read: ChatRead, catalog: Catalog): SnapDecision {
   const asks = blockingAsks(read, order)
   if (asks.length > 0) return hold(Array.from(new Set(asks.map((a) => SHORT[a.kind] ?? a.text))))
 
-  const warnings: SnapWarning[] = []
-  if (built.paid || read.intent === "COMPROVANTE") warnings.push("paid")
-  if (read.changeFor !== null && read.changeFor < order.total) warnings.push("change")
   return { kind: "launch", order, warnings }
 }
 

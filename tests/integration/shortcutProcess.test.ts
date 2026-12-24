@@ -109,6 +109,35 @@ test("faltou o número: segura, e o print seguinte é lido junto e lança um só
   expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
 })
 
+// Um segurado do contato e, depois, um print que sozinho já está completo: a leitura junta pode somar
+// o pedido de outra pessoa com o mesmo nome no topo.
+const twoPizzasMore: Reading = { ...full, items: [{ name: "Pizza", quantity: 4 }] }
+async function completeAfterHeld(title: string, joined: Reading) {
+  reads(raw(noNumber, title))
+  await snap()
+  reads(raw(full, title), raw(joined, title))
+  return snap(image(), at(1))
+}
+
+test("mesmo nome: se juntar muda o pedido, segura e não perde o anterior", async () => {
+  expect(await completeAfterHeld("Maria", twoPizzasMore)).toBe("Maria: confira se é um pedido só. Não imprimi.")
+  expect(await orders()).toHaveLength(0)
+  expect(await rows()).toMatchObject([
+    { status: "HELD", missing: ["falta o número da casa"] },
+    { status: "HELD", missing: ["confira se é um pedido só"] },
+  ])
+})
+
+test("mesmo nome: se juntar dá o mesmo pedido, lança e fecha o segurado", async () => {
+  expect(await completeAfterHeld("Maria", { ...full, paymentMethod: "DINHEIRO" })).toContain("Nº 1 · Maria")
+  expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
+})
+
+test("com número de telefone no topo, a leitura junta vale", async () => {
+  expect(await completeAfterHeld("+55 17 90000-0001", twoPizzasMore)).toContain("Nº 1 · +55 17 90000-0001: 4 Pizza.")
+  expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
+})
+
 test("print segurado há mais de 15 minutos não é juntado", async () => {
   reads(raw(noNumber))
   await snap()
