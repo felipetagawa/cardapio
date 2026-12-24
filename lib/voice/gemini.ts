@@ -1,7 +1,7 @@
 import { ApiError, GoogleGenAI, ThinkingLevel, type Part } from "@google/genai"
 import type { Catalog } from "@/lib/catalog"
 import { buildVoicePrompt, type VoiceMode } from "./prompt"
-import { CHAT_JSON_SCHEMA, VOICE_JSON_SCHEMA } from "./schema"
+import { CHAT_JSON_SCHEMA, SNAP_JSON_SCHEMA, VOICE_JSON_SCHEMA } from "./schema"
 import { parseModelJson, VoiceOutputError } from "./validate"
 
 // A única peça que fala com o Gemini (os testes simulam este módulo).
@@ -106,7 +106,23 @@ export function understandChat(
   return generate(parts, CHAT_JSON_SCHEMA, apiKey)
 }
 
-async function generate(parts: Part[], schema: unknown, apiKey: string): Promise<{ raw: unknown; usage: VoiceUsage }> {
+/** Print do atalho do iPhone, com o texto do print anterior quando faltou algo (lib/shortcut/read.ts confere). */
+export function understandSnap(
+  image: VoiceMedia,
+  previousText: string | null,
+  catalog: Catalog,
+  apiKey: string,
+): Promise<{ raw: unknown; usage: VoiceUsage }> {
+  const parts = [
+    { inlineData: { mimeType: image.mimeType, data: image.data.toString("base64") } },
+    { text: buildVoicePrompt(catalog, "snap") },
+    ...(previousText ? [{ text: `TEXTO ANTERIOR = ${JSON.stringify(previousText)}` }] : []),
+  ]
+  // A transcrição vai junto: a resposta é maior que a dos outros modos.
+  return generate(parts, SNAP_JSON_SCHEMA, apiKey, 4096)
+}
+
+async function generate(parts: Part[], schema: unknown, apiKey: string, maxOutputTokens = 2048): Promise<{ raw: unknown; usage: VoiceUsage }> {
   const ai = new GoogleGenAI({ apiKey })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -117,7 +133,7 @@ async function generate(parts: Part[], schema: unknown, apiKey: string): Promise
         responseMimeType: "application/json",
         responseJsonSchema: schema,
         temperature: 0,
-        maxOutputTokens: 2048,
+        maxOutputTokens,
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         httpOptions: { timeout: VOICE_TIMEOUT_MS },
       },

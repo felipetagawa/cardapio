@@ -148,3 +148,18 @@ export const CHAT_JSON_SCHEMA = {
     "customerName", "phone", "note", "questions", "intent",
   ],
 } as const
+
+/**
+ * Print do atalho do iPhone: os campos da conversa, mais o texto lido (para juntar com o print
+ * seguinte) e o nome no topo da tela (para saber de quem é).
+ */
+export const SNAP_JSON_SCHEMA = {
+  ...CHAT_JSON_SCHEMA,
+  properties: {
+    transcript: { type: "string", description: "as mensagens do pedido atual, na ordem, uma por linha, 'cliente:' ou 'loja:', sem horários" },
+    contactTitle: { type: "string", description: "o texto do topo da conversa, como está na tela" },
+    ...CHAT_JSON_SCHEMA.properties,
+  },
+  required: ["transcript", "contactTitle", ...CHAT_JSON_SCHEMA.required],
+  propertyOrdering: ["transcript", "contactTitle", ...CHAT_JSON_SCHEMA.propertyOrdering],
+} as const
