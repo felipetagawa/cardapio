@@ -13,10 +13,11 @@ import { draftInput, type Draft } from "./draft"
 import { isShopConfirm, toConversation, type Sent } from "./messages"
 import { buildOrder } from "./order"
 import { sendText } from "./provider"
-import { checkChat } from "./read"
+import { checkChat, type ChatRead } from "./read"
 import { LOOKS_LIKE } from "./settle"
 import { blockers, decide, GIVE_UP_AFTER_MS, nextStep, REMIND_AFTER_MS, type Outcome } from "./step"
 import { closeOrder, commit, errorInfo, MISSING_INFO, toChatMessage, type WaState } from "./store"
+import { ycloudEnabled } from "./ycloud"
 
 // Leva uma conversa ao próximo passo: lê com a IA, responde, lança ou chama o Felipe. As decisões são
 // de step.ts; aqui ficam a trava, o banco e o envio.
@@ -105,7 +106,9 @@ async function step(id: number, now: Date): Promise<void> {
   const settings = await prisma.storeSetting.findUnique({ where: { id: 1 } })
   const isOpen = settings?.isOpen ?? false
   const replies = isOpen && (settings?.waReplies ?? false)
-  const mode = settings?.waReplies && settings.waClientConfirms ? "both" : "shop"
+  // Com as respostas desligadas e o número no celular da loja, é ela quem conversa.
+  const watching = ycloudEnabled() && !settings?.waReplies
+  const mode = watching ? "watch" : settings?.waReplies && settings.waClientConfirms ? "both" : "shop"
 
   if (last.from === "client" && last.id > c.resumeAfterId && last.sentAt && last.at.getTime() - last.sentAt.getTime() > LATE_MS) {
     return void (await commit(c, NEEDS_YOU("A mensagem chegou atrasada. Veja se ainda dá tempo.")))
@@ -139,7 +142,7 @@ async function step(id: number, now: Date): Promise<void> {
     case "confirmed":
       return confirm(c, next, now, isOpen)
     case "read":
-      return read(c, rows, open, next.shopConfirmed, replies, isOpen, now)
+      return read(c, rows, open, next.shopConfirmed, { replies, watching, isOpen }, now)
   }
 }
 
@@ -160,7 +163,7 @@ async function linkOrder(c: Open, rows: WaMessage[], now: Date): Promise<boolean
   return true
 }
 
-async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMessage>[], shopConfirmed: boolean, replies: boolean, isOpen: boolean, now: Date): Promise<void> {
+async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMessage>[], shopConfirmed: boolean, { replies, watching, isOpen }: { replies: boolean; watching: boolean; isOpen: boolean }, now: Date): Promise<void> {
   if (c.reads >= MAX_READS) return void (await commit(c, NEEDS_YOU("Muitas mensagens neste pedido. Leia a conversa.")))
   const apiKey = process.env.GEMINI_API_KEY ?? ""
   if (!apiKey) return void (await commit(c, NEEDS_YOU("Falta a chave do Gemini na Vercel.")))
@@ -199,6 +202,12 @@ async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMe
   const result = decide(open, chat, { catalog, lastAddress: customer?.address ?? null, hasOrderToday, menuUrl: SITE_URL }, shopConfirmed)
   const kept = { draft: order.items.length > 0 ? (draft as unknown as Prisma.InputJsonValue) : Prisma.DbNull, failures: 0 }
 
+  // A loja está na conversa e já viu: pergunta e assunto que não é pedido não chamam ninguém.
+  const alert = hasOrderToday && (chat.order.paid || ["CANCELAR", "RECLAMACAO", "COMPROVANTE"].includes(chat.intent))
+  if (watching && !alert && asksNothing(chat)) {
+    return void (await commit(c, { ...kept, dueAt: null, state: (c.lastOrder && isToday(c.lastOrder, now) ? "DONE" : "IDLE") satisfies WaState, reason: null, question: null }))
+  }
+
   // Cancelamento, reclamação e pergunta continuam com uma pessoa, mesmo com o pedido já na Fila.
   if (result.kind !== "handoff" && result.kind !== "answer" && twin) {
     if (same) return closeOrder(c, c.lastMessageId, same.id)
@@ -222,6 +231,10 @@ async function read(c: Open, rows: WaMessage[], open: ReturnType<typeof toChatMe
       return void (await commit(c, { ...kept, state: "READY" satisfies WaState, question: null, reason: null, dueAt: null }))
   }
 }
+
+/** Nenhum item, nem em dúvida: não é um pedido. */
+const asksNothing = (chat: ChatRead) =>
+  chat.order.items.length === 0 && chat.unclear.length === 0 && !chat.order.problems.some((p) => p.kind === "unknownItem" || p.kind === "badQuantity")
 
 /** A leitura demora segundos: o prazo conta de quando a resposta sai, não de quando o passo começou. */
 const inMs = (ms: number) => new Date(Date.now() + ms)

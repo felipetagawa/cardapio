@@ -19,8 +19,11 @@ export const MAX_SAME_ITEM = 10
 /** A mesma pergunta duas vezes sem entender a resposta: chama o Felipe. */
 export const MAX_ASKS = 2
 
-/** "shop": só o Felipe confirma. "both": ele ou o cliente, quem vier primeiro. */
-export type ConfirmMode = "shop" | "both"
+/**
+ * "shop": só o Felipe confirma. "both": ele ou o cliente, quem vier primeiro. "watch": a loja conversa
+ * pelo próprio celular e o sistema só lê; quem lança é o toque no painel.
+ */
+export type ConfirmMode = "shop" | "both" | "watch"
 
 /** O que é decidido sem ler a conversa. */
 export type Waiting =
@@ -63,6 +66,13 @@ const isWaitingClient = (m: ChatMessage | undefined) => m?.sent?.kind === "ask" 
 export function nextStep(messages: ChatMessage[], now: number, mode: ConfirmMode): Waiting | Outcome {
   const last = messages.at(-1)
   if (!last) return { kind: "idle" }
+  if (mode === "watch") {
+    // O que a loja manda (chave do Pix, foto do cardápio) não esconde nada do pedido.
+    if (messages.some((m) => m.from === "client" && m.media)) return handoff("Mandou áudio, foto ou outro arquivo.")
+    if (now < last.at + QUIET_MS) return { kind: "wait", until: last.at + QUIET_MS }
+    if (messages.every((m) => m.from !== "client" || isCourtesy(m.text) || isYes(m.text))) return { kind: "idle" }
+    return { kind: "read", shopConfirmed: false }
+  }
   if (messages.some((m) => m.from === "shop" && !isShopConfirm(m.text))) return { kind: "paused" }
   // Vale também para o "anotado" do Felipe: o que está no áudio não entrou no pedido.
   if (messages.some((m) => m.media)) return handoff("Mandou áudio, foto ou outro arquivo.")

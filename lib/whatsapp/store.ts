@@ -52,25 +52,45 @@ export async function saveIncoming(m: Incoming, now: Date): Promise<number | nul
       if (!isYes(m.text) || last?.from !== "system" || last.id !== c.lastMessageId) return null
     }
 
-    const created = await tx.waMessage.create({
-      data: { conversationId: id, waId: m.waId, from: "client", text: m.text, media: m.media, at: now, sentAt: m.sentAt },
-    })
-    const newOrder = c.lastMessageId > c.windowAfterId && now.getTime() - c.lastMessageAt.getTime() > NEW_ORDER_AFTER_MS
-    await tx.waConversation.update({
-      where: { id },
-      data: {
-        ...(newOrder ? { ...FRESH, windowAfterId: c.lastMessageId } : {}),
-        phone: m.phone ?? c.phone,
-        name: m.name ?? c.name,
-        state: "READING" satisfies WaState,
-        failures: 0,
-        lastMessageId: created.id,
-        lastMessageAt: now,
-        dueAt: new Date(now.getTime() + QUIET_MS),
-      },
-    })
+    await append(tx, c, m, "client", now)
     return id
   }, TX_OPTIONS)
+}
+
+/**
+ * O que a loja escreveu no celular. Só em conversa que um cliente já começou: aviso para muita gente
+ * ou assunto particular da loja não vira conversa aqui.
+ */
+export async function saveShopMessage(m: Incoming, now: Date): Promise<number | null> {
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.waConversation.findFirst({ where: { OR: [{ contact: m.contact }, ...(m.phone ? [{ phone: m.phone }] : [])] }, select: { id: true } })
+    if (!found) return null
+    await tx.$queryRaw`SELECT id FROM "WaConversation" WHERE id = ${found.id} FOR UPDATE`
+    if (await tx.waMessage.findUnique({ where: { waId: m.waId }, select: { id: true } })) return null
+    await append(tx, await tx.waConversation.findUniqueOrThrow({ where: { id: found.id } }), { ...m, name: null }, "shop", now)
+    return found.id
+  }, TX_OPTIONS)
+}
+
+/** Põe a mensagem no fim da conversa, já travada, e marca a leitura para depois do silêncio. */
+async function append(tx: Prisma.TransactionClient, c: WaConversation, m: Incoming, from: "client" | "shop", now: Date): Promise<void> {
+  const created = await tx.waMessage.create({
+    data: { conversationId: c.id, waId: m.waId, from, text: m.text, media: m.media, at: now, sentAt: m.sentAt },
+  })
+  const newOrder = c.lastMessageId > c.windowAfterId && now.getTime() - c.lastMessageAt.getTime() > NEW_ORDER_AFTER_MS
+  await tx.waConversation.update({
+    where: { id: c.id },
+    data: {
+      ...(newOrder ? { ...FRESH, windowAfterId: c.lastMessageId } : {}),
+      phone: m.phone ?? c.phone,
+      name: m.name ?? c.name,
+      state: "READING" satisfies WaState,
+      failures: 0,
+      lastMessageId: created.id,
+      lastMessageAt: now,
+      dueAt: new Date(now.getTime() + QUIET_MS),
+    },
+  })
 }
 
 /** Resposta nossa que o WhatsApp avisou que não entregou. */

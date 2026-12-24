@@ -44,13 +44,25 @@ Depois: **Deployments** → três pontinhos → **Redeploy**.
 13. **Responder o cliente** começa desligado: o sistema só lê. Ligado, ele pergunta o que falta e manda o resumo, só com a loja aberta.
 14. **O cliente também confirma** começa desligado: só o seu toque lança.
 
+## 6. O número da loja, sem tirar o WhatsApp do celular
+O número da loja continua no WhatsApp Business do celular e também chega ao sistema, pelo **YCloud** (parceiro da Meta). O sistema **só lê**: quem conversa com o cliente é a loja, pelo celular, e quem lança é o toque em **Lançar e imprimir**. Pergunta e assunto que não é pedido não aparecem como pendentes.
+
+Antes: WhatsApp Business **2.24.17 ou mais novo**, e saber que as listas de transmissão ficam bloqueadas, assim como mensagens temporárias, visualização única e localização em tempo real. O WhatsApp Web desconecta e é ligado de novo; o programa **WhatsApp para Windows** não serve, porque o que se escreve nele não chega ao sistema.
+
+1. No YCloud: **Developers → Webhook → Add Endpoints**, URL `https://<seu site>/api/whatsapp/ycloud`, eventos `whatsapp.inbound_message.received` e `whatsapp.smb.message.echoes`. Copie o segredo (`whsec_…`).
+2. Na Vercel, só em **Production**: `YCLOUD_WEBHOOK_SECRET` com esse segredo. Depois, **Redeploy**.
+3. Só então ligue o número no YCloud, com o celular da loja na mão e fora do horário. Quando perguntar, escolha **não** compartilhar as conversas antigas.
+4. Mande um pedido de outro celular. Ele aparece em **Conversas**.
+
+Para desligar: no celular, **Configurações → Conta → Plataforma do WhatsApp Business → Desconectar**, e apague a variável na Vercel. Se o celular ficar uns 14 dias sem uso, a Meta desliga sozinha.
+
 ## Se não funcionar
 - **Verificar e salvar dá erro**: o token não é igual ao da Vercel ou faltou o Redeploy.
 - **Mensagem não chega**: confira os passos 10 e 11. Se estiverem certos, a conta do WhatsApp pode não estar ligada ao aplicativo: `POST /<id da conta do WhatsApp>/subscribed_apps` na API da Meta.
 - **"Não consegui responder"**: o motivo aparece na própria conversa (token vencido, celular fora da lista).
 
 ## Para quem mexe no código
-- `lib/whatsapp/provider.ts` é a única parte que conhece a Meta. `step.ts` decide, `run.ts` executa, `store.ts` grava.
+- `lib/whatsapp/provider.ts` conhece a Meta e `ycloud.ts`, o YCloud. `step.ts` decide, `run.ts` executa, `store.ts` grava.
 - Conversas são apagadas depois de 30 dias e nunca vão para o log. Não coloque conversa de cliente neste repositório.
 - Testar sem celular: `WHATSAPP_APP_SECRET=... node tools/whatsapp/simular.mjs http://localhost:3000 5517999990000 Ana "2 de carne"`.
 - Medir a leitura com a IA de verdade: `GEMINI_API_KEY=... npx vitest run -c tools/whatsapp/vitest.config.ts`.

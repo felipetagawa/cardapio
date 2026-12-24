@@ -1,18 +1,18 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-// A única parte que conhece o WhatsApp da Meta: assinatura, formato do aviso e envio. Trocar a Meta
-// por um parceiro mexe só aqui.
+// O WhatsApp ligado direto na Meta: assinatura, formato do aviso e envio. O número da loja, que chega
+// por um parceiro, está em ycloud.ts.
 
 /** Uma versão da Graph API vale uns 2 anos. */
 const GRAPH = "https://graph.facebook.com/v24.0"
 const SEND_TIMEOUT_MS = 10_000
 
-const env = (name: string) => process.env[name]?.trim() ?? ""
+export const env = (name: string) => process.env[name]?.trim() ?? ""
 
-/** Sem os dois segredos do webhook, tudo do WhatsApp fica desligado e escondido no painel. */
-export const whatsappEnabled = () => Boolean(env("WHATSAPP_VERIFY_TOKEN") && env("WHATSAPP_APP_SECRET"))
+/** Sem os segredos de nenhum dos dois webhooks, tudo do WhatsApp fica desligado e escondido no painel. */
+export const whatsappEnabled = () => Boolean((env("WHATSAPP_VERIFY_TOKEN") && env("WHATSAPP_APP_SECRET")) || env("YCLOUD_WEBHOOK_SECRET"))
 
-const same = (a: string, b: string) => {
+export const same = (a: string, b: string) => {
   const x = Buffer.from(a)
   const y = Buffer.from(b)
   return x.length === y.length && timingSafeEqual(x, y)
@@ -56,9 +56,9 @@ export function brazilPhone(contact: string): string | null {
 
 type Json = Record<string, unknown>
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v)
-const obj = (v: unknown): Json => (isObject(v) ? v : {})
+export const obj = (v: unknown): Json => (isObject(v) ? v : {})
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : [])
-const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
+export const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
 
 const MEDIA: Record<string, string> = {
   audio: "áudio",
@@ -69,7 +69,7 @@ const MEDIA: Record<string, string> = {
   contacts: "contato",
 }
 
-function parseMessage(m: Json, contacts: Json[]): Incoming | null {
+export function parseMessage(m: Json, contacts: Json[]): Incoming | null {
   const from = str(m.from)
   const userId = str(m.from_user_id)
   const waId = str(m.id)
@@ -161,6 +161,8 @@ async function post(to: Json, text: string): Promise<{ waId: string | null } | {
 
 /** Manda uma mensagem de texto. Nunca lança: o motivo da falha vai para o painel. */
 export async function sendText(to: { contact: string; phone: string | null }, text: string): Promise<SendResult> {
+  // O token é do número de teste: o cliente da loja receberia a resposta de um número estranho.
+  if (env("YCLOUD_WEBHOOK_SECRET")) return { ok: false, reason: "O sistema ainda não responde pelo número da loja." }
   if (!env("WHATSAPP_TOKEN") || !env("WHATSAPP_PHONE_NUMBER_ID")) return { ok: false, reason: "Falta a chave de acesso ou o número da Meta na Vercel." }
   try {
     let result = await post(to.phone ? { to: to.contact } : { recipient: to.contact }, text)
