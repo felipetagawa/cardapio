@@ -33,12 +33,14 @@ export async function findActiveDevice(deviceId: string, now = new Date()): Prom
   return device
 }
 
+/** `shortcut`: o aparelho tem uma chave do atalho do iPhone valendo. */
 export async function listActiveDevices() {
-  return prisma.device.findMany({
+  const devices = await prisma.device.findMany({
     where: { revokedAt: null },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, createdAt: true, lastSeenAt: true },
+    select: { id: true, name: true, createdAt: true, lastSeenAt: true, shortcutKeys: { where: { revokedAt: null }, select: { id: true } } },
   })
+  return devices.map(({ shortcutKeys, ...d }) => ({ ...d, shortcut: shortcutKeys.length > 0 }))
 }
 
 /** false quando o aparelho não existe ou já tinha sido removido. */

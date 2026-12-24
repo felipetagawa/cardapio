@@ -5,7 +5,7 @@ import { Check, Smartphone } from "lucide-react"
 import { TIME_ZONE } from "@/lib/config"
 import { formatCode, lastSeenLabel } from "@/lib/auth/deviceRules"
 
-type DeviceRow = { id: string; name: string; createdAt: string; lastSeenAt: string; current: boolean }
+type DeviceRow = { id: string; name: string; createdAt: string; lastSeenAt: string; current: boolean; shortcut: boolean }
 type Issued = { code: string; deviceName: string; expiresAt: number; knownIds: Set<string> }
 
 const dateFmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: TIME_ZONE })
@@ -67,7 +67,7 @@ export function DevicesScreen() {
         <section className="flex flex-col gap-2" aria-label="Aparelhos liberados">
           {devices === null && !loadError && <p className="py-6 text-center text-[16px] text-stone-400">Carregando…</p>}
           {devices?.map((d) => (
-            <DeviceCard key={d.id} device={d} onRemoved={load} />
+            <DeviceCard key={d.id} device={d} reload={load} />
           ))}
         </section>
       </main>
@@ -243,7 +243,7 @@ function NewDevice({ devices, reload }: { devices: DeviceRow[] | null; reload: (
   )
 }
 
-function DeviceCard({ device, onRemoved }: { device: DeviceRow; onRemoved: () => void }) {
+function DeviceCard({ device, reload }: { device: DeviceRow; reload: () => void }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -260,7 +260,7 @@ function DeviceCard({ device, onRemoved }: { device: DeviceRow; onRemoved: () =>
         return
       }
       if (data?.removedSelf) return goToLogin()
-      onRemoved()
+      reload()
     } catch {
       setError("Sem conexão. Tente de novo.")
     } finally {
@@ -325,6 +325,108 @@ function DeviceCard({ device, onRemoved }: { device: DeviceRow; onRemoved: () =>
             </button>
           </div>
         </div>
+      )}
+
+      {!confirming && <Shortcut device={device} reload={reload} />}
+    </div>
+  )
+}
+
+/** Chave do atalho do iPhone: criada no próprio aparelho, mostrada uma vez, desligada de qualquer um. */
+function Shortcut({ device, reload }: { device: DeviceRow; reload: () => void }) {
+  const [key, setKey] = useState("")
+  const [copied, setCopied] = useState(false)
+  const [turningOff, setTurningOff] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  if (!device.current && !device.shortcut) return null
+
+  const call = async (method: "POST" | "DELETE") => {
+    setBusy(true)
+    setError("")
+    try {
+      const url = method === "POST" ? "/api/admin/shortcut-key" : `/api/admin/shortcut-key?deviceId=${encodeURIComponent(device.id)}`
+      const res = await fetch(url, { method })
+      if (res.status === 401) return goToLogin()
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(data?.error ?? "Não deu certo. Tente de novo.")
+        return
+      }
+      setKey(method === "POST" ? data.key : "")
+      setCopied(false)
+      setTurningOff(false)
+      reload()
+    } catch {
+      setError("Sem conexão. Tente de novo.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(key)
+      setCopied(true)
+    } catch {
+      setError("Não deu para copiar. Segure o dedo na chave e copie.")
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-stone-800 pt-3">
+      {device.shortcut && <p className="text-[14px] font-bold text-green-300">Atalho do iPhone ligado</p>}
+
+      {key && (
+        <div className="flex flex-col gap-2 rounded-xl border border-orange-700 bg-stone-950 p-3">
+          <p className="text-[15px] font-extrabold text-stone-50">Chave do atalho</p>
+          <p className="select-all break-all font-mono text-[15px] text-orange-300">{key}</p>
+          <p className="text-[14px] text-stone-400">Ela só aparece agora. Se perder, crie outra.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={copy} className={`${primary} min-h-[48px] text-[16px]`}>
+              {copied ? "Copiado" : "Copiar"}
+            </button>
+            <button type="button" onClick={() => setKey("")} className={secondary}>
+              Pronto
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-[14px] text-red-400">
+          {error}
+        </p>
+      )}
+
+      {turningOff ? (
+        <div className="flex flex-col gap-2.5 rounded-xl border border-red-900 bg-red-950/60 p-3">
+          <p className="text-[15px] font-bold text-red-100">Desligar o atalho de {device.name}? Os prints dele param de entrar na hora.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => call("DELETE")} disabled={busy} className="flex min-h-[48px] items-center justify-center rounded-xl bg-red-600 px-3 text-[16px] font-extrabold text-white disabled:opacity-60">
+              {busy ? "Desligando…" : "Sim, desligar"}
+            </button>
+            <button type="button" onClick={() => setTurningOff(false)} disabled={busy} className={secondary}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : (
+        !key && (
+          <>
+            {device.current && (
+              <button type="button" onClick={() => call("POST")} disabled={busy} className={secondary}>
+                {busy ? "Criando…" : device.shortcut ? "Criar outra chave" : "Criar atalho do iPhone"}
+              </button>
+            )}
+            {device.shortcut && (
+              <button type="button" onClick={() => setTurningOff(true)} className="flex min-h-[44px] items-center justify-center rounded-xl px-3 text-[15px] font-bold text-red-300">
+                Desligar atalho
+              </button>
+            )}
+          </>
+        )
       )}
     </div>
   )

@@ -83,6 +83,7 @@ function paymentLine(order: ReceiptOrder): string {
 const ORIGIN: Record<ReceiptOrder["source"], string> = {
   WEB: "Pedido pelo app",
   WHATSAPP: "Pedido pelo WhatsApp",
+  SHORTCUT: "Pedido pelo WhatsApp", // o print é de uma conversa
   PANEL: "Lançado no painel",
 }
 

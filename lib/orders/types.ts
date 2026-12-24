@@ -28,8 +28,8 @@ export type OrderInput = {
   chargeDelivery?: boolean
 }
 
-/** De onde o pedido veio: lançado no painel, link do cliente ou conversa do WhatsApp. */
-export type OrderSource = "PANEL" | "WEB" | "WHATSAPP"
+/** De onde o pedido veio: lançado no painel, link do cliente, conversa do WhatsApp ou atalho do iPhone. */
+export type OrderSource = "PANEL" | "WEB" | "WHATSAPP" | "SHORTCUT"
 
 export type OrderAction = StageAction | "pin" | "ackChange" | "printed" | "reprint" | "togglePaid"
 

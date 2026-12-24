@@ -81,6 +81,10 @@ describe("buildReceipt", () => {
     expect(t.some((x) => x.startsWith("Entrega"))).toBe(false)
   })
 
+  test("pedido do atalho do iPhone veio do WhatsApp", () => {
+    expect(texts(buildReceipt({ ...base, source: "SHORTCUT" }, "NEW"))[0]).toBe("Pedido pelo WhatsApp · 27/10 19:42")
+  })
+
   test("entrega grátis", () => {
     expect(texts(buildReceipt({ ...base, deliveryFee: 0 }, "NEW"))).toContain("Entrega                   grátis")
   })

@@ -78,8 +78,8 @@ model Order {
   businessDay       String
   number            Int
   stage             OrderStage    @default(DRAFT)
-  source            String        @default("PANEL") // PANEL | WEB | WHATSAPP
-  sourceRef         String?       @unique // "wa:<conversa>:<sequência>": a mesma confirmação nunca vira dois pedidos
+  source            String        @default("PANEL") // PANEL | WEB | WHATSAPP | SHORTCUT
+  sourceRef         String?       @unique // "wa:<conversa>:<sequência>" ou "print:<sha256>": a mesma confirmação nunca vira dois pedidos
   customerName      String?
   customerPhone     String? // normalizado: 5517997496112
   pickup            Boolean       @default(false)
@@ -106,6 +106,7 @@ model Order {
   changes           OrderChange[]
   printJobs         PrintJob[]
   waConversations   WaConversation[]
+  shortcutReads     ShortcutRead[]
 
   @@unique([businessDay, number])
   @@index([stage])
@@ -133,6 +134,8 @@ model StoreSetting {
   // WhatsApp: responder o cliente sozinho, e aceitar o "pode" dele como confirmação (só com as respostas ligadas).
   waReplies            Boolean   @default(false)
   waClientConfirms     Boolean   @default(false)
+  // Atalho do iPhone: pedido completo entra na fila e imprime sozinho. Desligado, fica na Fila para conferir.
+  snapAutoLaunch       Boolean   @default(true)
 }
 
 // Celular liberado para abrir o painel. Removido (revokedAt) perde o acesso na hora.
@@ -142,6 +145,40 @@ model Device {
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
   revokedAt  DateTime?
+  shortcutKeys ShortcutKey[]
+}
+
+// Chave do atalho do iPhone: só serve para mandar print. Só o SHA-256 dela fica guardado.
+model ShortcutKey {
+  id         String    @id @default(cuid())
+  deviceId   String
+  device     Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([deviceId])
+}
+
+// Um print recebido do atalho: o que foi lido e no que deu. A imagem não é guardada.
+model ShortcutRead {
+  id           Int      @id @default(autoincrement())
+  createdAt    DateTime @default(now())
+  deviceId     String
+  imageHash    String   @unique // sha256: a mesma imagem nunca vira dois pedidos
+  status       String   @default("READING") // READING | LAUNCHING | LAUNCHED | HELD | FAILED | CLOSED
+  contactKey   String?
+  contactTitle String?
+  text         String? // o que foi lido, para juntar com o próximo print; apagado em 7 dias
+  draft        Json? // lib/whatsapp/draft.ts
+  missing      String[] @default([])
+  notice       String?
+  orderId      Int?
+  order        Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([contactKey, createdAt])
+  @@index([status, createdAt])
 }
 
 // Código de 6 números para liberar um celular novo. Só o HMAC do código fica guardado.
