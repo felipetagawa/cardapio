@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { heldNote, heldSentence } from "@/app/admin/fila/heldView"
 
 const at = "2026-12-24T22:42:00.000Z" // 19:42 na loja
-const print = { id: 1, who: "Maria", missing: ["falta o número da casa"], failed: false, warnings: [] as string[], at }
+const print = { id: 1, who: "Maria", missing: ["falta o número da casa"], failed: false, warnings: [] as string[], note: null as string | null, at }
 
 describe("faixa dos prints", () => {
   test("diz de quem é e o que falta", () => {
@@ -15,6 +15,14 @@ describe("faixa dos prints", () => {
   test("conferência e print não lido", () => {
     expect(heldSentence({ ...print, missing: [] })).toBe("Maria: confira e lance")
     expect(heldSentence({ ...print, who: null, missing: [], failed: true })).toBe("Print das 19:42 não foi lido. Veja se o pedido já entrou.")
+  })
+  test("print sem nada para abrir: diz o que aconteceu", () => {
+    const empty = { ...print, missing: [], note: "não achei pedido" }
+    expect(heldSentence(empty)).toBe("Maria: não achei pedido")
+    expect(heldSentence({ ...empty, who: null })).toBe("Print das 19:42: não achei pedido")
+    expect(heldSentence({ ...empty, note: "esse já entrou, é o nº 12", warnings: ["Diz que pagou: confira o Pix."] })).toBe(
+      "Maria: esse já entrou, é o nº 12. Diz que pagou: confira o Pix."
+    )
   })
   test("os avisos de Pix e troco vêm depois", () => {
     const paid = ["Diz que pagou: confira o Pix."]

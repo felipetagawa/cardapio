@@ -3,12 +3,12 @@ import { loadCatalog, type Catalog } from "@/lib/catalog"
 import { applyOrderAction, createOrder, setStoreOpen } from "@/lib/orders/service"
 import prisma from "@/lib/prisma"
 import { getHeldInput, launchHeld, listHeld } from "@/lib/shortcut/panel"
-import { processSnap } from "@/lib/shortcut/process"
 import { understandChat, understandSnap } from "@/lib/voice/gemini"
 import { countWaiting, getConversation, getDraftInput, launchFromPanel } from "@/lib/whatsapp/panel"
 import { runConversation } from "@/lib/whatsapp/run"
 import { saveIncoming } from "@/lib/whatsapp/store"
 import { QUIET_MS } from "@/lib/whatsapp/step"
+import { processSnap } from "../fixtures/snap"
 import type { Reading } from "../fixtures/whatsappChats"
 import { toRaw } from "../fixtures/whatsappRun"
 import { resetDevices, resetPrinting, resetWhatsapp } from "./db"
@@ -71,7 +71,7 @@ test("lançado pelo WhatsApp e depois os dois toques: avisa e não cria outro", 
   await tap(await chat(FULL))
   expect(await snap(FULL)).toBe("Esse já entrou: nº 1.")
   expect(await orders()).toHaveLength(1)
-  expect(await listHeld(new Date())).toEqual([])
+  expect(await listHeld(new Date())).toMatchObject([{ note: "esse já entrou, é o nº 1" }])
 })
 
 test("dois toques e depois a conversa, que já estava pronta: ela sai da lista com o mesmo número", async () => {

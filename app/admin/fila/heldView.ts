@@ -12,7 +12,7 @@ const withWarnings = (text: string, warnings: string[]) =>
 export function heldSentence(p: HeldPrint): string {
   const when = `Print das ${clock.format(new Date(p.at))}`
   if (p.failed) return `${when} não foi lido. Veja se o pedido já entrou.`
-  return withWarnings(`${p.who ?? when}: ${p.missing.length > 0 ? p.missing.join("; ") : "confira e lance"}`, p.warnings)
+  return withWarnings(`${p.who ?? when}: ${p.note ?? (p.missing.length > 0 ? p.missing.join("; ") : "confira e lance")}`, p.warnings)
 }
 
 /** O topo da tela de lançar, aberta pela faixa. */

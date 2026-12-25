@@ -7,8 +7,8 @@ import prisma from "@/lib/prisma"
 import { getPrinterStatus, printerAction } from "@/lib/printing/admin"
 import { discardHeld, getHeldInput, launchHeld, listHeld, purgeOldReads } from "@/lib/shortcut/panel"
 import * as panel from "@/lib/shortcut/panel"
-import { processSnap } from "@/lib/shortcut/process"
 import type { Reading } from "../fixtures/whatsappChats"
+import { processSnap } from "../fixtures/snap"
 import { toRaw } from "../fixtures/whatsappRun"
 import { resetDevices, resetOrders, resetPrinting } from "./db"
 import { signIn, signOut } from "./session"
@@ -52,14 +52,15 @@ beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
-test("segurado e não lido aparecem; lançado e sem pedido não; o mais antigo primeiro", async () => {
+test("segurado, não lido e sem pedido aparecem; lançado não; o mais antigo primeiro", async () => {
   await snap(new Error("caiu"), "", at(1))
   await snap(noNumber, "Maria", NOW)
   await snap(full, "Bia", at(2))
   await snap({}, "", at(3))
   expect(await listHeld(at(5))).toEqual([
-    { id: expect.any(Number), who: "Maria", missing: ["falta o número da casa"], warnings: [], failed: false, at: NOW.toISOString() },
-    { id: expect.any(Number), who: null, missing: [], warnings: [], failed: true, at: at(1).toISOString() },
+    { id: expect.any(Number), who: "Maria", missing: ["falta o número da casa"], warnings: [], note: null, failed: false, at: NOW.toISOString() },
+    { id: expect.any(Number), who: null, missing: [], warnings: [], note: null, failed: true, at: at(1).toISOString() },
+    { id: expect.any(Number), who: null, missing: [], warnings: [], note: "não achei pedido", failed: false, at: at(3).toISOString() },
   ])
   expect(await listHeld(at(13 * 60))).toEqual([])
 })
@@ -127,6 +128,44 @@ test("descartar tira da faixa", async () => {
   await discardHeld(row.id)
   expect(await listHeld(NOW)).toEqual([])
   expect((await prisma.shortcutRead.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("CLOSED")
+})
+
+test("sem pedido: diz de quem é, não abre e sai ao descartar", async () => {
+  const row = await snap({}, "Maria")
+  expect(await listHeld(NOW)).toMatchObject([{ id: row.id, who: "Maria", note: "não achei pedido", failed: false }])
+  expect((await getHeldInput(row.id)).input).toBeNull()
+  await discardHeld(row.id)
+  expect(await listHeld(NOW)).toEqual([])
+})
+
+test("sem pedido e depois um print bom do mesmo contato: a linha antiga sai sozinha", async () => {
+  await snap({}, "Maria")
+  await snap({}, "Maria", at(1))
+  expect(await listHeld(at(1))).toHaveLength(1)
+  await snap({}, "Bia", at(1))
+  await snap(full, "Maria", at(2))
+  expect(await listHeld(at(2))).toMatchObject([{ who: "Bia" }])
+})
+
+test("sem pedido há mais de 15 minutos não some por causa de outro print com o mesmo nome", async () => {
+  await snap({}, "Maria")
+  await snap(full, "Maria", at(16))
+  expect(await listHeld(at(16))).toMatchObject([{ who: "Maria", note: "não achei pedido" }])
+})
+
+test("pedido que já entrou aparece na faixa, com o aviso do Pix", async () => {
+  await snap(full)
+  await snap({ ...full, paid: true }, "Maria", at(1))
+  expect(await listHeld(at(1))).toMatchObject([{ who: "Maria", note: "esse já entrou, é o nº 1", warnings: ["Diz que pagou: confira o Pix."] }])
+})
+
+test("lançado direto com aviso de Pix: aparece na faixa, e descartar não deixa o pedido repetir", async () => {
+  const row = await snap({ ...full, paid: true })
+  expect(await listHeld(NOW)).toMatchObject([{ who: "Maria", note: "entrou com o nº 1", warnings: ["Diz que pagou: confira o Pix."], failed: false }])
+  await discardHeld(row.id)
+  expect(await listHeld(NOW)).toEqual([])
+  expect((await snap(full, "Maria", at(1))).notice).toBe("Esse já entrou: nº 1.")
+  expect(await listQueue()).toHaveLength(1)
 })
 
 test("leituras com mais de 7 dias são apagadas; o pedido fica", async () => {

@@ -2,6 +2,16 @@
 
 Data: 2026-12-24. **Aprovado pelo Felipe em 24/12.** Escrito sobre `origin/main` (d783b9f). Nada foi construído.
 
+## Mudança em 25/12: o iPhone responde antes da leitura
+
+Pedido do Felipe, porque o atalho ficava girando de 3 a 6 segundos. A rota grava o print, responde
+`Recebi. Veja na Fila.` e lê depois (`inBackground`). Onde este texto diz que o aviso do iPhone traz o
+resultado, vale isto:
+
+- O resultado aparece só na Fila: o pedido, ou a faixa. "Não achei pedido", "esse já entrou" e os avisos de
+  Pix e troco de um pedido lançado viraram recados na faixa (coluna `note`), porque ninguém mais os vê no iPhone.
+- Dois prints seguidos do mesmo celular: o segundo espera a leitura do primeiro antes de decidir, para juntar.
+
 ## Resumo
 
 Com a conversa do cliente aberta no WhatsApp, quem atende dá dois toques atrás do iPhone. O iPhone tira o

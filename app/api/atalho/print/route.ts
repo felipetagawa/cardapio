@@ -1,13 +1,14 @@
 import { authenticateShortcut } from "@/lib/shortcut/keys"
 import { NOTICE } from "@/lib/shortcut/notice"
-import { processSnap } from "@/lib/shortcut/process"
+import { receiveSnap } from "@/lib/shortcut/process"
+import { inBackground } from "@/lib/whatsapp/background"
 import { errorInfo } from "@/lib/whatsapp/store"
 import type { VoiceMedia } from "@/lib/voice/gemini"
 import { MAX_PRINT_BYTES, mimeOf, PRINT_TYPES } from "@/lib/voice/pipeline"
 import { takeVoiceSlot } from "@/lib/voice/rateLimit"
 
 export const dynamic = "force-dynamic"
-// Até duas leituras do Gemini (com o print anterior), de 15 s cada.
+// A leitura continua depois da resposta: até duas do Gemini (com o print anterior), de 15 s cada.
 export const maxDuration = 60
 
 // Entrada do atalho do iPhone. Fica fora de /api/admin: não há cookie, só a chave do aparelho.
@@ -59,7 +60,9 @@ export async function POST(req: Request) {
     const image = await readImage(req)
     if (!image) return say(NOTICE.failed)
     if (!takeVoiceSlot(device.deviceId)) return say(NOTICE.limited)
-    return say(await processSnap(image, device.deviceId))
+    const { notice, reading } = await receiveSnap(image, device.deviceId)
+    if (reading) inBackground(reading)
+    return say(notice)
   } catch (e) {
     console.error("shortcut-route", errorInfo(e))
     return say(NOTICE.failed)

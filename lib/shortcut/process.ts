@@ -14,12 +14,14 @@ import type { ChatOrder } from "@/lib/whatsapp/order"
 import { settleConversations } from "@/lib/whatsapp/settle"
 import { errorInfo } from "@/lib/whatsapp/store"
 import { decideSnap, type SnapDraft } from "./decide"
-import { holdNotice, launchNotice, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
+import { holdNotice, launchNotice, NOTE, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
 import { checkSnap, contactKey, type SnapRead } from "./read"
 import { OTHER_WAYS } from "./settle"
 
-// Do print ao pedido: grava que chegou, lê com a IA, decide e põe na Fila. O aviso que volta é tudo
-// o que a pessoa vê no iPhone. O log leva só tempos, tamanhos, modelo e situação: nada do cliente.
+// Do print ao pedido: grava que chegou, responde ao iPhone e só então lê com a IA, decide e põe na
+// Fila. A leitura leva uns 3 segundos, e o atalho ficaria girando. Como a pessoa já não vê o resultado
+// no iPhone, tudo o que não virou pedido precisa aparecer na faixa da Fila (lib/shortcut/panel.ts).
+// O log leva só tempos, tamanhos, modelo e situação: nada do cliente.
 
 export type SnapStatus = "READING" | "LAUNCHING" | "LAUNCHED" | "HELD" | "FAILED" | "CLOSED"
 
@@ -32,6 +34,8 @@ const ANONYMOUS_MS = 2 * 60 * 60_000
 /** Outro print do mesmo contato sendo lançado agora: espera o número dele. */
 const WAIT_MS = 500
 const WAIT_TRIES = 20
+/** O print anterior do mesmo celular ainda sendo lido: 15 s, o tempo de uma leitura. */
+const EARLIER_TRIES = 30
 
 type Row = Pick<ShortcutRead, "id" | "imageHash">
 type Contact = { key: string | null; title: string | null; who: string | null; phone: string | null; name: string | null }
@@ -47,21 +51,28 @@ function contactOf(title: string | null): Contact {
   return { key, title: who, who, phone, name: phone ? null : who }
 }
 
-/** Sempre devolve o texto do aviso: o atalho do iPhone só mostra o que vier. */
-export async function processSnap(image: VoiceMedia, deviceId: string, now = new Date()): Promise<string> {
-  let row: Row | null = null
+/**
+ * Grava o print e devolve na hora o aviso do iPhone. `reading` é a leitura, que continua depois da
+ * resposta e nunca dá erro: termina com o aviso do resultado. É null quando não há o que ler.
+ * Só diz "recebi" com o print gravado: se a leitura morrer no meio, ele aparece na faixa.
+ */
+export async function receiveSnap(image: VoiceMedia, deviceId: string, now = new Date()): Promise<{ notice: string; reading: Promise<string> | null }> {
   try {
     const claimed = await claim(createHash("sha256").update(image.data).digest("hex"), deviceId, now)
-    if ("notice" in claimed) return claimed.notice
-    row = claimed.row
-    return await read(row, image, now)
+    if ("notice" in claimed) return { notice: claimed.notice, reading: null }
+    const { row } = claimed
+    return { notice: NOTICE.received, reading: read(row, image, deviceId, now).catch((e: unknown) => fail(e, row)) }
   } catch (e) {
-    const code = e instanceof VoiceUpstreamError ? e.code : e instanceof VoiceOutputError ? "output" : null
-    // A mensagem do Google vem sem a chave; a de outros erros pode trazer dado do cliente.
-    console.error("shortcut-snap", { id: row?.id, ...(code ? { code, ...(e instanceof VoiceUpstreamError ? { detail: e.message } : {}) } : errorInfo(e)) })
-    if (row) await finish(row.id, { status: "FAILED", notice: NOTICE.failed }).catch(() => {})
-    return NOTICE.failed
+    return { notice: await fail(e, null), reading: null }
   }
+}
+
+async function fail(e: unknown, row: Row | null): Promise<string> {
+  const code = e instanceof VoiceUpstreamError ? e.code : e instanceof VoiceOutputError ? "output" : null
+  // A mensagem do Google vem sem a chave; a de outros erros pode trazer dado do cliente.
+  console.error("shortcut-snap", { id: row?.id, ...(code ? { code, ...(e instanceof VoiceUpstreamError ? { detail: e.message } : {}) } : errorInfo(e)) })
+  if (row) await finish(row.id, { status: "FAILED", notice: NOTICE.failed }).catch(() => {})
+  return NOTICE.failed
 }
 
 /** A linha desta imagem. A mesma imagem de novo devolve o aviso já dado, sem ler outra vez. */
@@ -77,7 +88,7 @@ async function claim(imageHash: string, deviceId: string, now: Date): Promise<{ 
   if (!running && old.status !== "FAILED") return { notice: old.notice ?? NOTICE.failed }
   const { count } = await prisma.shortcutRead.updateMany({
     where: { id: old.id, status: old.status, createdAt: old.createdAt },
-    data: { status: "READING", createdAt: now, deviceId, notice: null },
+    data: { status: "READING", createdAt: now, deviceId, notice: null, note: null },
   })
   return count === 1 ? { row: old } : { notice: NOTICE.reading }
 }
@@ -91,7 +102,31 @@ async function closeHeld(key: string | null, except: number): Promise<void> {
   await prisma.shortcutRead.updateMany({ where: { contactKey: key, status: "HELD", id: { not: except } }, data: { status: "CLOSED" } })
 }
 
-async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
+/** "Não achei pedido" e, logo depois, um print que deu certo: o recado antigo do contato não ajuda mais. */
+async function clearNothing(key: string | null, except: number, now: Date): Promise<void> {
+  if (!key) return
+  await prisma.shortcutRead.updateMany({
+    where: { contactKey: key, id: { not: except }, note: NOTE.nothing, createdAt: { gte: new Date(now.getTime() - MERGE_MS) } },
+    data: { note: null },
+  })
+}
+
+/**
+ * Dois prints seguidos do mesmo celular são lidos ao mesmo tempo, e o segundo pode acabar antes. Ele
+ * espera o primeiro para saber se há um pedido pela metade para juntar.
+ */
+async function waitForEarlier(row: Row, deviceId: string, now: Date): Promise<void> {
+  for (let attempt = 0; attempt < EARLIER_TRIES; attempt++) {
+    const earlier = await prisma.shortcutRead.findFirst({
+      where: { deviceId, id: { lt: row.id }, status: "READING", createdAt: { gte: new Date(now.getTime() - STALE_MS) } },
+      select: { id: true },
+    })
+    if (!earlier) return
+    await sleep(WAIT_MS)
+  }
+}
+
+async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): Promise<string> {
   const started = Date.now()
   const apiKey = process.env.GEMINI_API_KEY ?? ""
   if (!apiKey) throw new VoiceUpstreamError("failed", "falta a chave do Gemini")
@@ -112,6 +147,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   // Só o nome não diz que é a mesma pessoa: a leitura junta pode somar o pedido de outra.
   let mixed = false
   if (contact.key) {
+    await waitForEarlier(row, deviceId, now)
     const held = await prisma.shortcutRead.findFirst({
       where: { contactKey: contact.key, status: "HELD", id: { not: row.id }, createdAt: { gte: new Date(now.getTime() - MERGE_MS) }, text: { not: null } },
       orderBy: { createdAt: "desc" },
@@ -137,7 +173,11 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
 
   let decision = decideSnap(snap, catalog)
   if (mixed && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["confira se é um pedido só"] }
-  if (decision.kind === "nothing") return done("CLOSED", NOTICE.nothing)
+  if (decision.kind === "nothing") {
+    await done("CLOSED", NOTICE.nothing, { contactKey: contact.key, contactTitle: contact.title, note: NOTE.nothing })
+    await clearNothing(contact.key, row.id, now)
+    return NOTICE.nothing
+  }
 
   const draft: SnapDraft = {
     order: decision.order,
@@ -156,6 +196,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
     await done("HELD", notice, { ...kept, missing })
     // Na dúvida de serem duas pessoas, o anterior continua na faixa: fechar perderia o pedido dele.
     if (!mixed) await closeHeld(contact.key, row.id)
+    await clearNothing(contact.key, row.id, now)
     return notice
   }
 
@@ -169,7 +210,7 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
   const warnings = decision.warnings
   const warned = (text: string) => [text, ...warnings.map((w) => WARNINGS[w])].join(" ")
   const repeated = (found: { number: number; orderId: number }) =>
-    done("CLOSED", warned(`Esse já entrou: nº ${found.number}.`), { ...kept, orderId: found.orderId })
+    done("CLOSED", warned(`Esse já entrou: nº ${found.number}.`), { ...kept, orderId: found.orderId, note: NOTE.repeated(found.number) })
   if (turn.kind === "same") return repeated(turn)
   if (turn.kind === "other") return hold(warned(`${contact.who ?? "Esse endereço"} já tem o nº ${turn.number}. Mude no painel.`), [`já tem o nº ${turn.number}`])
   if (turn.kind === "maybe") {
@@ -201,8 +242,10 @@ async function read(row: Row, image: VoiceMedia, now: Date): Promise<string> {
     catalog,
   )
   try {
-    await done("LAUNCHED", notice, { ...kept, orderId: order.id })
+    // O pedido aparece na Fila, mas não o aviso de Pix ou troco: esse vai na faixa.
+    await done("LAUNCHED", notice, { ...kept, orderId: order.id, note: warnings.length > 0 ? NOTE.launched(order.number) : null })
     await closeHeld(contact.key, row.id)
+    await clearNothing(contact.key, row.id, now)
     if (created) await settleConversations(created, now)
   } catch (e) {
     console.error("shortcut-snap", { id: row.id, ...errorInfo(e) })

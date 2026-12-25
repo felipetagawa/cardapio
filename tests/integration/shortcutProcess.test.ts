@@ -3,9 +3,10 @@ import { loadCatalog } from "@/lib/catalog"
 import { applyOrderAction, createOrder, deleteOrder, listQueue, setStoreOpen } from "@/lib/orders/service"
 import prisma from "@/lib/prisma"
 import { getHeldInput, launchHeld, listHeld } from "@/lib/shortcut/panel"
-import { processSnap } from "@/lib/shortcut/process"
+import { receiveSnap } from "@/lib/shortcut/process"
 import { VoiceUpstreamError } from "@/lib/voice/gemini"
 import type { Reading } from "../fixtures/whatsappChats"
+import { processSnap } from "../fixtures/snap"
 import { toRaw } from "../fixtures/whatsappRun"
 import { resetDevices, resetOrders, resetPrinting } from "./db"
 
@@ -59,6 +60,46 @@ beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation((...args) => void logs.push(args))
   vi.stubEnv("GEMINI_API_KEY", "teste")
   reads(raw(full))
+})
+
+test("responde que recebeu antes de a IA terminar, com o print já gravado", async () => {
+  let release!: () => void
+  understandSnap.mockReset()
+  understandSnap.mockImplementation(() => new Promise((resolve) => (release = () => resolve({ raw: raw(full), usage }))))
+  const { notice, reading } = await receiveSnap(image(), "aparelho-1", NOW)
+  expect(notice).toBe("Recebi. Veja na Fila.")
+  expect(await statuses()).toEqual(["READING"])
+  await vi.waitFor(() => expect(understandSnap).toHaveBeenCalled())
+  release()
+  await reading
+  expect(await statuses()).toEqual(["LAUNCHED"])
+})
+
+test("se o print não puder ser gravado, não diz que recebeu", async () => {
+  // O banco recusa a linha sem aparelho.
+  expect(await receiveSnap(image(), null as never, NOW)).toEqual({ notice: "Não deu certo. Lance pelo painel.", reading: null })
+  expect(await rows()).toEqual([])
+})
+
+test("dois prints seguidos do mesmo contato: o segundo espera o primeiro, mesmo lido antes", async () => {
+  const firstImage = image()
+  let release!: () => void
+  understandSnap.mockReset()
+  understandSnap.mockImplementation((img: { data: Buffer }, previous: string | null) => {
+    if (img.data.equals(firstImage.data)) return new Promise((resolve) => (release = () => resolve({ raw: raw(noNumber, "Maria", "cliente: 2 pizza"), usage })))
+    return Promise.resolve({ raw: previous ? raw(full, "Maria", "tudo junto") : raw({ paymentMethod: "PIX" }, "Maria", "cliente: 115"), usage })
+  })
+  const first = await receiveSnap(firstImage, "aparelho-1", NOW)
+  const second = await receiveSnap(image(), "aparelho-1", at(0.05))
+  // A leitura do segundo já acabou, e ele não pode decidir sozinho.
+  await vi.waitFor(() => expect(understandSnap).toHaveBeenCalledTimes(2))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(await statuses()).toEqual(["READING", "READING"])
+  release()
+  expect(await first.reading).toBe("Maria: falta o número da casa. Não imprimi.")
+  expect(await second.reading).toMatch(/^Nº 1 · Maria: 2 Pizza/)
+  expect(understandSnap.mock.calls.map((c) => c[1])).toEqual([null, null, "cliente: 2 pizza"])
+  expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])
 })
 
 test("pedido completo: entra na fila, cria o cupom e avisa", async () => {
@@ -153,10 +194,10 @@ async function launchedByHand() {
   return launchHeld(held.id, (await getHeldInput(held.id)).input!, NOW)
 }
 
-test("desligado: o mesmo pedido depois de lançado à mão não volta para a faixa", async () => {
+test("desligado: o mesmo pedido depois de lançado à mão não volta para conferir", async () => {
   await launchedByHand()
   expect(await snap(image(), at(1))).toBe("Esse já entrou: nº 1.")
-  expect(await listHeld(at(2))).toEqual([])
+  expect(await listHeld(at(2))).toMatchObject([{ note: "esse já entrou, é o nº 1" }])
   expect(await orders()).toHaveLength(1)
 })
 
@@ -217,7 +258,7 @@ test("segurar de novo fecha o segurado anterior do contato", async () => {
   expect(await statuses()).toEqual(["CLOSED", "HELD"])
 })
 
-test("não é conversa: nada entra, nem na faixa", async () => {
+test("não é conversa: nenhum pedido entra", async () => {
   reads(raw({}, "", ""))
   expect(await snap()).toBe("Não achei pedido nesse print.")
   expect(await statuses()).toEqual(["CLOSED"])

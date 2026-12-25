@@ -8,15 +8,16 @@ import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
 import { OTHER_WAYS } from "./settle"
 
-// A faixa da Fila: os prints que não viraram pedido, e os botões dela. Um aviso que ninguém viu no
-// iPhone não pode virar pedido perdido.
+// A faixa da Fila: os prints que não viraram pedido, e os botões dela. O iPhone só diz que recebeu,
+// então o que não aparecer aqui nem na Fila é pedido perdido.
 
 const LIST_HOURS = 12
 const KEEP_DAYS = 7
 /** Parado há mais que isto sendo lido ou lançado: a função morreu, o print não foi lido. */
 const STALE_MS = 60_000
 
-export type HeldPrint = { id: number; who: string | null; missing: string[]; warnings: string[]; failed: boolean; at: string }
+/** `note`: um recado, sem nada para abrir ("não achei pedido", "esse já entrou, é o nº 12"). */
+export type HeldPrint = { id: number; who: string | null; missing: string[]; warnings: string[]; note: string | null; failed: boolean; at: string }
 
 const sourceRef = (imageHash: string) => `print:${imageHash}`
 const warningTexts = (draft: SnapDraft | null) => (draft?.warnings ?? []).map((w) => WARNINGS[w])
@@ -26,10 +27,10 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
   const rows = await prisma.shortcutRead.findMany({
     where: {
       createdAt: { gte: new Date(now.getTime() - LIST_HOURS * 60 * 60_000) },
-      OR: [{ status: { in: ["HELD", "FAILED"] } }, { status: { in: ["READING", "LAUNCHING"] }, createdAt: { lt: new Date(now.getTime() - STALE_MS) } }],
+      OR: [{ status: { in: ["HELD", "FAILED"] } }, { note: { not: null } }, { status: { in: ["READING", "LAUNCHING"] }, createdAt: { lt: new Date(now.getTime() - STALE_MS) } }],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, status: true, imageHash: true, contactTitle: true, missing: true, draft: true, createdAt: true },
+    select: { id: true, status: true, imageHash: true, contactTitle: true, missing: true, draft: true, note: true, createdAt: true },
   })
   // LAUNCHING parado cujo pedido entrou: não há nada para fazer.
   const launching = rows.filter((r) => r.status === "LAUNCHING").map((r) => sourceRef(r.imageHash))
@@ -42,12 +43,14 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
     .filter((r) => !entered.has(sourceRef(r.imageHash)))
     .map((r) => {
       const held = r.status === "HELD"
+      const read = held || r.note !== null
       return {
         id: r.id,
-        who: held ? r.contactTitle : null,
+        who: read ? r.contactTitle : null,
         missing: held ? r.missing : [],
-        warnings: held ? warningTexts(r.draft as SnapDraft | null) : [],
-        failed: !held,
+        warnings: read ? warningTexts(r.draft as SnapDraft | null) : [],
+        note: r.note,
+        failed: !read,
         at: r.createdAt.toISOString(),
       }
     })
@@ -93,6 +96,8 @@ export async function launchHeld(id: number, order: OrderInput, now: Date): Prom
 }
 
 export async function discardHeld(id: number): Promise<void> {
+  // Só o recado sai: o print de um pedido lançado continua LAUNCHED, para o mesmo pedido não repetir.
+  await prisma.shortcutRead.updateMany({ where: { id, note: { not: null } }, data: { note: null } })
   await prisma.shortcutRead.updateMany({ where: { id, status: { in: ["HELD", "FAILED", "READING", "LAUNCHING"] } }, data: { status: "CLOSED" } })
 }
 

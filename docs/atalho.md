@@ -1,6 +1,6 @@
 # Atalho do iPhone: do print ao pedido
 
-Com a conversa do WhatsApp aberta, dois toques atrás do iPhone tiram o print e mandam para o sistema. A IA lê, e o pedido completo entra na Fila e imprime. Com alguma dúvida, nada é impresso: o iPhone avisa e o print fica numa faixa amarela na Fila.
+Com a conversa do WhatsApp aberta, dois toques atrás do iPhone tiram o print e mandam para o sistema. O iPhone responde na hora `Recebi. Veja na Fila.`, e a IA lê o print em seguida, em uns 3 segundos. O pedido completo entra na Fila e imprime. Com alguma dúvida, nada é impresso: o print fica numa faixa amarela na Fila, dizendo o que falta.
 
 O número da loja continua como está. Nada é ligado à Meta.
 
@@ -49,9 +49,10 @@ Se na primeira vez o iPhone perguntar se o atalho pode se conectar ao site, toqu
 
 1. Abra a conversa e role até o pedido inteiro aparecer.
 2. Toque duas vezes atrás do iPhone.
-3. Espere o aviso.
+3. O iPhone mostra `Recebi. Veja na Fila.`. Já pode seguir para a próxima conversa.
+4. Olhe a Fila: o pedido entrou, ou a faixa amarela diz o que aconteceu.
 
-Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro print. Os prints do mesmo contato dos últimos 15 minutos são lidos juntos.
+Se faltou alguma coisa, pergunte ao cliente e, quando ele responder, faça outro print. Os prints do mesmo contato dos últimos 15 minutos são lidos juntos, mesmo que você mande um logo depois do outro.
 
 ### Áudio, foto e pedido comprido
 
@@ -61,29 +62,14 @@ O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido 
 - Se preferir lançar à mão pela faixa, não faça outro print depois. Se a faixa mostrar o mesmo áudio de novo, **Descarte**, para não sair em dobro.
 - Se o começo do pedido ficou acima da tela, suba até ele e faça outro print. Os dois são lidos juntos.
 
-## O que cada aviso quer dizer
+## O que o iPhone mostra
 
 | Aviso | O que fazer |
 |---|---|
-| `Nº 12 · Maria: ... Imprimindo.` | Nada. Confira o resumo de relance. |
-| `... Impressora desligada: sai quando ela voltar.` | O pedido está na Fila. Ligue a impressora. |
-| `... Loja fechada no painel: o cupom pode demorar.` | Ligue a **Loja aberta** na Fila. |
-| `... Não imprime sozinho: imprima pelo painel.` | Toque em **Imprimir** no pedido. |
-| `... Diz que pagou: confira o Pix.` | Olhe o banco. O pedido **nunca** entra como pago. |
-| `... Confira o troco.` | O valor do troco é menor que o total. |
-| `Maria: falta o número da casa. Não imprimi.` | Pergunte ao cliente e faça outro print, ou abra pela faixa na Fila. |
-| `... Confira na Fila.` | Abra o print na faixa e lance. |
-| `Maria: mandou áudio: ouça antes. Não imprimi.` | Ouça, mande `Fechado: ...` e faça outro print. |
-| `Maria: mandou foto: veja antes. Não imprimi.` | Veja a foto, mande `Fechado: ...` e faça outro print. |
-| `Maria: o começo do pedido não aparece: suba a tela e faça outro print. Não imprimi.` | Suba até o começo do pedido e faça outro print. |
-| `Maria: parece uma reclamação. Não imprimi.` | Fale com o cliente. Se for para fazer de novo, abra pela faixa. |
-| `Maria: confira se é um pedido só. Não imprimi.` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
-| `Esse já entrou: nº 12.` | Nada. O pedido não foi repetido. Se vier junto `Diz que pagou`, olhe o banco. |
-| `Maria já tem o nº 12. Mude no painel.` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra pela faixa. |
-| `Não achei pedido nesse print.` | Confira se a conversa certa estava aberta e se o pedido é de hoje. |
-| `Já estou lendo esse print.` | Espere o aviso. |
+| `Recebi. Veja na Fila.` | O print chegou. O resultado aparece na Fila. |
+| `Já estou lendo esse print.` | Nada. Olhe a Fila. |
 | `Muitos prints agora. ...` | Passou de 30 em 10 minutos. Espere um pouco. |
-| `Não deu certo. Lance pelo painel.` | Lance o pedido pelo painel. |
+| `Não deu certo. Lance pelo painel.` | O print não chegou. Lance o pedido pelo painel. |
 
 Se **todo** print dá `Não deu certo`, confira a tabela do passo 2. Se estiver tudo igual, crie outra chave e troque no atalho.
 
@@ -91,11 +77,27 @@ Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido po
 
 ## A faixa na Fila
 
+Tudo o que não virou pedido aparece aqui, por até 12 horas.
+
 - **Abrir** mostra a tela de pedido já preenchida, com o que falta escrito em cima. Salvar lança o pedido.
 - **Descartar** tira o print da faixa.
-- `Diz que pagou: confira o Pix` e `Confira o troco` aparecem também na faixa e no topo da tela.
-- `Print das 19:42 não foi lido. Veja se o pedido já entrou.`: um segundo toque pode ter dado certo. Olhe a Fila antes de lançar à mão.
-- A faixa guarda os prints das últimas 12 horas.
+- **OK, vi** tira um recado, que não tem nada para abrir.
+
+| Na faixa | O que fazer |
+|---|---|
+| `Maria: confira e lance` | **Imprimir direto** está desligado. Abra, confira e salve. |
+| `Maria: falta o número da casa` | Pergunte ao cliente e faça outro print, ou abra e complete. |
+| `Maria: mandou áudio: ouça antes` | Ouça, mande `Fechado: ...` e faça outro print. |
+| `Maria: mandou foto: veja antes` | Veja a foto, mande `Fechado: ...` e faça outro print. |
+| `Maria: o começo do pedido não aparece: suba a tela e faça outro print` | Suba até o começo do pedido e faça outro print. |
+| `Maria: parece uma reclamação` | Fale com o cliente. Se for para fazer de novo, abra. |
+| `Maria: confira se é um pedido só` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
+| `Maria: já tem o nº 12` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra. |
+| `Maria: esse já entrou, é o nº 12` | Nada. O pedido não foi repetido. |
+| `Maria: não achei pedido` | Confira se a conversa certa estava aberta e se o pedido é de hoje. Se fizer outro print que dê certo, o recado some sozinho. |
+| `Print das 19:42 não foi lido. Veja se o pedido já entrou.` | Um segundo toque pode ter dado certo. Olhe a Fila antes de lançar à mão. |
+| `... Diz que pagou: confira o Pix.` | Olhe o banco. O pedido **nunca** entra como pago. |
+| `... Confira o troco.` | O valor do troco é menor que o total. |
 
 ## Desligar
 

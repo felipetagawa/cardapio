@@ -9,6 +9,7 @@ import type { SnapWarning } from "./decide"
 export type PrinterMood = "ok" | "offline" | "closed" | "manual"
 
 export const NOTICE = {
+  received: "Recebi. Veja na Fila.",
   nothing: "Não achei pedido nesse print.",
   failed: "Não deu certo. Lance pelo painel.",
   reading: "Já estou lendo esse print.",
@@ -20,6 +21,13 @@ const MOODS: Record<PrinterMood, string> = {
   offline: "Impressora desligada: sai quando ela voltar.",
   closed: "Loja fechada no painel: o cupom pode demorar.",
   manual: "Não imprime sozinho: imprima pelo painel.",
+}
+
+/** Recados da faixa da Fila: o iPhone já respondeu antes da leitura, então o resultado aparece lá. */
+export const NOTE = {
+  nothing: "não achei pedido",
+  repeated: (number: number) => `esse já entrou, é o nº ${number}`,
+  launched: (number: number) => `entrou com o nº ${number}`,
 }
 
 export const WARNINGS: Record<SnapWarning, string> = { paid: "Diz que pagou: confira o Pix.", change: "Confira o troco." }

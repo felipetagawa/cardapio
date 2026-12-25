@@ -180,6 +180,7 @@ describe("textos do aviso", () => {
       "Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Diz que pagou: confira o Pix. Confira o troco. Confira na Fila.",
     )
     expect(NOTICE).toEqual({
+      received: "Recebi. Veja na Fila.",
       nothing: "Não achei pedido nesse print.",
       failed: "Não deu certo. Lance pelo painel.",
       reading: "Já estou lendo esse print.",
