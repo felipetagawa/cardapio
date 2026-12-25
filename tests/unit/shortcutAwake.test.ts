@@ -44,3 +44,8 @@ test("toque que falha não derruba a consulta do painel", async () => {
   fetch.mockRejectedValue(new Error("sem rede"))
   await expect(keepShortcutAwake(SITE, now)).resolves.toBeUndefined()
 })
+
+// Medido no site em 25/12/2026: com 2 minutos parada a rota ainda estava acordada, com 3 não mais.
+test("o intervalo tem folga sobre o tempo que a rota aguenta parada", () => {
+  expect(AWAKE_EVERY_MS).toBeLessThan(2 * 60_000)
+})

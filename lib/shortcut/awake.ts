@@ -3,8 +3,8 @@
 // servidor sem parar (o painel aberto e a placa da impressora) dá um toque nela de vez em quando.
 // Com os dois desligados ninguém toca, e o servidor e o banco dormem como antes.
 
-/** Bem menos que o tempo que a rota leva para dormir: com 15 minutos parada ela já tinha dormido. */
-export const AWAKE_EVERY_MS = 3 * 60_000
+/** Medido no site: com 2 minutos parada a rota ainda estava acordada, com 3 não mais. */
+export const AWAKE_EVERY_MS = 60_000
 const TIMEOUT_MS = 10_000
 
 let lastTouch = 0

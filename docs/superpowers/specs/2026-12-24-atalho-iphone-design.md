@@ -12,7 +12,7 @@ resultado, vale isto:
   Pix e troco de um pedido lançado viraram recados na faixa (coluna `note`), porque ninguém mais os vê no iPhone.
 - Dois prints seguidos do mesmo celular: o segundo espera a leitura do primeiro antes de decidir, para juntar.
 - A rota parada levava de 1,5 a 2 s para acordar. O painel aberto e a placa da impressora dão um toque nela a
-  cada 3 minutos (`lib/shortcut/awake.ts`).
+  cada minuto (`lib/shortcut/awake.ts`). Medido no site: com 2 minutos parada ela ainda responde na hora, com 3 não.
 - O atalho é ligado pelo botão flutuante (AssistiveTouch), porque os dois toques atrás às vezes não pegam.
 
 ## Resumo
