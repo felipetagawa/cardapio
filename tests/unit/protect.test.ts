@@ -14,6 +14,8 @@ test.each([
   ["/api/station/pair", "POST", null],
   // O atalho do iPhone também não: a rota confere a chave do aparelho.
   ["/api/atalho/print", "POST", null],
+  // O toque que mantém a rota acordada.
+  ["/api/atalho/print", "GET", null],
   ["/", "GET", null],
   // Diagnóstico da voz confere o próprio token; a rota de voz do painel continua protegida.
   ["/api/admin/voice-order/diag", "POST", null],

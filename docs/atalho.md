@@ -1,6 +1,6 @@
 # Atalho do iPhone: do print ao pedido
 
-Com a conversa do WhatsApp aberta, dois toques atrás do iPhone tiram o print e mandam para o sistema. O iPhone responde na hora `Recebi. Veja na Fila.`, e a IA lê o print em seguida, em uns 3 segundos. O pedido completo entra na Fila e imprime. Com alguma dúvida, nada é impresso: o print fica numa faixa amarela na Fila, dizendo o que falta.
+Com a conversa do WhatsApp aberta, um toque no botão flutuante do iPhone tira o print e manda para o sistema. O iPhone responde na hora `Recebi. Veja na Fila.`, e a IA lê o print em seguida, em uns 3 segundos. O pedido completo entra na Fila e imprime. Com alguma dúvida, nada é impresso: o print fica numa faixa amarela na Fila, dizendo o que falta.
 
 O número da loja continua como está. Nada é ligado à Meta.
 
@@ -18,12 +18,14 @@ A chave só aparece nessa hora. Se perder, toque em **Criar outra chave** e troq
 
 ## 2. Montar o atalho
 
-No app **Atalhos**, toque em **+** e coloque estas quatro ações, nesta ordem:
+No app **Atalhos**, toque em **+** e coloque estas seis ações, nesta ordem:
 
 1. **Capturar Tela**
-2. **Converter Imagem**, para **JPEG**
-3. **Obter Conteúdo do URL**
-4. **Mostrar Notificação**, com o resultado da ação 3
+2. **Redimensionar Imagem**: a **Captura de Tela**, com largura **640** e altura automática. A imagem menor chega mais rápido e a IA lê igual.
+3. **Converter Imagem**: a **Imagem Redimensionada**, para **JPEG**
+4. **Vibrar Dispositivo**: quando vibrar, o print já foi tirado
+5. **Obter Conteúdo do URL**
+6. **Mostrar Notificação**, com o resultado da ação 5
 
 Na ação **Obter Conteúdo do URL**, toque na setinha ao lado do endereço para abrir os campos:
 
@@ -39,16 +41,19 @@ Cole `Authorization` em vez de digitar: uma letra errada já dá `Não deu certo
 
 Dê o nome **Pedido** ao atalho.
 
-## 3. Ligar nos dois toques
+## 3. Ligar no botão flutuante
 
-**Ajustes → Acessibilidade → Toque → Tocar Atrás → Toque Duplo** → escolha **Pedido**.
+1. **Ajustes → Acessibilidade → Toque → AssistiveTouch** e ligue. Aparece um botão redondo na tela, que dá para arrastar para o canto.
+2. Na mesma tela, em **Ações Personalizadas**, toque na opção de **um toque** e escolha **Pedido**.
+
+Os dois toques atrás do iPhone (**Tocar Atrás**) também servem, mas às vezes o iPhone não percebe.
 
 Se na primeira vez o iPhone perguntar se o atalho pode se conectar ao site, toque em **Permitir Sempre**.
 
 ## 4. Usar
 
 1. Abra a conversa e role até o pedido inteiro aparecer.
-2. Toque duas vezes atrás do iPhone.
+2. Toque no botão flutuante. A tela pisca: o print foi tirado.
 3. O iPhone mostra `Recebi. Veja na Fila.`. Já pode seguir para a próxima conversa.
 4. Olhe a Fila: o pedido entrou, ou a faixa amarela diz o que aconteceu.
 

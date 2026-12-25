@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { maxDuration, POST } from "@/app/api/atalho/print/route"
+import { GET, maxDuration, POST } from "@/app/api/atalho/print/route"
 import { revokeDevice } from "@/lib/auth/devices"
 import prisma from "@/lib/prisma"
 import { createShortcutKey, revokeShortcutKey } from "@/lib/shortcut/keys"
@@ -135,4 +135,12 @@ test("a 31ª em 10 minutos espera", async () => {
 test("erro inesperado ainda responde em texto", async () => {
   receiveSnap.mockRejectedValue(new Error("caiu"))
   expect(await answer(request([jpg()]))).toBe(NOTICE.failed)
+})
+
+test("o toque que mantém a rota acordada: abre o banco, sem chave e sem mexer em nada", async () => {
+  const query = vi.spyOn(prisma, "$queryRaw")
+  const res = await GET()
+  expect([res.status, await res.text(), res.headers.get("cache-control")]).toEqual([204, "", "no-store"])
+  expect(query).toHaveBeenCalledTimes(1)
+  expect(receiveSnap).not.toHaveBeenCalled()
 })

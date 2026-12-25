@@ -3,6 +3,7 @@ import { getStoreOpen, listQueue } from "@/lib/orders/service"
 import { getPrinterStatus } from "@/lib/printing/admin"
 import { toErrorResponse } from "@/lib/http"
 import { rejectWithoutSession } from "@/lib/auth/requireSession"
+import { keepShortcutAwake } from "@/lib/shortcut/awake"
 import { listHeld, purgeOldReads } from "@/lib/shortcut/panel"
 import { catchUp, inBackground } from "@/lib/whatsapp/background"
 import { countWaiting } from "@/lib/whatsapp/panel"
@@ -14,7 +15,7 @@ export const maxDuration = 60
 const PURGE_EVERY_MS = 24 * 60 * 60_000
 let lastPurge = 0
 
-export async function GET(_req: Request) {
+export async function GET(req: Request) {
   const denied = await rejectWithoutSession()
   if (denied) return denied
   try {
@@ -38,6 +39,7 @@ export async function GET(_req: Request) {
       return []
     })
     inBackground(catchUp())
+    inBackground(keepShortcutAwake(new URL(req.url).origin))
     if (now.getTime() - lastPurge > PURGE_EVERY_MS) {
       lastPurge = now.getTime()
       inBackground(purgeOldReads(now))

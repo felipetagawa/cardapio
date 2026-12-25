@@ -1,3 +1,4 @@
+import prisma from "@/lib/prisma"
 import { authenticateShortcut } from "@/lib/shortcut/keys"
 import { NOTICE } from "@/lib/shortcut/notice"
 import { receiveSnap } from "@/lib/shortcut/process"
@@ -49,6 +50,12 @@ async function readImage(req: Request): Promise<VoiceMedia | null> {
   if (data.length > MAX_PRINT_BYTES) return refuse("grande demais", data.length)
   const mimeType = sniff(data)
   return mimeType ? { data, mimeType } : refuse("não é imagem", data.length)
+}
+
+/** O toque de `keepShortcutAwake`: carrega a rota e abre a conexão com o banco, que é o que demora. */
+export async function GET() {
+  await prisma.$queryRaw`SELECT 1`.catch((e: unknown) => console.error("shortcut-route", errorInfo(e)))
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
 }
 
 export async function POST(req: Request) {
