@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { businessDay, businessDayRange, capDayRange } from "@/lib/domain/businessDay"
+import { businessDay, businessDayRange, capDayRange, weekendRange } from "@/lib/domain/businessDay"
 
 test.each([
   ["2026-10-27T23:50:00-03:00", "2026-10-27"],
@@ -28,6 +28,16 @@ test.each([
   ["2026-10-31", "2026-10-30"],
 ])("data inválida ou invertida dá null: %s %s", (a, b) => {
   expect(businessDayRange(a, b)).toBeNull()
+})
+
+test.each([
+  ["2026-12-24", "quinta"],
+  ["2026-12-26", "sábado"],
+  ["2026-12-27", "domingo"],
+  ["2026-12-28", "segunda: o que acabou de passar"],
+  ["2026-12-30", "quarta"],
+])("fim de semana de quinta a domingo, visto em %s (%s)", (day) => {
+  expect(weekendRange(day)).toEqual({ first: "2026-12-24", last: "2026-12-27" })
 })
 
 describe("capDayRange", () => {

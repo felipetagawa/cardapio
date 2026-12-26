@@ -77,17 +77,28 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
   }
 }
 
-// Histórico de um período, de todas as etapas, do mais novo para o mais antigo.
-// O total soma só o que foi de fato vendido (entregue ou retirado). `to` fica de fora.
-export async function listHistory(range: { from: Date; to: Date }): Promise<{ orders: QueueOrder[]; total: number; count: number }> {
+export type DayTotal = { day: string; count: number; total: number }
+
+// Histórico de um período, de todas as etapas, do mais novo para o mais antigo. `to` fica de fora.
+// O total soma tudo menos cancelado e rascunho: na correria ninguém marca "Entregue".
+export async function listHistory(range: { from: Date; to: Date }): Promise<{ orders: QueueOrder[]; days: DayTotal[]; total: number; count: number }> {
   const rows = await prisma.order.findMany({
     where: { createdAt: { gte: range.from, lt: range.to } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: orderInclude,
   })
   const orders = rows.map(toQueueOrder)
-  const cents = orders
-    .filter((o) => o.stage === "DELIVERED" || o.stage === "PICKED_UP")
-    .reduce((sum, o) => sum + Math.round(o.total * 100), 0)
-  return { orders, total: cents / 100, count: orders.length }
+  const cents = new Map<string, { count: number; cents: number }>()
+  for (const o of orders) {
+    if (o.stage === "CANCELED" || o.stage === "DRAFT") continue
+    const day = cents.get(o.businessDay) ?? { count: 0, cents: 0 }
+    cents.set(o.businessDay, { count: day.count + 1, cents: day.cents + Math.round(o.total * 100) })
+  }
+  const days = Array.from(cents, ([day, d]) => ({ day, count: d.count, total: d.cents / 100 })).sort((a, b) => a.day.localeCompare(b.day))
+  return {
+    orders,
+    days,
+    total: days.reduce((sum, d) => sum + Math.round(d.total * 100), 0) / 100,
+    count: days.reduce((sum, d) => sum + d.count, 0),
+  }
 }

@@ -40,3 +40,11 @@ export function capDayRange(first: string, last: string, maxDays: number): { fir
   const start = new Date(utcDay(last) - (maxDays - 1) * DAY_MS).toISOString().slice(0, 10)
   return { first: start, last, cut: true }
 }
+
+/** O fim de semana da loja (quinta a domingo): o que está correndo ou, de segunda a quarta, o que passou. */
+export function weekendRange(today: string): { first: string; last: string } {
+  const THURSDAY = 4
+  const since = (new Date(utcDay(today)).getUTCDay() - THURSDAY + 7) % 7
+  const day = (offset: number) => new Date(utcDay(today) + offset * DAY_MS).toISOString().slice(0, 10)
+  return { first: day(-since), last: day(3 - since) }
+}

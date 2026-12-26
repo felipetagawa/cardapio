@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { ChevronRight } from "lucide-react"
 import { TIME_ZONE } from "@/lib/config"
-import { businessDay, businessDayRange, capDayRange } from "@/lib/domain/businessDay"
+import { businessDay, businessDayRange, capDayRange, weekendRange } from "@/lib/domain/businessDay"
 import { formatBRL } from "@/lib/domain/format"
 import type { Stage } from "@/lib/domain/stage"
 import { listHistory } from "@/lib/orders/queue"
@@ -44,6 +44,8 @@ function dayLabel(day: string) {
   return dayFmt.format(new Date(`${day}T12:00:00Z`))
 }
 
+const weekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "UTC" })
+
 type Search = { from?: string; to?: string }
 
 export default async function HistoryPage({ searchParams }: { searchParams: Search }) {
@@ -56,7 +58,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
   const from = capped.first
   const to = capped.last
   const range = businessDayRange(from, to)!
-  const { orders, total, count } = await listHistory(range)
+  const { orders, days, total, count } = await listHistory(range)
   const multiDay = from !== to
 
   return (
@@ -75,7 +77,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
         )}
         <Suspense fallback={null}>
           {/* key: voltar ou avançar no navegador troca o período, e os campos acompanham. */}
-          <DateFilter key={`${from}-${to}`} from={from} to={to} today={today} />
+          <DateFilter key={`${from}-${to}`} from={from} to={to} today={today} weekend={weekendRange(today)} />
         </Suspense>
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1 rounded-2xl border border-stone-800 bg-stone-900 p-3.5">
@@ -87,7 +89,20 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
             <span className="text-[26px] font-extrabold leading-none tabular-nums">{count}</span>
           </div>
         </div>
-        <p className="text-[13px] text-stone-400">O total soma só pedidos entregues e retirados.</p>
+        {multiDay && days.length > 0 && (
+          <ul className="flex flex-col divide-y divide-stone-800 rounded-2xl border border-stone-800 bg-stone-900">
+            {days.map((d) => (
+              <li key={d.day}>
+                <Link href={`/admin/historico?from=${d.day}&to=${d.day}`} className="flex min-h-[52px] items-center gap-3 px-3.5 text-[17px]">
+                  <span className="font-bold">{weekdayFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
+                  <span className="text-[15px] text-stone-400">{d.count === 1 ? "1 pedido" : `${d.count} pedidos`}</span>
+                  <span className="ml-auto font-extrabold tabular-nums">{formatBRL(d.total)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[13px] text-stone-400">Soma os pedidos que entraram no app, menos cancelados e rascunhos.</p>
       </header>
 
       <main className="flex flex-col gap-2 px-4 pb-6 pt-4">
