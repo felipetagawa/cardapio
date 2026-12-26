@@ -18,8 +18,8 @@ const base: ReceiptOrder = {
   deliveryFee: 5,
   total: 42,
   items: [
-    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"], extraPrices: [4], removals: ["Tomate"], lineTotal: 26 },
-    { name: "Calabresa", quantity: 1, extras: [], extraPrices: [], lineTotal: 11 },
+    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"], extraPrices: [4], removals: ["Tomate"], fryable: true, lineTotal: 26 },
+    { name: "Calabresa", quantity: 1, extras: [], extraPrices: [], fryable: true, lineTotal: 11 },
   ],
 }
 
@@ -74,7 +74,7 @@ describe("buildReceipt", () => {
   })
 
   test("nome comprido quebra sem empurrar o preço, e acréscimo repetido soma", () => {
-    const item = { name: "Carne desfiada c/ Mussarela", quantity: 3, extras: ["Bacon", "Ovo", "Bacon"], extraPrices: [5, 4, 5], lineTotal: 99 }
+    const item = { name: "Carne desfiada c/ Mussarela", quantity: 3, extras: ["Bacon", "Ovo", "Bacon"], extraPrices: [5, 4, 5], fryable: true, lineTotal: 99 }
     const t = texts(buildReceipt({ ...base, items: [item] }, "NEW"))
     const at = t.indexOf(EQ) + 1
     expect(t.slice(at, at + 4)).toEqual([
@@ -83,6 +83,17 @@ describe("buildReceipt", () => {
       "   + 2x Bacon              30,00",
       "   + Ovo                   12,00",
     ])
+  })
+
+  test("bebida sai por último, num bloco preto, para não ficar para trás na entrega", () => {
+    const coke = { name: "Coca-Cola 2 L", quantity: 2, extras: [], extraPrices: [], fryable: false, lineTotal: 32 }
+    const lines = buildReceipt({ ...base, items: [coke, ...base.items] }, "NEW")
+    const t = texts(lines)
+    const at = t.indexOf("1x Calabresa               11,00") + 1
+    expect(t.slice(at, at + 3)).toEqual(["PEGAR BEBIDA", "2x Coca-Cola 2 L           32,00", EQ])
+    expect(find(lines, "PEGAR BEBIDA")).toMatchObject({ size: "big", invert: true })
+    expect(find(lines, "2x Coca-Cola 2 L           32,00")).toMatchObject({ size: "tall", bold: true, invert: true })
+    expect(texts(buildReceipt(base, "NEW"))).not.toContain("PEGAR BEBIDA")
   })
 
   test("tamanhos e inverso do que se lê de longe", () => {

@@ -26,7 +26,7 @@ export type ReceiptOrder = Pick<
   | "subtotal"
   | "deliveryFee"
   | "total"
-> & { items: (Pick<QueueOrder["items"][number], "name" | "quantity" | "extras" | "extraPrices" | "lineTotal"> & { removals?: string[] })[] }
+> & { items: (Pick<QueueOrder["items"][number], "name" | "quantity" | "extras" | "extraPrices" | "fryable" | "lineTotal"> & { removals?: string[] })[] }
 
 // Cupom da cozinha (58 mm, 32 colunas). O que importa de longe vem grande: número, entrega ou
 // retirada, itens, o "SEM" e a forma de pagamento.
@@ -73,6 +73,11 @@ function itemLines(text: string, price: number): ReceiptLine[] {
   const [first, ...rest] = wrap(sanitize(text), COLS - value.length - 1)
   return [pair(first, value), ...rest.map((r) => `   ${r}`)].map((line) => ({ text: line, size: "tall", bold: true, pre: true }))
 }
+
+const DRINK_BANNER = banner("PEGAR BEBIDA")
+
+/** Bebida não passa pela fritura e fica para trás: sai por último, em preto, para lembrar na hora de sair. */
+const drinkLines = (text: string, price: number): ReceiptLine[] => itemLines(text, price).map((l) => ({ ...l, invert: true }))
 
 /** Acréscimos do item, já vezes a quantidade de pastéis; repetidos viram "2x Bacon". */
 function extraLines(item: ReceiptOrder["items"][number]): ReceiptLine[] {
@@ -135,7 +140,7 @@ function body(order: ReceiptOrder): ReceiptLine[] {
   const separate = () => {
     if (!isRule(lines[lines.length - 1])) lines.push(rule("-"))
   }
-  for (const item of order.items) {
+  for (const item of order.items.filter((i) => i.fryable)) {
     // O sabor leva só o preço dele: os acréscimos têm a própria linha, e a soma bate com "Itens".
     const extras = item.extraPrices.reduce((sum, p) => sum + p, 0) * item.quantity
     lines.push(...itemLines(`${item.quantity}x ${item.name}`, item.lineTotal - extras))
@@ -144,6 +149,8 @@ function body(order: ReceiptOrder): ReceiptLine[] {
     }
     lines.push(...extraLines(item))
   }
+  const drinks = order.items.filter((i) => !i.fryable)
+  if (drinks.length > 0) lines.push(DRINK_BANNER, ...drinks.flatMap((d) => drinkLines(`${d.quantity}x ${d.name}`, d.lineTotal)))
   lines.push(rule("="))
   if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })
 
@@ -206,6 +213,8 @@ export function buildTestReceipt(now: Date): ReceiptLine[] {
     ...itemLines("2x Pizza", 36),
     { text: "   SEM TOMATE", size: "tall", bold: true, invert: true, pre: true },
     { text: pair("   + Bacon", "10,00"), bold: true, pre: true },
+    DRINK_BANNER,
+    ...drinkLines("1x Coca-Cola 2 L", 16),
     rule("="),
     { text: "Pão Ação Coração É ô ç" },
     { text: "12345678901234567890123456789012" },
