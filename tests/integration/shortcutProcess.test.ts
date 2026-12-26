@@ -176,6 +176,26 @@ test("mesmo nome: se juntar muda o pedido, segura e não perde o anterior", asyn
   ])
 })
 
+// 26/12: "2 carne" e "Moida especial" em duas linhas foram lidos de um jeito sozinhos e de outro juntos.
+test("mesmo nome e mesma conversa: lido de dois jeitos, fica uma linha só na faixa", async () => {
+  const start = "cliente: Boa noite\nloja: Boa noite\ncliente: 2 de queijo\ncliente: 2 carne\ncliente: Moida especial"
+  reads(raw({ ...full, address: undefined }, "Carlos", start))
+  await snap()
+  reads(raw(full, "Carlos", `${start}\nloja: Qual o endereço?\ncliente: Rua Sete de Setembro 115`), raw(twoPizzasMore, "Carlos", start))
+  expect(await snap(image(), at(1))).toBe("Carlos: li de dois jeitos: confira os itens e o endereço. Não imprimi.")
+  expect(await orders()).toHaveLength(0)
+  expect(await statuses()).toEqual(["CLOSED", "HELD"])
+  expect((await getHeldInput((await rows())[1].id)).input).toMatchObject({ address: "Rua Sete de Setembro, 115" })
+})
+
+test("mesmo nome, só o cumprimento igual: continua podendo ser outra pessoa", async () => {
+  reads(raw(noNumber, "Maria", "cliente: Boa noite\ncliente: tudo bem?\ncliente: 2 pizza"))
+  await snap()
+  reads(raw(full, "Maria", "cliente: Boa noite\ncliente: tudo bem?\ncliente: 2 pizza de calabresa"), raw(twoPizzasMore, "Maria"))
+  expect(await snap(image(), at(1))).toBe("Maria: confira se é um pedido só. Não imprimi.")
+  expect(await statuses()).toEqual(["HELD", "HELD"])
+})
+
 test("mesmo nome: se juntar dá o mesmo pedido, lança e fecha o segurado", async () => {
   expect(await completeAfterHeld("Maria", { ...full, paymentMethod: "DINHEIRO" })).toContain("Nº 1 · Maria")
   expect(await statuses()).toEqual(["CLOSED", "LAUNCHED"])

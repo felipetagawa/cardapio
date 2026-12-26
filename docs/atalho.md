@@ -91,12 +91,14 @@ Tudo o que não virou pedido aparece aqui, por até 12 horas.
 | Na faixa | O que fazer |
 |---|---|
 | `Maria: confira e lance` | **Imprimir direto** está desligado. Abra, confira e salve. |
+| `Maria: falta o endereço` | **Abra**. Se o contato já pediu antes, aparece o endereço do último pedido: confira se é a mesma pessoa e toque em **Usar**. Senão, digite. Print de conversa de outro dia não é lido. |
 | `Maria: falta o número da casa` | Pergunte ao cliente e faça outro print, ou abra e complete. |
 | `Maria: mandou áudio: ouça antes` | Ouça, mande `Fechado: ...` e faça outro print. |
 | `Maria: mandou foto: veja antes` | Veja a foto, mande `Fechado: ...` e faça outro print. |
 | `Maria: o começo do pedido não aparece: suba a tela e faça outro print` | Suba até o começo do pedido e faça outro print. |
 | `Maria: parece uma reclamação` | Fale com o cliente. Se for para fazer de novo, abra. |
 | `Maria: confira se é um pedido só` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Abra o de baixo (o mais novo). Se for a mesma pessoa, confira, lance e descarte o de cima. Se forem duas, lance um pedido para cada. |
+| `Maria: li de dois jeitos: confira os itens e o endereço` | É a mesma conversa, mas a IA entendeu os itens de um jeito em cada leitura (ex.: `2 carne` numa linha e `moída especial` na outra). Abra, confira com a conversa e salve. |
 | `Maria: já tem o nº 12` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra. |
 | `Maria: esse já entrou, é o nº 12` | Nada. O pedido não foi repetido. |
 | `Maria: não achei pedido` | Confira se a conversa certa estava aberta e se o pedido é de hoje. Se fizer outro print que dê certo, o recado some sozinho. |

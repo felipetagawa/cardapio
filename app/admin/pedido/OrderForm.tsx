@@ -18,6 +18,7 @@ import { DeleteOrderButton } from "../components/DeleteOrderButton"
 import { VoiceOrder } from "./VoiceOrder"
 import type { VoiceResult } from "@/lib/voice/validate"
 import { useQueue } from "../QueueProvider"
+import { lastAddressTitle } from "../fila/heldView"
 import { FlavorGrid, FlavorList, FlavorResults } from "./FlavorGrid"
 import { OrderLines } from "./OrderLines"
 import { applyVoiceResult, bumpAdded, undoVoiceAttempt, type VoiceAdded, type VoiceField } from "./voiceApply"
@@ -50,6 +51,8 @@ type Props = {
   heldId?: number | null
   /** Recado no topo da tela: o que falta no print. */
   note?: string | null
+  /** Falta o endereço no print: o do último pedido desse contato, para usar com um toque. */
+  lastAddress?: (KnownCustomer & { at: string }) | null
 }
 
 type Customer = KnownCustomer
@@ -117,9 +120,11 @@ function parseMoney(text: string): number | null {
 function CustomerSlot({
   lookup,
   addressText,
+  title,
   onUse,
 }: {
   lookup: Lookup | null
+  title?: string
   addressText: string
   onUse: (c: Customer) => void
 }) {
@@ -134,7 +139,7 @@ function CustomerSlot({
   return (
     <div className="flex h-full items-center gap-2.5 rounded-xl border border-sky-700 bg-sky-950 px-3">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[15px] font-bold text-sky-100">Já pediu antes{c.name ? `: ${c.name}` : ""}</span>
+        <span className="truncate text-[15px] font-bold text-sky-100">{title ?? `Já pediu antes${c.name ? `: ${c.name}` : ""}`}</span>
         <span className="truncate text-[14px] text-sky-200">
           {c.address}
           {c.neighborhood ? ` · ${c.neighborhood}` : ""}
@@ -151,7 +156,7 @@ function CustomerSlot({
   )
 }
 
-export function OrderForm({ catalog, initial, editing, voiceEnabled = false, conversation = null, heldId = null, note = null }: Props) {
+export function OrderForm({ catalog, initial, editing, voiceEnabled = false, conversation = null, heldId = null, note = null, lastAddress = null }: Props) {
   const router = useRouter()
   const { upsert, removeHeld } = useQueue()
   const { showNotice } = useNotice()
@@ -317,6 +322,13 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
     state.addressText.trim() !== "" ||
     state.addressNumber.trim() !== "" ||
     state.note.trim() !== ""
+
+  const fillFromCustomer = (c: Customer) => {
+    // O endereço passa a ser o do cliente: "Entender de novo" não pode apagá-lo.
+    touchedField("address")
+    touchedField("pickup")
+    dispatch({ type: "useCustomer", customer: c })
+  }
 
   const reset = () => {
     dispatch({ type: "set", patch: EMPTY_FORM })
@@ -523,6 +535,16 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
             {note}
           </p>
         )}
+        {lastAddress && !state.pickup && !closed && (
+          <div className="-mt-3 h-16" aria-live="polite">
+            <CustomerSlot
+              lookup={{ digits: "", status: "found", data: lastAddress }}
+              title={lastAddressTitle(lastAddress)}
+              addressText={joinAddress(state.addressText, state.addressNumber)}
+              onUse={fillFromCustomer}
+            />
+          </div>
+        )}
         {closed && (
           <p role="alert" className="rounded-xl border border-red-800 bg-red-950 px-3.5 py-3 text-[16px] font-bold text-red-200">
             Esse pedido já foi encerrado e não pode mais ser editado.
@@ -589,16 +611,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
           </div>
           {wantsLookup && (
             <div className="h-16" aria-live="polite">
-              <CustomerSlot
-                lookup={current}
-                addressText={joinAddress(state.addressText, state.addressNumber)}
-                onUse={(c) => {
-                  // O endereço passa a ser o do cliente: "Entender de novo" não pode apagá-lo.
-                  touchedField("address")
-                  touchedField("pickup")
-                  dispatch({ type: "useCustomer", customer: c })
-                }}
-              />
+              <CustomerSlot lookup={current} addressText={joinAddress(state.addressText, state.addressNumber)} onUse={fillFromCustomer} />
             </div>
           )}
         </section>

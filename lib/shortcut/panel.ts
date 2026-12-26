@@ -1,4 +1,4 @@
-import { findCustomer, createOrder, getOrder } from "@/lib/orders/service"
+import { findCustomer, createOrder, getOrder, knownCustomer } from "@/lib/orders/service"
 import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
 import prisma from "@/lib/prisma"
 import { draftInput } from "@/lib/whatsapp/draft"
@@ -56,14 +56,35 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
     })
 }
 
+export type LastAddress = NonNullable<ReturnType<typeof knownCustomer>> & { at: string }
+
+/**
+ * O endereço do último pedido de um contato salvo com nome. Outra pessoa pode ter o mesmo nome: a tela
+ * só sugere, com a data. (Contato que é um número já é procurado pelo telefone na própria tela.)
+ */
+async function lastAddressOf(title: string | null): Promise<LastAddress | null> {
+  const key = contactKey(title)
+  if (!key?.startsWith("nome:")) return null
+  const last = await prisma.order.findFirst({
+    where: {
+      address: { not: null },
+      stage: { not: "CANCELED" },
+      OR: [{ customerName: { equals: title!, mode: "insensitive" } }, { shortcutReads: { some: { contactKey: key } } }],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  })
+  const known = last && knownCustomer(last)
+  return known ? { ...known, at: last.createdAt.toISOString() } : null
+}
+
 /** O que foi lido, para abrir na tela de lançar e completar. */
 export async function getHeldInput(
   id: number
-): Promise<{ input: OrderInput | null; who: string | null; missing: string[]; warnings: string[] }> {
+): Promise<{ input: OrderInput | null; who: string | null; missing: string[]; warnings: string[]; lastAddress: LastAddress | null }> {
   const row = await prisma.shortcutRead.findUnique({ where: { id } })
   if (!row) throw new NotFoundError("Esse print não existe mais")
   const draft = row.status === "HELD" ? (row.draft as SnapDraft | null) : null
-  if (!draft) return { input: null, who: null, missing: [], warnings: [] }
+  if (!draft) return { input: null, who: null, missing: [], warnings: [], lastAddress: null }
   const key = contactKey(row.contactTitle)
   const phone = key?.startsWith("tel:") ? key.slice(4) : null
   const contact = { phone, name: phone ? null : row.contactTitle }
@@ -73,6 +94,7 @@ export async function getHeldInput(
     who: row.contactTitle,
     missing: row.missing,
     warnings: warningTexts(draft),
+    lastAddress: !draft.order.pickup && draft.order.address === null ? await lastAddressOf(row.contactTitle) : null,
   }
 }
 

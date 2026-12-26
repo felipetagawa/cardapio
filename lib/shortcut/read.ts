@@ -30,6 +30,18 @@ export function checkSnap(raw: unknown, catalog: Catalog, opts: { streets?: City
   }
 }
 
+/** Falas do cliente que bastam para dizer que é a mesma conversa: só um cumprimento igual não serve. */
+const SAME_CHAT_LINES = 3
+
+/** O print novo mostra tudo o que o cliente já tinha escrito no anterior: é a mesma conversa, não outra pessoa. */
+export function showsAllOf(previous: string, current: string): boolean {
+  const said = (transcript: string) =>
+    transcript.split("\n").filter((l) => /^\s*cliente:/i.test(l)).map((l) => normalizeName(l.replace(/^\s*cliente:/i, ""))).filter((l) => l !== "")
+  const now = new Set(said(current))
+  const before = said(previous)
+  return before.length >= SAME_CHAT_LINES && before.every((l) => now.has(l))
+}
+
 /** O mesmo contato em dois prints: pelo telefone, quando o topo é um número; senão pelo nome. */
 export function contactKey(title: string | null): string | null {
   // O iPhone põe marcas invisíveis de direção e hífens especiais nos números.

@@ -341,7 +341,14 @@ export async function findCustomer(phone: string) {
     where: { customerPhone: normalized, address: { not: null } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   })
-  if (!last || last.address === null) return null
+  return last && knownCustomer(last)
+}
+
+type LastOrder = Prisma.OrderGetPayload<object>
+
+/** O endereço do último pedido, como a tela de lançar sugere. */
+export function knownCustomer(last: LastOrder) {
+  if (last.address === null) return null
   return {
     name: last.customerName,
     address: last.address,

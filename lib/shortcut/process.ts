@@ -15,7 +15,7 @@ import { settleConversations } from "@/lib/whatsapp/settle"
 import { errorInfo } from "@/lib/whatsapp/store"
 import { decideSnap, type SnapDraft } from "./decide"
 import { holdNotice, launchNotice, NOTE, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
-import { checkSnap, contactKey, type SnapRead } from "./read"
+import { checkSnap, contactKey, showsAllOf, type SnapRead } from "./read"
 import { OTHER_WAYS } from "./settle"
 
 // Do print ao pedido: grava que chegou, responde ao iPhone e só então lê com a IA, decide e põe na
@@ -146,6 +146,8 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
   const contact = contactOf(snap.contactTitle)
   // Só o nome não diz que é a mesma pessoa: a leitura junta pode somar o pedido de outra.
   let mixed = false
+  // A mesma conversa, com itens ou endereço diferentes em cada leitura: a dúvida é da IA.
+  let unsure = false
   if (contact.key) {
     await waitForEarlier(row, deviceId, now)
     const held = await prisma.shortcutRead.findFirst({
@@ -155,10 +157,13 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
     // Mesmo que este print pareça completo: ele pode mostrar só o fim do pedido.
     if (held?.text) {
       const alone = decideSnap(snap, catalog)
+      const sameChat = showsAllOf(held.text, snap.transcript)
       snap = await ask(held.text)
       if (contact.key.startsWith("nome:") && alone.kind === "launch") {
         const joined = decideSnap(snap, catalog)
-        mixed = joined.kind === "launch" && !sameContent(alone.order, joined.order)
+        const differs = joined.kind === "launch" && !sameContent(alone.order, joined.order)
+        mixed = differs && !sameChat
+        unsure = differs && sameChat
       }
     }
   }
@@ -173,6 +178,7 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
 
   let decision = decideSnap(snap, catalog)
   if (mixed && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["confira se é um pedido só"] }
+  if (unsure && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["li de dois jeitos: confira os itens e o endereço"] }
   if (decision.kind === "nothing") {
     await done("CLOSED", NOTICE.nothing, { contactKey: contact.key, contactTitle: contact.title, note: NOTE.nothing })
     await clearNothing(contact.key, row.id, now)

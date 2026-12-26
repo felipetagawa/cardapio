@@ -15,6 +15,11 @@ export function heldSentence(p: HeldPrint): string {
   return withWarnings(`${p.who ?? when}: ${p.note ?? (p.missing.length > 0 ? p.missing.join("; ") : "confira e lance")}`, p.warnings)
 }
 
+const day = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TIME_ZONE })
+
+/** Título da sugestão de endereço: a data ajuda a ver se é a mesma pessoa. */
+export const lastAddressTitle = (last: { name: string | null; at: string }) => `Último pedido de ${last.name ?? "cliente"}, ${day.format(new Date(last.at))}`
+
 /** O topo da tela de lançar, aberta pela faixa. */
 export function heldNote(who: string | null, missing: string[], warnings: string[] = []): string {
   const taken = who !== null && missing[0]?.startsWith("já tem o nº")
