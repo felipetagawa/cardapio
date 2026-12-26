@@ -7,8 +7,8 @@ describe("snapshotOfOrder", () => {
       address: "Rua das Flores, 123",
       note: "sem cebola",
       items: [
-        { productId: 1, name: "Coxinha", quantity: 2, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 10 },
-        { productId: 2, name: "Pastel", quantity: 1, extraIds: [5], extras: ["Queijo"], removals: [], fryable: true, lineTotal: 12 },
+        { productId: 1, name: "Coxinha", quantity: 2, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 10 },
+        { productId: 2, name: "Pastel", quantity: 1, extraIds: [5], extras: ["Queijo"], extraPrices: [5], removals: [], fryable: true, lineTotal: 12 },
       ],
     })
     expect(snap).toEqual({

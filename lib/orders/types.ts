@@ -74,6 +74,8 @@ export type QueueOrder = {
     quantity: number
     extraIds: number[]
     extras: string[]
+    /** Preço de uma unidade de cada acréscimo, na mesma ordem de `extras`. */
+    extraPrices: number[]
     /** O que o cliente pediu sem ("Tomate"). */
     removals: string[]
     fryable: boolean

@@ -18,8 +18,8 @@ const base: ReceiptOrder = {
   deliveryFee: 5,
   total: 42,
   items: [
-    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"], removals: ["Tomate"] },
-    { name: "Calabresa", quantity: 1, extras: [] },
+    { name: "Frango c/ Catupiry", quantity: 2, extras: ["Bacon"], extraPrices: [4], removals: ["Tomate"], lineTotal: 26 },
+    { name: "Calabresa", quantity: 1, extras: [], extraPrices: [], lineTotal: 11 },
   ],
 }
 
@@ -51,10 +51,10 @@ describe("buildReceipt", () => {
       "ENTREGA",
       "Maria",
       EQ,
-      "2x Frango c/ Catupiry",
+      "2x Frango c/ Catupiry      18,00",
       "   SEM TOMATE",
-      "   + Bacon",
-      "1x Calabresa",
+      "   + Bacon                  8,00",
+      "1x Calabresa               11,00",
       EQ,
       "OBS: portão azul",
       DASH,
@@ -73,13 +73,25 @@ describe("buildReceipt", () => {
     ])
   })
 
+  test("nome comprido quebra sem empurrar o preço, e acréscimo repetido soma", () => {
+    const item = { name: "Carne desfiada c/ Mussarela", quantity: 3, extras: ["Bacon", "Ovo", "Bacon"], extraPrices: [5, 4, 5], lineTotal: 99 }
+    const t = texts(buildReceipt({ ...base, items: [item] }, "NEW"))
+    const at = t.indexOf(EQ) + 1
+    expect(t.slice(at, at + 4)).toEqual([
+      "3x Carne desfiada c/       57,00",
+      "   Mussarela",
+      "   + 2x Bacon              30,00",
+      "   + Ovo                   12,00",
+    ])
+  })
+
   test("tamanhos e inverso do que se lê de longe", () => {
     const lines = buildReceipt(base, "NEW")
     expect(find(lines, "#18")).toMatchObject({ size: "huge", bold: true, invert: true })
     expect(find(lines, "ENTREGA")).toMatchObject({ size: "big", bold: true })
-    expect(find(lines, "2x Frango c/ Catupiry")).toMatchObject({ size: "tall", bold: true })
+    expect(find(lines, "2x Frango c/ Catupiry      18,00")).toMatchObject({ size: "tall", bold: true })
     expect(find(lines, "   SEM TOMATE")).toMatchObject({ size: "tall", bold: true, invert: true })
-    expect(find(lines, "   + Bacon")).toMatchObject({ bold: true })
+    expect(find(lines, "   + Bacon                  8,00")).toMatchObject({ bold: true })
     expect(find(lines, "TOTAL      42,00")).toMatchObject({ size: "big" })
     expect(find(lines, "DINHEIRO · TROCO R$ 8,00")).toMatchObject({ invert: true })
     expect(texts(lines).filter((t) => t.length === 32 && t.startsWith("Itens"))).toHaveLength(1)

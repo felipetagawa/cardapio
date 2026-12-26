@@ -98,9 +98,9 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
     lat: -21.05, lng: -49.68, addressNeedsCheck: false, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50, paid: false,
     subtotal: 38, deliveryFee: 0, total: 38, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null,
     items: [
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [9], extras: ["Bacon"], removals: [], fryable: true, lineTotal: 21 },
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 },
-      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [9], extras: ["Bacon"], extraPrices: [5], removals: [], fryable: true, lineTotal: 21 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 },
+      { productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 },
     ],
   } as unknown as QueueOrder
   const s = fromQueueOrder(order)
@@ -128,7 +128,7 @@ test("pedido do link sem ponto no mapa guarda o bairro ao ser editado", () => {
     customerName: "Bia", customerPhone: null, pickup: false, address: "Rua das Flores, 5", neighborhood: "Centro",
     lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
     subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, print: null, altered: false, everChanged: false, lastChange: null,
-    items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 }],
+    items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 }],
   } as QueueOrder
   const s = fromQueueOrder(order)
   expect(s).toMatchObject({ place: null, neighborhood: "Centro" })
@@ -182,7 +182,7 @@ test("taxa de entrega: desligada por padrão, liga no botão, some na retirada e
   expect(toOrderInput(s).chargeDelivery).toBe(false)
 })
 test("editar: o botão da taxa começa como o pedido estava (link com taxa = ligado)", () => {
-  const base = { id: 9, number: 5, stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z", customerName: "Bia", customerPhone: null, pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false, subtotal: 17, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null, items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], removals: [], fryable: true, lineTotal: 17 }] }
+  const base = { id: 9, number: 5, stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z", customerName: "Bia", customerPhone: null, pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false, subtotal: 17, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null, items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 }] }
   const withFee = fromQueueOrder({ ...base, deliveryFee: 5 } as unknown as QueueOrder)
   expect(withFee.chargeDelivery).toBe(true)
   expect(formStatus(withFee, catalog, null).total).toBe(22)

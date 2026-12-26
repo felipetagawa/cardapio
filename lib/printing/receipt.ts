@@ -5,7 +5,7 @@ import type { QueueOrder } from "@/lib/orders/types"
 import { RECEIPT_LOGO } from "@/lib/printing/constants"
 import { SIZE_COLS, type ReceiptLine, type ReceiptText } from "@/lib/printing/escpos"
 import { LOGO } from "@/lib/printing/logo"
-import { COLS } from "@/lib/printing/text"
+import { COLS, sanitize, wrap } from "@/lib/printing/text"
 import { groupExtraNames } from "@/lib/domain/extras"
 
 export type ReceiptKind = "NEW" | "CHANGED" | "COPY" | "CANCELED" | "TEST"
@@ -26,7 +26,7 @@ export type ReceiptOrder = Pick<
   | "subtotal"
   | "deliveryFee"
   | "total"
-> & { items: { name: string; quantity: number; extras: string[]; removals?: string[] }[] }
+> & { items: (Pick<QueueOrder["items"][number], "name" | "quantity" | "extras" | "extraPrices" | "lineTotal"> & { removals?: string[] })[] }
 
 // Cupom da cozinha (58 mm, 32 colunas). O que importa de longe vem grande: número, entrega ou
 // retirada, itens, o "SEM" e a forma de pagamento.
@@ -63,6 +63,24 @@ const banner = (text: string): ReceiptText => ({ text, size: "big", bold: true, 
 /** "Itens               R$ 99,00": texto à esquerda, valor à direita, na largura do tamanho. */
 function pair(left: string, right: string, width = COLS): string {
   return left + " ".repeat(Math.max(1, width - left.length - right.length)) + right
+}
+
+const amount = (value: number) => formatBRL(value).replace("R$ ", "")
+
+/** "2x Frango        36,00": o preço fica na primeira linha, e o nome comprido continua embaixo. */
+function itemLines(text: string, price: number): ReceiptLine[] {
+  const value = amount(price)
+  const [first, ...rest] = wrap(sanitize(text), COLS - value.length - 1)
+  return [pair(first, value), ...rest.map((r) => `   ${r}`)].map((line) => ({ text: line, size: "tall", bold: true, pre: true }))
+}
+
+/** Acréscimos do item, já vezes a quantidade de pastéis; repetidos viram "2x Bacon". */
+function extraLines(item: ReceiptOrder["items"][number]): ReceiptLine[] {
+  return groupExtraNames(item.extras).map((label, i) => {
+    const name = Array.from(new Set(item.extras))[i]
+    const unit = item.extras.reduce((sum, e, k) => (e === name ? sum + item.extraPrices[k] : sum), 0)
+    return { text: pair(`   + ${label}`, amount(unit * item.quantity)), bold: true, pre: true }
+  })
 }
 
 function paymentLine(order: ReceiptOrder): string {
@@ -118,11 +136,13 @@ function body(order: ReceiptOrder): ReceiptLine[] {
     if (!isRule(lines[lines.length - 1])) lines.push(rule("-"))
   }
   for (const item of order.items) {
-    lines.push({ text: `${item.quantity}x ${item.name}`, size: "tall", bold: true })
+    // O sabor leva só o preço dele: os acréscimos têm a própria linha, e a soma bate com "Itens".
+    const extras = item.extraPrices.reduce((sum, p) => sum + p, 0) * item.quantity
+    lines.push(...itemLines(`${item.quantity}x ${item.name}`, item.lineTotal - extras))
     for (const removal of item.removals ?? []) {
       lines.push({ text: `   ${upper(`sem ${removal}`)}`, size: "tall", bold: true, invert: true, pre: true })
     }
-    for (const extra of groupExtraNames(item.extras)) lines.push({ text: `   + ${extra}`, bold: true, pre: true })
+    lines.push(...extraLines(item))
   }
   lines.push(rule("="))
   if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })
@@ -183,9 +203,9 @@ export function buildTestReceipt(now: Date): ReceiptLine[] {
     { text: "ENTREGA", size: "big", bold: true, align: "center" },
     { text: "Maria Souza", size: "big", bold: true, align: "center" },
     rule("="),
-    { text: "2x Pizza", size: "tall", bold: true },
+    ...itemLines("2x Pizza", 36),
     { text: "   SEM TOMATE", size: "tall", bold: true, invert: true, pre: true },
-    { text: "   + Bacon", bold: true, pre: true },
+    { text: pair("   + Bacon", "10,00"), bold: true, pre: true },
     rule("="),
     { text: "Pão Ação Coração É ô ç" },
     { text: "12345678901234567890123456789012" },
