@@ -30,6 +30,18 @@ const EQ = "=".repeat(32)
 const DASH = "-".repeat(32)
 
 describe("buildReceipt", () => {
+  test.each([
+    ["Maria Clara Souza", "Maria"],
+    ["  João  Pedro ", "João"],
+    ["Ana", "Ana"],
+    ["Dona Maria Aparecida", "Dona Maria"],
+    ["Sr. José Carlos", "Sr. José"],
+    ["Dona", "Dona"],
+  ])("do nome %j, o cupom leva só %j", (customerName, printed) => {
+    const lines = texts(buildReceipt({ ...base, customerName }, "NEW"))
+    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe(printed)
+  })
+
   test("pedido novo de entrega, na ordem do cupom", () => {
     const lines = buildReceipt(base, "NEW")
     expect("image" in lines[0]).toBe(true)

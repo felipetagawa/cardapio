@@ -95,9 +95,17 @@ function header(order: ReceiptOrder): ReceiptLine[] {
   ]
 }
 
+const TITLE = /^(dona|seu|sra?|dra?|tia|tio)\.?$/i
+
+/** Só o primeiro nome, para caber grande no cupom. "Dona Maria" fica inteiro: "Dona" sozinho não diz quem é. */
+function firstName(name: string): string {
+  const [first, second] = name.trim().split(/\s+/)
+  return second && TITLE.test(first) ? `${first} ${second}` : first
+}
+
 function who(order: ReceiptOrder): ReceiptLine[] {
   const lines: ReceiptLine[] = [{ text: order.pickup ? "RETIRADA NO BALCÃO" : "ENTREGA", size: "big", bold: true, align: "center" }]
-  if (order.customerName) lines.push({ text: order.customerName, size: "big", bold: true, align: "center" })
+  if (order.customerName) lines.push({ text: firstName(order.customerName), size: "big", bold: true, align: "center" })
   return lines
 }
 
