@@ -74,9 +74,7 @@ function itemLines(text: string, price: number): ReceiptLine[] {
   return [pair(first, value), ...rest.map((r) => `   ${r}`)].map((line) => ({ text: line, size: "tall", bold: true, pre: true }))
 }
 
-const DRINK_BANNER = banner("PEGAR BEBIDA")
-
-/** Bebida não passa pela fritura e fica para trás: sai por último, em preto, para lembrar na hora de sair. */
+/** Bebida não passa pela fritura e fica para trás: sai por último, em faixa preta, para lembrar na hora de sair. */
 const drinkLines = (text: string, price: number): ReceiptLine[] => itemLines(text, price).map((l) => ({ ...l, invert: true }))
 
 /** Acréscimos do item, já vezes a quantidade de pastéis; repetidos viram "2x Bacon". */
@@ -149,8 +147,7 @@ function body(order: ReceiptOrder): ReceiptLine[] {
     }
     lines.push(...extraLines(item))
   }
-  const drinks = order.items.filter((i) => !i.fryable)
-  if (drinks.length > 0) lines.push(DRINK_BANNER, ...drinks.flatMap((d) => drinkLines(`${d.quantity}x ${d.name}`, d.lineTotal)))
+  for (const drink of order.items.filter((i) => !i.fryable)) lines.push(...drinkLines(`${drink.quantity}x ${drink.name}`, drink.lineTotal))
   lines.push(rule("="))
   if (order.note) lines.push({ text: `OBS: ${order.note}`, size: "tall", bold: true })
 
@@ -213,7 +210,6 @@ export function buildTestReceipt(now: Date): ReceiptLine[] {
     ...itemLines("2x Pizza", 36),
     { text: "   SEM TOMATE", size: "tall", bold: true, invert: true, pre: true },
     { text: pair("   + Bacon", "10,00"), bold: true, pre: true },
-    DRINK_BANNER,
     ...drinkLines("1x Coca-Cola 2 L", 16),
     rule("="),
     { text: "Pão Ação Coração É ô ç" },

@@ -85,15 +85,14 @@ describe("buildReceipt", () => {
     ])
   })
 
-  test("bebida sai por último, num bloco preto, para não ficar para trás na entrega", () => {
+  test("bebida sai por último, numa faixa preta, para não ficar para trás na entrega", () => {
     const coke = { name: "Coca-Cola 2 L", quantity: 2, extras: [], extraPrices: [], fryable: false, lineTotal: 32 }
     const lines = buildReceipt({ ...base, items: [coke, ...base.items] }, "NEW")
     const t = texts(lines)
     const at = t.indexOf("1x Calabresa               11,00") + 1
-    expect(t.slice(at, at + 3)).toEqual(["PEGAR BEBIDA", "2x Coca-Cola 2 L           32,00", EQ])
-    expect(find(lines, "PEGAR BEBIDA")).toMatchObject({ size: "big", invert: true })
+    expect(t.slice(at, at + 2)).toEqual(["2x Coca-Cola 2 L           32,00", EQ])
     expect(find(lines, "2x Coca-Cola 2 L           32,00")).toMatchObject({ size: "tall", bold: true, invert: true })
-    expect(texts(buildReceipt(base, "NEW"))).not.toContain("PEGAR BEBIDA")
+    expect(find(lines, "1x Calabresa               11,00")?.invert).toBeUndefined()
   })
 
   test("tamanhos e inverso do que se lê de longe", () => {
