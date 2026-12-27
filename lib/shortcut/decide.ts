@@ -1,7 +1,8 @@
 import type { Catalog } from "@/lib/catalog"
 import { personName } from "@/lib/domain/personName"
+import { cashDue } from "@/lib/domain/payment"
 import { draftInput, type Draft } from "@/lib/whatsapp/draft"
-import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
+import { buildOrder, splitIssue, type ChatOrder } from "@/lib/whatsapp/order"
 import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
 import type { SnapRead } from "./read"
 
@@ -44,8 +45,8 @@ export function decideSnap(snap: Pick<SnapRead, "chat" | "unread" | "cutStart">,
     return { kind: "nothing" }
   }
   const warnings: SnapWarning[] = []
-  if (built.paid || read.intent === "COMPROVANTE") warnings.push("paid")
-  if (read.changeFor !== null && read.changeFor < order.total) warnings.push("change")
+  if (read.order.paid || read.intent === "COMPROVANTE") warnings.push("paid")
+  if (read.changeFor !== null && !splitIssue(read, order.total) && read.changeFor < (cashDue(order) ?? 0)) warnings.push("change")
   const hold = (missing: string[]): SnapDecision => ({ kind: "hold", order, missing, warnings })
 
   if (read.intent === "CANCELAR") return hold(["parece que o cliente desistiu"])

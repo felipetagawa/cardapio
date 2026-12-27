@@ -15,6 +15,7 @@ const base: ReceiptOrder = {
   paymentMethod: "DINHEIRO",
   changeFor: 50,
   paid: false,
+  split: null,
   subtotal: 37,
   deliveryFee: 5,
   total: 42,
@@ -31,18 +32,32 @@ const EQ = "=".repeat(32)
 const DASH = "-".repeat(32)
 
 describe("buildReceipt", () => {
-  // O bairro vem salvo na frente do nome: cortar o nome já deixou só o bairro no cupom.
+  // Só o primeiro nome, depois de tirar o bairro: cortar antes já deixou só o bairro no cupom.
   test.each([
-    ["SHORTCUT", "Jorja Costa Lúcia", "Jorja Costa Lúcia"],
-    ["WHATSAPP", "Maria Souza", "Maria Souza"],
-    ["PANEL", "Centro Maria", "Centro Maria"],
-    ["WEB", "  João  Pedro ", "João Pedro"],
-    ["SHORTCUT", "Maria Pastel 🥟", "Maria Pastel"],
+    ["SHORTCUT", "Jorja Costa Lúcia", "Lúcia"],
+    ["WHATSAPP", "Maria Souza", "Maria"],
+    ["PANEL", "Centro Maria Souza", "Maria"],
+    ["PANEL", "Dona Cida Alves", "Dona Cida"],
+    ["SHORTCUT", "Bairro Novo Lúcia", "Bairro Novo Lúcia"],
+    ["WEB", "  João  Pedro ", "João"],
+    ["SHORTCUT", "Maria Pastel 🥟", "Maria"],
     ["SHORTCUT", "𝓜𝓪𝓻𝓲𝓪 ♡", "Maria"],
     ["SHORTCUT", "🥟", null],
   ] as const)("%s, nome %j: o cupom leva %j", (source, customerName, printed) => {
     const lines = texts(buildReceipt({ ...base, source, customerName, customerPhone: null }, "NEW"))
     expect(lines[lines.indexOf("ENTREGA") + 1]).toBe(printed ?? EQ)
+  })
+
+  test("duas formas: quanto em cada uma e o troco só da parte em dinheiro", () => {
+    const after = (over: Partial<ReceiptOrder>) => {
+      const lines = texts(buildReceipt({ ...base, ...over }, "NEW"))
+      const from = lines.findIndex((l) => l.startsWith("TOTAL")) + 1
+      return lines.slice(from, lines.indexOf(DASH, from)).map((l) => l.replace(/ {2,}/g, " | "))
+    }
+    expect(after({ split: { method: "PIX", amount: 20 } })).toEqual(["PIX | 20,00", "DINHEIRO | 22,00", "TROCO | 28,00"])
+    // A ordem em que foi dito não muda o cupom: o dinheiro fica junto do troco.
+    expect(after({ paymentMethod: "PIX", split: { method: "DINHEIRO", amount: 22 } })).toEqual(["PIX | 20,00", "DINHEIRO | 22,00", "TROCO | 28,00"])
+    expect(after({ paymentMethod: "PIX", changeFor: null, split: { method: "CARTAO", amount: 12 } })).toEqual(["PIX | 30,00", "CARTÃO (MAQUININHA) | 12,00"])
   })
 
   test("sem nome, o fim do telefone ajuda a achar a conversa", () => {

@@ -64,8 +64,9 @@ export function applyVoiceResult(state: FormState, r: VoiceResult, opts: { locke
   }
   if (r.paymentMethod && !state.paymentMethod) {
     patch.paymentMethod = r.paymentMethod
+    patch.split = r.split
     patch.changeFor = r.changeFor
-    patch.paid = r.paid
+    patch.paid = r.paid && !r.splitSaid
     filled.push("payment")
   }
   return { state: { ...next, ...patch }, filled, added, addressApplied }
@@ -87,7 +88,7 @@ export function undoVoiceAttempt(state: FormState, added: VoiceAdded, filled: It
     if (f === "note") patch.note = ""
     if (f === "pickup") patch.pickup = false
     if (f === "address") Object.assign(patch, { addressText: "", addressNumber: "", place: null, neighborhood: "" })
-    if (f === "payment") Object.assign(patch, { paymentMethod: null, changeFor: null, paid: false })
+    if (f === "payment") Object.assign(patch, { paymentMethod: null, split: null, changeFor: null, paid: false })
   }
   return { ...state, ...patch, lines }
 }

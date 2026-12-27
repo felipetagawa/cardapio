@@ -1,6 +1,7 @@
 import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { changeToBring } from "@/lib/domain/pricing"
+import { changeOf, paymentParts } from "@/lib/domain/payment"
+import { firstName, personName } from "@/lib/domain/personName"
 import type { QueueOrder } from "@/lib/orders/types"
 import { RECEIPT_LOGO } from "@/lib/printing/constants"
 import { SIZE_COLS, type ReceiptLine, type ReceiptText } from "@/lib/printing/escpos"
@@ -22,6 +23,7 @@ export type ReceiptOrder = Pick<
   | "neighborhood"
   | "note"
   | "paymentMethod"
+  | "split"
   | "changeFor"
   | "paid"
   | "subtotal"
@@ -94,12 +96,24 @@ function paymentLine(order: ReceiptOrder): string {
     case "CARTAO":
       return `${upper(paymentLabel("CARTAO"))} · LEVAR MAQUININHA`
     case "DINHEIRO": {
-      const change = changeToBring(order.total, order.changeFor)
+      const change = changeOf(order)
       return change !== null && change > 0 ? `DINHEIRO · TROCO ${formatBRL(change)}` : "DINHEIRO"
     }
     default:
       return "PAGAMENTO A COMBINAR"
   }
+}
+
+/** Uma linha; com duas formas, quanto em cada e o troco: quem entrega cobra as duas na porta. */
+function paymentLines(order: ReceiptOrder): ReceiptLine[] {
+  const line = (text: string): ReceiptText => ({ text, size: "tall", bold: true, invert: true, pre: true })
+  const parts = paymentParts(order)
+  if (parts.length < 2) return [{ text: paymentLine(order), size: "tall", bold: true, invert: true }]
+  const lines = parts.map((p) => line(pair(p.method === "CARTAO" ? "CARTÃO (MAQUININHA)" : upper(paymentLabel(p.method)), amount(p.amount))))
+  const change = changeOf(order)
+  if (order.paid) lines.push(line("PAGO"))
+  else if (change !== null && change > 0) lines.push(line(pair("TROCO", amount(change))))
+  return lines
 }
 
 const ORIGIN: Record<ReceiptOrder["source"], string> = {
@@ -118,13 +132,14 @@ function header(order: ReceiptOrder): ReceiptLine[] {
 }
 
 /**
- * O nome inteiro ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. O
- * bairro do contato já saiu quando o pedido entrou (`personName`); cortar aqui por posição já deixou só
- * o bairro. NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram as comuns, que a impressora tem.
+ * O primeiro nome ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. O
+ * bairro sai antes (`personName`): cortar direto a primeira palavra já deixou só o bairro. NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram as comuns, que a impressora tem.
  */
 function nameLine(order: ReceiptOrder): string | null {
   const name = sanitize((order.customerName ?? "").normalize("NFKC"))
-  return name || (order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null)
+  const person = personName(name)
+  if (person) return firstName(person)
+  return order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null
 }
 
 function who(order: ReceiptOrder): ReceiptLine[] {
@@ -169,7 +184,7 @@ function body(order: ReceiptOrder): ReceiptLine[] {
   }
   lines.push(
     { text: pair("TOTAL", formatBRL(order.total).replace("R$ ", ""), SIZE_COLS.big), size: "big", bold: true, pre: true },
-    { text: paymentLine(order), size: "tall", bold: true, invert: true },
+    ...paymentLines(order),
     rule("-"),
     ...FOOTER,
   )

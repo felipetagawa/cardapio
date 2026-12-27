@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, Check, Pencil, RefreshCw } from "lucide-react"
 import { groupExtraNames } from "@/lib/domain/extras"
-import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { changeToBring } from "@/lib/domain/pricing"
+import { formatBRL } from "@/lib/domain/format"
+import { changeOf, paymentText } from "@/lib/domain/payment"
 import { waLink } from "@/lib/domain/whatsapp"
 import type { QueueOrder } from "@/lib/orders/types"
 import type { ConversationDetail } from "@/lib/whatsapp/panel"
@@ -161,8 +161,8 @@ function Back() {
 }
 
 function OrderBox({ order }: { order: NonNullable<ConversationDetail["order"]> }) {
-  const change = order.paymentMethod === "DINHEIRO" ? changeToBring(order.total, order.changeFor) : null
-  const payment = order.paymentMethod ? paymentLabel(order.paymentMethod) : "Pagamento a combinar"
+  const change = changeOf(order)
+  const payment = order.paymentMethod ? paymentText(order) : "Pagamento a combinar"
   return (
     <div className="flex flex-col gap-2.5 border-t border-stone-700 pt-3">
       <ul className="flex flex-col gap-1.5">

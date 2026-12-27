@@ -219,7 +219,7 @@ test("pedido do site e depois os dois toques na mensagem dele: não duplica", as
   await createOrder(
     {
       customerName: "Maria", customerPhone: PHONE, pickup: false, address: "Rua Sete de Setembro, 115", neighborhood: null, lat: null, lng: null, addressInCity: false,
-      note: null, paymentMethod: "PIX", changeFor: null, paid: false, items: [{ productId: id, quantity: 2, extraIds: [], removals: [] }],
+      note: null, paymentMethod: "PIX", split: null, changeFor: null, paid: false, items: [{ productId: id, quantity: 2, extraIds: [], removals: [] }],
     },
     { source: "WEB" }
   )

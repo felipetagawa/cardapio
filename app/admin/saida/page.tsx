@@ -3,8 +3,8 @@
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ArrowDown, ArrowLeft, Bike, Check, CreditCard, Coins, MapPin, MessageCircle, Undo2, X } from "lucide-react"
-import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { changeToBring } from "@/lib/domain/pricing"
+import { formatBRL } from "@/lib/domain/format"
+import { changeOf, paymentText } from "@/lib/domain/payment"
 import { onTheWayMessage, waLink } from "@/lib/domain/whatsapp"
 import type { QueueOrder } from "@/lib/orders/types"
 import { useQueue } from "../QueueProvider"
@@ -45,11 +45,11 @@ function Place({ order }: { order: QueueOrder }) {
 }
 
 function Payment({ order }: { order: QueueOrder }) {
-  const change = order.paymentMethod === "DINHEIRO" && !order.paid ? changeToBring(order.total, order.changeFor) : null
+  const change = order.paid ? null : changeOf(order)
   return (
     <>
       <span className="whitespace-nowrap">{formatBRL(order.total)}</span> ·{" "}
-      {order.paymentMethod ? paymentLabel(order.paymentMethod) : <b className="text-red-300">sem pagamento</b>}
+      {order.paymentMethod ? paymentText(order) : <b className="text-red-300">sem pagamento</b>}
       {order.paid && <b className="text-green-300"> · pago</b>}
       {change !== null && change > 0 && <b className="whitespace-nowrap text-orange-300"> · troco {brlShort(change)}</b>}
     </>

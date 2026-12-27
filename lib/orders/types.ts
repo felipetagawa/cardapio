@@ -1,4 +1,5 @@
 import type { PaymentMethod } from "@/lib/domain/format"
+import type { Split } from "@/lib/domain/payment"
 import type { Stage, StageAction } from "@/lib/domain/stage"
 
 export type { PaymentMethod }
@@ -21,6 +22,8 @@ export type OrderInput = {
   addressInCity: boolean
   note: string | null
   paymentMethod: PaymentMethod | null
+  /** Segunda forma e o valor dela; o resto do total é em `paymentMethod`. */
+  split: Split | null
   changeFor: number | null
   paid: boolean
   items: { productId: number; quantity: number; extraIds: number[]; removals?: string[] }[]
@@ -51,6 +54,8 @@ export type QueueOrder = {
   addressNeedsCheck: boolean
   note: string | null
   paymentMethod: PaymentMethod | null
+  /** Segunda forma e o valor dela; o resto do total é em `paymentMethod`. */
+  split: Split | null
   changeFor: number | null
   paid: boolean
   subtotal: number

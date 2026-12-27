@@ -33,6 +33,7 @@ export function draftInput(draft: Draft, contact: Contact, customer: Customer): 
     addressInCity: known?.inCity ?? false,
     note: note || null,
     paymentMethod: o.paymentMethod,
+    split: o.split ?? null,
     changeFor: o.changeFor,
     paid: o.paid,
     items: o.items.map((i) => ({ productId: i.productId, quantity: i.quantity, extraIds: i.extraIds, removals: i.removals })),

@@ -91,6 +91,8 @@ model Order {
   note              String?
   paymentMethod     String? // PIX | DINHEIRO | CARTAO
   changeFor         Float?
+  splitMethod       String? // segunda forma de pagamento; o resto do total é em paymentMethod
+  splitAmount       Float?
   paid              Boolean       @default(false)
   subtotal          Float         @default(0)
   deliveryFee       Float         @default(0)

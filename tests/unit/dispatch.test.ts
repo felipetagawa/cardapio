@@ -5,7 +5,7 @@ import type { QueueOrder } from "@/lib/orders/types"
 const o = (over: Partial<QueueOrder>) => ({
   id: 1, number: 1, businessDay: "2026-10-27", stage: "READY", source: "PANEL", createdAt: "2026-10-27T22:00:00.000Z", customerName: null, customerPhone: null,
   pickup: false, address: "Rua", neighborhood: null, lat: -21.05, lng: -49.69, addressNeedsCheck: false, note: null, paymentMethod: "PIX",
-  changeFor: null, paid: false, subtotal: 30, deliveryFee: 0, total: 30, pinned: false, printed: true, altered: false, everChanged: false,
+  split: null, changeFor: null, paid: false, subtotal: 30, deliveryFee: 0, total: 30, pinned: false, printed: true, altered: false, everChanged: false,
   lastChange: null, items: [], ...over,
 }) as QueueOrder
 
@@ -15,6 +15,11 @@ const c = o({ id: 20, number: 20, stage: "QUEUED", createdAt: "2026-10-27T21:30:
 const d = o({ id: 21, number: 21, lat: null, lng: null, addressNeedsCheck: true })
 const pick = o({ id: 30, number: 30, pickup: true })
 const NOW = Date.parse("2026-10-27T21:15:00.000Z")
+
+test("duas formas: leva o troco da parte em dinheiro e a maquininha da parte em cartão", () => {
+  const both = o({ paymentMethod: "CARTAO", total: 30, changeFor: 50, split: { method: "DINHEIRO", amount: 10 } })
+  expect(selectionSummary([both])).toMatchObject({ changeTotal: 40, needsCardMachine: true })
+})
 
 test("sem seleção: mais antigo primeiro, retirada fora", () => {
   expect(dispatchList([b, a, c, d, pick], [], NOW).map((r) => r.order.number)).toEqual([15, 16, 20, 21])

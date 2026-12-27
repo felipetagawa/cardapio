@@ -41,6 +41,7 @@ export function toQueueOrder(o: OrderRow): QueueOrder {
     addressNeedsCheck: o.addressNeedsCheck,
     note: o.note,
     paymentMethod: o.paymentMethod as PaymentMethod | null,
+    split: o.splitMethod !== null && o.splitAmount !== null ? { method: o.splitMethod as PaymentMethod, amount: o.splitAmount } : null,
     changeFor: o.changeFor,
     paid: o.paid,
     subtotal: o.subtotal,

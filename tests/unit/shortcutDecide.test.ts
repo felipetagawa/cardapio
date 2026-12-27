@@ -42,6 +42,33 @@ describe("o que fazer com o print", () => {
     expect(decide({ ...full, paymentMethod: "DINHEIRO", changeFor: 50 })).toMatchObject({ kind: "launch", warnings: [], order: { changeFor: 50 } })
   })
 
+  // Total de `full` nestes testes: 2 pizzas.
+  const total = orderOf(full).total
+  test.each([
+    ["o resto na outra", { paymentMethod: "DINHEIRO", secondPayment: "PIX", secondAmount: 10 }, "DINHEIRO", { method: "PIX", amount: 10 }],
+    ["só o valor da primeira", { paymentMethod: "PIX", secondPayment: "DINHEIRO", paymentAmount: 10 }, "PIX", { method: "DINHEIRO", amount: total - 10 }],
+    ["os dois valores, fechando", { paymentMethod: "PIX", secondPayment: "CARTAO", paymentAmount: 10, secondAmount: total - 10 }, "PIX", { method: "CARTAO", amount: total - 10 }],
+    ["metade", { paymentMethod: "PIX", secondPayment: "CARTAO", splitHalf: true }, "PIX", { method: "CARTAO", amount: total / 2 }],
+    ["a mesma forma duas vezes é uma só", { paymentMethod: "PIX", secondPayment: "PIX" }, "PIX", null],
+  ] as const)("duas formas, %s", (_, said, paymentMethod, split) => {
+    expect(decide({ ...full, ...said })).toMatchObject({ kind: "launch", order: { paymentMethod, split } })
+  })
+
+  test("duas formas sem os valores, ou que não fecham com o total: não imprime", () => {
+    const two = { ...full, paymentMethod: "PIX", secondPayment: "DINHEIRO" } as const
+    expect(missingOf(two)).toEqual(["quanto em cada forma: Pix e Dinheiro?"])
+    const wrong = ["Pix e Dinheiro não fecham com o total: quanto em cada forma?"]
+    expect(missingOf({ ...two, paymentAmount: 10, secondAmount: 500 })).toEqual(wrong)
+    expect(missingOf({ ...two, paymentAmount: 500 })).toEqual(wrong)
+  })
+
+  test("o troco é só da parte em dinheiro, e o Pix de uma parte também pede para conferir", () => {
+    const r = { ...full, paymentMethod: "DINHEIRO", secondPayment: "PIX", secondAmount: total - 10, changeFor: 20 } as const
+    expect(decide(r)).toMatchObject({ kind: "launch", warnings: [], order: { changeFor: 20 } })
+    expect(decide({ ...r, changeFor: 5 })).toMatchObject({ warnings: ["change"], order: { changeFor: null } })
+    expect(decide({ ...r, paid: true })).toMatchObject({ warnings: ["paid"], order: { paid: false } })
+  })
+
   test("segurado também leva os avisos de Pix e troco", () => {
     const noNumber: Reading = { ...full, address: { street: "Rua Sete de Setembro" } }
     expect(decide({ ...noNumber, paid: true })).toMatchObject({ kind: "hold", warnings: ["paid"], order: { paid: false } })

@@ -1,9 +1,10 @@
 import type { Catalog, CatalogProduct } from "@/lib/catalog"
-import { formatBRL } from "@/lib/domain/format"
+import { formatBRL, paymentLabel } from "@/lib/domain/format"
+import { cashDue } from "@/lib/domain/payment"
 import { DELIVERY_FEE, FREE_DELIVERY_FROM } from "@/lib/domain/pricing"
 import { STORE_HOURS_LABEL } from "@/lib/domain/storeHours"
 import { isCourtesy, isShopConfirm, isYes, type AskKind, type ChatMessage } from "./messages"
-import { buildOrder, sameOrder, summaryText, type ChatOrder } from "./order"
+import { buildOrder, sameOrder, splitIssue, summaryText, type ChatOrder } from "./order"
 import type { ChatRead, Question } from "./read"
 
 // O próximo passo da conversa. Funções puras: não mandam mensagem, não gravam e não chamam a IA.
@@ -139,8 +140,14 @@ function missing(read: ChatRead, order: ChatOrder, asked: (k: AskKind) => number
     else if (read.order.address && !read.order.address.number) add("number", "Qual o número da casa?")
   }
   if (!order.paymentMethod) out.push({ kinds: ["payment", "change"], text: "Vai ser pix, dinheiro ou cartão? Se for dinheiro, precisa de troco pra quanto?", blocks: false })
+  // Imprimir uma forma só, calado, faria cobrar errado na porta. Se falta item, o total ainda vai mudar.
+  const issue = splitIssue(read, order.total)
+  if (issue && (issue === "missing" || out.every((a) => !a.blocks))) {
+    const both = [order.paymentMethod!, read.order.splitSaid!.method].map(paymentLabel).join(" e ")
+    add("payment", issue === "missing" ? `quanto em cada forma: ${both}?` : `${both} não fecham com o total: quanto em cada forma?`)
+  }
   // Troco se pergunta uma vez só; sem resposta, o resumo diz "sem troco" e o cliente confere.
-  else if (order.paymentMethod === "DINHEIRO" && read.changeFor === null && !read.noChange && asked("change") === 0) add("change", "Precisa de troco? Pra quanto?", false)
+  if (!issue && cashDue(order) !== null && read.changeFor === null && !read.noChange && asked("change") === 0) add("change", "Precisa de troco? Pra quanto?", false)
   return out
 }
 
@@ -199,8 +206,8 @@ export function decide(messages: ChatMessage[], read: ChatRead, ctx: Context, sh
     const blocking = asks.filter((a) => a.blocks)
     if (blocking.length > 0) return handoff(`Você confirmou, mas falta: ${blocking.map((a) => a.text).join(" ")}`)
   }
-  if (read.changeFor !== null && asks.every((a) => !a.blocks) && read.changeFor < order.total) {
-    return handoff(`Troco pra ${formatBRL(read.changeFor)}, mas o total é ${formatBRL(order.total)}.`)
+  if (read.changeFor !== null && asks.every((a) => !a.blocks) && read.changeFor < (cashDue(order) ?? 0)) {
+    return handoff(`Troco pra ${formatBRL(read.changeFor)}, mas ${order.split ? "a parte em dinheiro" : "o total"} é ${formatBRL(cashDue(order)!)}.`)
   }
   if (shopConfirmed) return { kind: "confirmed", by: "shop", order }
 

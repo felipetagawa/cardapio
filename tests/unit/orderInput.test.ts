@@ -27,3 +27,12 @@ test("taxa: sim/não do painel; sem o campo (ou lixo) fica sem escolha", () => {
   expect(parseOrderInput(ok).chargeDelivery).toBeUndefined()
   expect(parseOrderInput({ ...ok, chargeDelivery: "sim" }).chargeDelivery).toBeUndefined()
 })
+
+test("duas formas: a segunda precisa ser outra e ter valor", () => {
+  const body = (split: unknown, paymentMethod: string | null = "DINHEIRO") => ({ items: [{ productId: 1, quantity: 1 }], paymentMethod, split })
+  expect(parseOrderInput(body({ method: "PIX", amount: 20 })).split).toEqual({ method: "PIX", amount: 20 })
+  expect(parseOrderInput(body(undefined)).split).toBeNull()
+  expect(() => parseOrderInput(body({ method: "PIX", amount: 0 }))).toThrow("Escreva quanto vai ser em Pix")
+  expect(() => parseOrderInput(body({ method: "DINHEIRO", amount: 20 }))).toThrow("Forma de pagamento inválida")
+  expect(() => parseOrderInput(body({ method: "PIX", amount: 20 }, null))).toThrow("Forma de pagamento inválida")
+})

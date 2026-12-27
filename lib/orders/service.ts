@@ -13,6 +13,7 @@ import {
   type Stage,
   type StageAction,
 } from "@/lib/domain/stage"
+import { formatBRL, paymentLabel } from "@/lib/domain/format"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
 import { syncPrintJobs, type OrderPrintState, type PrintEvent } from "@/lib/printing/jobs"
 import { isAltered, orderInclude, toQueueOrder, type OrderRow } from "./queue"
@@ -111,6 +112,14 @@ function snapshotOfResolved(items: ResolvedItem[], address: string | null, note:
   }
 }
 
+/** A segunda forma tem que deixar algo para a primeira. Sem itens ainda não há total. */
+function splitData(input: OrderInput, total: number) {
+  if (input.split && input.items.length > 0 && input.split.amount >= total) {
+    throw new ValidationError(`A parte em ${paymentLabel(input.split.method)} precisa ser menor que o total (${formatBRL(total)})`)
+  }
+  return { splitMethod: input.split?.method ?? null, splitAmount: input.split?.amount ?? null }
+}
+
 const needsCheck = (i: OrderInput) =>
   !i.pickup && i.address != null && (i.lat == null || !i.addressInCity)
 
@@ -188,6 +197,7 @@ export async function createOrder(
             note: input.note,
             paymentMethod: input.paymentMethod,
             changeFor: input.changeFor,
+            ...splitData(input, prices.total),
             paid: input.paid,
             ...prices,
             items: { create: itemCreates(items) },
@@ -249,6 +259,7 @@ export async function updateOrder(id: number, input: OrderInput, opts: Opts = {}
         note: input.note,
         paymentMethod: input.paymentMethod,
         changeFor: input.changeFor,
+        ...splitData(input, prev === "OUT" ? before.total : prices.total),
         paid: input.paid,
         ...(prev === "OUT" ? {} : prices),
         ...(kitchenChanged ? { itemsChangedAt: now } : {}),

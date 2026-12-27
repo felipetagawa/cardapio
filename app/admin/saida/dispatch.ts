@@ -1,6 +1,6 @@
 import { distanceMeters, formatDistance } from "@/lib/domain/geo"
 import { formatBRL } from "@/lib/domain/format"
-import { changeToBring } from "@/lib/domain/pricing"
+import { changeOf, paidWith } from "@/lib/domain/payment"
 import type { QueueOrder } from "@/lib/orders/types"
 import { cardFlags } from "../fila/queueView"
 
@@ -81,14 +81,14 @@ export function leavingState(
 export function selectionSummary(orders: QueueOrder[]): { count: number; changeTotal: number; needsCardMachine: boolean } {
   let changeCents = 0
   for (const o of orders) {
-    if (o.paid || o.paymentMethod !== "DINHEIRO") continue
-    const change = changeToBring(o.total, o.changeFor)
+    if (o.paid) continue
+    const change = changeOf(o)
     if (change !== null) changeCents += Math.round(change * 100)
   }
   return {
     count: orders.length,
     changeTotal: changeCents / 100,
-    needsCardMachine: orders.some((o) => o.paymentMethod === "CARTAO" && !o.paid),
+    needsCardMachine: orders.some((o) => paidWith(o, "CARTAO") && !o.paid),
   }
 }
 

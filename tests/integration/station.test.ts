@@ -72,7 +72,7 @@ const report = (token: string, jobId: number, outcome: string, detail?: string) 
 const pid = async (name: string) => (await prisma.product.findFirstOrThrow({ where: { name } })).id
 const input = async (quantity = 1) => ({
   customerName: "Ana", customerPhone: null, pickup: false, address: "Rua A, 10", neighborhood: "Centro",
-  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, changeFor: null, paid: false,
+  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, split: null, changeFor: null, paid: false,
   items: [{ productId: await pid("Calabresa"), quantity, extraIds: [] }],
 })
 const newOrder = async (when = new Date()) => createOrder(await input(), { source: "PANEL", now: when })

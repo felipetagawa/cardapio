@@ -1,4 +1,5 @@
-import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
+import { formatBRL, type PaymentMethod } from "@/lib/domain/format"
+import { paymentText, type Split } from "./payment"
 
 export function normalizePhoneBR(raw: string): string | null {
   const digits = raw.replace(/\D/g, "")
@@ -24,6 +25,7 @@ export type MessageOrder = {
   address: string | null
   neighborhood: string | null
   paymentMethod: PaymentMethod | null
+  split?: Split | null
   changeFor: number | null
   deliveryFee: number
   total: number
@@ -53,7 +55,7 @@ export function shopOrderMessage(o: MessageOrder): string {
   }
   if (o.paymentMethod) {
     const change = o.changeFor ? ` (troco para ${formatBRL(o.changeFor)})` : ""
-    details.push(`💳 *Pagamento:* ${paymentLabel(o.paymentMethod)}${change}`)
+    details.push(`💳 *Pagamento:* ${paymentText(o)}${change}`)
   }
   if (o.note) details.push(`📝 *Obs.:* ${o.note}`)
   if (details.length > 0) lines.push("", ...details)

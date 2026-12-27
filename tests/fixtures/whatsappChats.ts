@@ -21,6 +21,10 @@ export type Reading = {
   address?: { street: string; number?: string; neighborhood?: string; reference?: string }
   usualAddress?: boolean
   paymentMethod?: "PIX" | "DINHEIRO" | "CARTAO"
+  secondPayment?: "PIX" | "DINHEIRO" | "CARTAO"
+  paymentAmount?: number
+  secondAmount?: number
+  splitHalf?: boolean
   changeFor?: number
   noChange?: boolean
   paid?: boolean

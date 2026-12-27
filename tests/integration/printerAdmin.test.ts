@@ -138,7 +138,7 @@ test("fila: trabalho com prazo vencido já volta como conferir na mesma resposta
   const order = await createOrder(
     {
       customerName: "Ana", customerPhone: null, pickup: true, address: null, neighborhood: null, lat: null, lng: null,
-      addressInCity: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
+      addressInCity: true, note: null, paymentMethod: "PIX", split: null, changeFor: null, paid: false,
       items: [{ productId: product.id, quantity: 1, extraIds: [] }],
     },
     { source: "PANEL", now: new Date() }

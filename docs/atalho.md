@@ -63,7 +63,7 @@ No segundo print, deixe aparecer **o pedido e a resposta**: é pelas mensagens r
 
 ### O nome no cupom
 
-Sai o nome do contato, sem o bairro: `Jorja Costa Lúcia` vira `Lúcia`. Os bairros reconhecidos estão em `lib/domain/personName.ts`; um que não esteja lá sai junto do nome. Contato não salvo sai com o nome que o cliente disse na conversa ou, sem ele, como `Final 1234`, o fim do telefone.
+Sai só o primeiro nome do contato, sem o bairro: `Jorja Costa Lúcia Souza` vira `Lúcia` (o painel mostra `Lúcia Souza`). Os bairros reconhecidos estão em `lib/domain/personName.ts`; um que não esteja lá pode sair junto ou no lugar do nome. Contato não salvo sai com o nome que o cliente disse na conversa ou, sem ele, como `Final 1234`, o fim do telefone.
 
 ### Print repetido
 
@@ -108,6 +108,7 @@ Tudo o que não virou pedido aparece aqui, por até 12 horas e só no mesmo dia 
 | Na faixa | O que fazer |
 |---|---|
 | `Maria: confira e lance` | **Imprimir direto** está desligado. Abra, confira e salve. |
+| `Maria: quanto em cada forma: Pix e Dinheiro?` | O cliente vai pagar de duas formas e não disse os valores, ou eles não fecham com o total. Pergunte na conversa e faça outro print com o pedido e a resposta aparecendo. Com os valores, o cupom sai com quanto é em cada forma e o troco só da parte em dinheiro. |
 | `Maria: falta o endereço` | **Abra**. Se alguém com esse nome já pediu antes, aparecem os endereços (até 3, com a data): toque em **Usar** no certo. Duas pessoas com o mesmo nome aparecem as duas. Senão, digite. Print de conversa de outro dia não é lido. |
 | `Maria: falta o número da casa` | Pergunte ao cliente e faça outro print, ou abra e complete. |
 | `Maria: mandou áudio: ouça antes` | Ouça, mande `Fechado: ...` e faça outro print. |

@@ -1,5 +1,6 @@
 import type { Catalog } from "@/lib/catalog"
-import { changeToBring, priceOrder } from "@/lib/domain/pricing"
+import { changeOf, paidWith, type Split } from "@/lib/domain/payment"
+import { priceOrder } from "@/lib/domain/pricing"
 import type { Stage } from "@/lib/domain/stage"
 import type { ParsedAddress } from "@/lib/maps/parsePlace"
 import type { OrderInput, PaymentMethod, QueueOrder } from "@/lib/orders/types"
@@ -21,6 +22,8 @@ export type FormState = {
   neighborhood: string
   note: string
   paymentMethod: PaymentMethod | null
+  /** Segunda forma de pagamento. Valor 0: ainda não digitado, e salvar avisa. */
+  split: Split | null
   changeFor: number | null
   paid: boolean
   /** Taxa de entrega de R$ 5, escolhida no botão (desligada por padrão). */
@@ -62,6 +65,7 @@ export const EMPTY_FORM: FormState = {
   neighborhood: "",
   note: "",
   paymentMethod: null,
+  split: null,
   changeFor: null,
   paid: false,
   chargeDelivery: false,
@@ -259,7 +263,7 @@ export function formStatus(
     return [{ unitPrice: product.price, extrasPrice, quantity: line.quantity }]
   })
   const { subtotal, deliveryFee, total } = priceOrder(priced, state.pickup, state.chargeDelivery)
-  const change = state.paymentMethod === "DINHEIRO" ? changeToBring(total, state.changeFor) : null
+  const change = changeOf({ ...state, total })
 
   const missing: Missing[] = []
   if (state.lines.length === 0) missing.push("sabores")
@@ -304,6 +308,7 @@ export function fromQueueOrder(o: QueueOrder): FormState {
     neighborhood: o.neighborhood ?? "",
     note: o.note ?? "",
     paymentMethod: o.paymentMethod,
+    split: o.split,
     changeFor: o.changeFor,
     paid: o.paid,
     // Pedido que já tinha taxa (do link, ou de antes desta mudança) abre com o botão ligado.
@@ -326,6 +331,7 @@ export function fromOrderInput(input: OrderInput): FormState {
     neighborhood: input.neighborhood ?? "",
     note: input.note ?? "",
     paymentMethod: input.paymentMethod,
+    split: input.split,
     changeFor: input.changeFor,
     paid: input.paid,
     chargeDelivery: input.chargeDelivery ?? false,
@@ -347,7 +353,8 @@ export function toOrderInput(state: FormState): OrderInput {
     addressInCity: place?.inCity ?? false,
     note: textOrNull(state.note),
     paymentMethod: state.paymentMethod,
-    changeFor: state.paymentMethod === "DINHEIRO" ? state.changeFor : null,
+    split: state.split,
+    changeFor: paidWith({ ...state, total: 0 }, "DINHEIRO") ? state.changeFor : null,
     paid: state.paid,
     items: state.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, extraIds: l.extraIds, removals: l.removals })),
     chargeDelivery: state.chargeDelivery,

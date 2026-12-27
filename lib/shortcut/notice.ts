@@ -1,6 +1,7 @@
 import type { Catalog } from "@/lib/catalog"
 import { groupExtraNames } from "@/lib/domain/extras"
-import { formatBRL, paymentLabel } from "@/lib/domain/format"
+import { formatBRL } from "@/lib/domain/format"
+import { paymentText } from "@/lib/domain/payment"
 import type { ChatOrder } from "@/lib/whatsapp/order"
 import type { SnapWarning } from "./decide"
 
@@ -49,7 +50,7 @@ function summary(o: ChatOrder, catalog: Catalog): string {
   return [
     items.join(", "),
     o.pickup ? "Retirada" : [o.address, o.neighborhood].filter(Boolean).join(" - "),
-    o.paymentMethod ? `${paymentLabel(o.paymentMethod)}${change}` : "Pagamento a combinar",
+    o.paymentMethod ? `${paymentText(o)}${change}` : "Pagamento a combinar",
     o.deliveryFee > 0 ? `Entrega ${formatBRL(o.deliveryFee)}` : null,
     formatBRL(o.total),
   ]

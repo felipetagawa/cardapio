@@ -11,7 +11,7 @@ const later = (s: number) => new Date(now.getTime() + s * 1000)
 const pid = async (name: string) => (await prisma.product.findFirstOrThrow({ where: { name } })).id
 const input = async (over: object = {}) => ({
   customerName: "Ana", customerPhone: null, pickup: false, address: "Rua A, 10", neighborhood: "Centro",
-  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, changeFor: null, paid: false,
+  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, split: null, changeFor: null, paid: false,
   items: [{ productId: await pid("Calabresa"), quantity: 1, extraIds: [] }], ...over,
 })
 const twoCalabresas = async () => input({ items: [{ productId: await pid("Calabresa"), quantity: 2, extraIds: [] }] })

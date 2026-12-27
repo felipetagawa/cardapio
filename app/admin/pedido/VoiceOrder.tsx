@@ -72,6 +72,8 @@ function problemText(p: VoiceProblem): string {
       return "Pagamento não foi dito."
     case "badChange":
       return "O troco não confere com o total: confira."
+    case "badSplit":
+      return "Duas formas de pagamento: confira quanto em cada."
     case "badPhone":
       return "Telefone incompleto: confira."
   }
@@ -546,7 +548,7 @@ export function VoiceOrder(props: Props) {
           )}
           <p className="text-[15px] text-stone-300">
             {result.pickup ? "Retirada no balcão" : result.address ? `Entrega: ${withNumber(street?.current ?? result.address.street, result.address.number)}` : "Entrega"}
-            {result.paymentMethod && ` · ${paymentLabel(result.paymentMethod)}${result.paid ? " (pago)" : ""}${result.changeFor ? ` · troco p/ ${formatBRL(result.changeFor)}` : ""}`}
+            {result.paymentMethod && ` · ${result.split ? `${paymentLabel(result.split.method)} ${formatBRL(result.split.amount)} + ` : ""}${paymentLabel(result.paymentMethod)}${result.paid && !result.splitSaid ? " (pago)" : ""}${result.changeFor ? ` · troco p/ ${formatBRL(result.changeFor)}` : ""}`}
             {result.customerName && ` · ${result.customerName}`}
           </p>
           {otherItems > 0 && (

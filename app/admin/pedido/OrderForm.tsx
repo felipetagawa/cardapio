@@ -7,6 +7,7 @@ import { ArrowLeft, Lock, MapPin, X } from "lucide-react"
 import AddressAutocomplete from "@/app/components/AddressAutocomplete"
 import type { Catalog } from "@/lib/catalog"
 import { formatBRL, paymentLabel, type PaymentMethod } from "@/lib/domain/format"
+import { paidWith, paymentText as paymentParts } from "@/lib/domain/payment"
 import { DELIVERY_FEE, FREE_DELIVERY_FROM } from "@/lib/domain/pricing"
 import { matchesQuery } from "@/lib/domain/search"
 import { ACTIVE_STAGES, type Stage } from "@/lib/domain/stage"
@@ -70,6 +71,8 @@ const CHANGE_OPTIONS = [20, 50, 100]
 const SAVE_TIMEOUT_MS = 15_000
 const MAX_RESULTS = 8
 const LOOKUP_DEBOUNCE_MS = 300
+
+const moneyText = (value: number | null | undefined) => (value ? String(value).replace(".", ",") : "")
 
 const sectionTitle = "text-[13px] font-bold uppercase tracking-wider text-stone-400"
 const field =
@@ -276,6 +279,8 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
   )
   const [otherText, setOtherText] = useState(otherChange && initial.changeFor ? String(initial.changeFor).replace(".", ",") : "")
 
+  const [splitText, setSplitText] = useState(moneyText(initial.split?.amount))
+
   // A tela pode abrir com uma cópia de até 30 s atrás (cache do Next). Busca o pedido de novo e,
   // se a pessoa ainda não mexeu em nada, troca pela versão atual: salvar não apaga a edição de
   // outro celular.
@@ -298,6 +303,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
         const other = fresh.changeFor !== null && !CHANGE_OPTIONS.includes(fresh.changeFor)
         setOtherChange(other)
         setOtherText(other && fresh.changeFor ? String(fresh.changeFor).replace(".", ",") : "")
+        setSplitText(moneyText(fresh.split?.amount))
       } catch {
         // Sem conexão: fica a versão que a tela abriu.
       }
@@ -406,9 +412,19 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
     touchedField("payment")
     // Tocar de novo na forma já escolhida não faz nada (antes apagava o "Pago" sem querer).
     if (state.paymentMethod === m) return
-    dispatch({ type: "set", patch: { paymentMethod: m, changeFor: null, paid: false } })
+    dispatch({ type: "set", patch: { paymentMethod: m, split: null, changeFor: null, paid: false } })
+    setSplitText("")
     setOtherChange(false)
     setOtherText("")
+  }
+
+  // Segunda forma: tocar de novo volta para uma só.
+  const pickSplit = (method: PaymentMethod | null) => {
+    touchedField("payment")
+    const split = method ? { method, amount: parseMoney(splitText) ?? 0 } : null
+    const cash = paidWith({ paymentMethod: state.paymentMethod, split, total: 0 }, "DINHEIRO")
+    dispatch({ type: "set", patch: { split, paid: false, ...(cash ? {} : { changeFor: null }) } })
+    if (!method) setSplitText("")
   }
 
   // Pedido por voz: itens entram sempre (somando em linhas iguais); campos só se ainda estão vazios.
@@ -422,6 +438,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
       const other = out.state.changeFor !== null && !CHANGE_OPTIONS.includes(out.state.changeFor)
       setOtherChange(other)
       setOtherText(other && out.state.changeFor ? String(out.state.changeFor).replace(".", ",") : "")
+      setSplitText(moneyText(out.state.split?.amount))
     }
     setVoiceFilled(new Set(out.filled))
     return { addressApplied: out.addressApplied }
@@ -480,17 +497,25 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
 
   const itemCount = state.lines.reduce((s, l) => s + l.quantity, 0)
   const paymentText = state.paymentMethod
-    ? paymentLabel(state.paymentMethod) + (state.paymentMethod === "PIX" && state.paid ? " (pago)" : "")
+    ? [state.paymentMethod, ...(state.split ? [state.split.method] : [])].map(paymentLabel).join(" + ") + (state.paymentMethod === "PIX" && state.paid ? " (pago)" : "")
     : "pagamento depois"
   // Taxa de entrega: só no botão (nunca liga sozinha). Abaixo de R$ 30 aparece só a dica.
   const feeHint = !state.chargeDelivery && status.subtotal > 0 && status.subtotal < FREE_DELIVERY_FROM ? `abaixo de ${formatBRL(FREE_DELIVERY_FROM)}` : null
+  const hasCash = paidWith({ ...state, total: status.total }, "DINHEIRO")
+  const splitHint = !state.split
+    ? null
+    : state.split.amount <= 0
+      ? `Escreva quanto vai ser em ${paymentLabel(state.split.method)}.`
+      : state.split.amount >= status.total
+        ? "Precisa ser menor que o total."
+        : paymentParts({ ...state, total: status.total })
   const changeHint =
-    state.paymentMethod !== "DINHEIRO"
+    !hasCash
       ? null
       : status.change !== null
         ? `Levar ${formatBRL(status.change)} de troco`
         : state.changeFor !== null
-          ? "Valor menor que o total, confirmar com o cliente."
+          ? `Valor menor que ${state.split ? "a parte em dinheiro" : "o total"}, confirmar com o cliente.`
           : otherChange
             ? null
             : "Cliente paga o valor certinho."
@@ -790,7 +815,43 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
               </button>
             ))}
           </div>
-          {state.paymentMethod === "PIX" && (
+          {state.paymentMethod && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[14px] text-stone-300">Uma parte em outra forma?</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {PAYMENTS.filter((m) => m !== state.paymentMethod).map((m) => {
+                  const on = state.split?.method === m
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => pickSplit(on ? null : m)}
+                      aria-pressed={on}
+                      className={`min-h-[48px] rounded-xl border px-4 text-[14px] font-bold ${chip(on)}`}
+                    >
+                      {paymentLabel(m)}
+                    </button>
+                  )
+                })}
+                {state.split && (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`Quanto em ${paymentLabel(state.split.method)}`}
+                    value={splitText}
+                    onChange={(e) => {
+                      setSplitText(e.target.value)
+                      dispatch({ type: "set", patch: { split: { method: state.split!.method, amount: parseMoney(e.target.value) ?? 0 } } })
+                    }}
+                    placeholder="R$"
+                    className={`${field} max-w-[120px]`}
+                  />
+                )}
+              </div>
+              {splitHint && <span className="text-[15px] font-bold text-orange-300">{splitHint}</span>}
+            </div>
+          )}
+          {state.paymentMethod === "PIX" && !state.split && (
             <button
               type="button"
               onClick={() => dispatch({ type: "set", patch: { paid: !state.paid } })}
@@ -802,7 +863,7 @@ export function OrderForm({ catalog, initial, editing, voiceEnabled = false, con
               {state.paid ? "Pago (Pix recebido)" : "Já pagou?"}
             </button>
           )}
-          {state.paymentMethod === "DINHEIRO" && (
+          {hasCash && (
             <div className="flex flex-col gap-2">
               <span className="text-[14px] text-stone-300">Troco para quanto?</span>
               <div className="grid grid-cols-5 gap-1.5">

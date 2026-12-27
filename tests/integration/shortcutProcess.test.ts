@@ -426,6 +426,20 @@ test("o nome do pedido vem do topo do print, sem o bairro, e não do pedaço que
   expect((await orders())[0].customerName).toBe("Lúcia")
 })
 
+test("duas formas sem os valores espera, e o print com a resposta imprime com os dois valores", async () => {
+  const two = { ...full, paymentMethod: "PIX", secondPayment: "DINHEIRO" } as const
+  const asked = "cliente: quero 2 pizza\ncliente: pix e dinheiro\nloja: quanto em cada?"
+  reads(raw(two, "Maria", asked))
+  expect(await snap()).toBe("❌ NÃO IMPRIMIU. Maria: quanto em cada forma: Pix e Dinheiro?")
+  expect(await orders()).toEqual([])
+
+  reads(raw({ ...two, paymentAmount: 10 }, "Maria", `${asked}\ncliente: 10 no pix`))
+  expect(await snap(image(), at(1))).toMatch(/^✅ Nº 1/)
+  const [order] = await orders()
+  expect(order).toMatchObject({ paymentMethod: "PIX", splitMethod: "DINHEIRO", splitAmount: order.total - 10 })
+  expect(await statuses()).not.toContain("HELD")
+})
+
 test("topo só com o bairro: o pedido entra sem nome, e não com o bairro no lugar", async () => {
   reads({ ...raw(full, "Jorja Costa"), customerName: "Jorja Costa" })
   expect(await snap()).toMatch(/^✅ Nº 1/)

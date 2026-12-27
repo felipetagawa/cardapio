@@ -106,7 +106,7 @@ export function checkChat(raw: unknown, catalog: Catalog, opts: { asked?: AskKin
     order,
     unclear,
     usualAddress: raw.usualAddress === true,
-    changeFor: order.paymentMethod === "DINHEIRO" ? change : null,
+    changeFor: order.paymentMethod === "DINHEIRO" || order.splitSaid?.method === "DINHEIRO" ? change : null,
     noChange: raw.noChange === true,
     questions: list(raw.questions).map((q) => ({
       heard: text(q.heard),

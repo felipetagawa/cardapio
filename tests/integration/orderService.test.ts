@@ -10,7 +10,7 @@ const pid = async (name: string) => (await prisma.product.findFirstOrThrow({ whe
 const eid = async (name: string) => (await prisma.extra.findFirstOrThrow({ where: { name } })).id
 const input = async (over: object = {}) => ({
   customerName: "Ana", customerPhone: null, pickup: false, address: "Rua A, 10", neighborhood: "Centro",
-  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, changeFor: null, paid: false,
+  lat: -21.05, lng: -49.69, addressInCity: true, note: null, paymentMethod: "PIX" as const, split: null, changeFor: null, paid: false,
   items: [{ productId: await pid("Calabresa"), quantity: 1, extraIds: [] }], ...over,
 })
 
@@ -174,6 +174,14 @@ test("edições ao mesmo tempo não duplicam os itens", async () => {
 test("pedido mostra o dia de trabalho em que entrou", async () => {
   const late = await createOrder(await input(), { source: "PANEL", now: new Date("2026-10-28T01:30:00-03:00") })
   expect(late.businessDay).toBe("2026-10-27")
+})
+
+test("duas formas: guarda, muda e recusa a parte que passa do total", async () => {
+  const split = { method: "PIX" as const, amount: 5 }
+  const o = await createOrder(await input({ paymentMethod: "DINHEIRO", split }), { source: "PANEL", now })
+  expect(o).toMatchObject({ paymentMethod: "DINHEIRO", split })
+  await expect(updateOrder(o.id, await input({ paymentMethod: "DINHEIRO", split: { method: "PIX", amount: o.total } }), { now })).rejects.toThrow("menor que o total")
+  expect(await updateOrder(o.id, await input({ paymentMethod: "DINHEIRO", split: null }), { now })).toMatchObject({ split: null })
 })
 
 test("a Fila mostra só o dia de trabalho, e o pedido de antes continua guardado", async () => {

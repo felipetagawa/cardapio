@@ -22,6 +22,7 @@ function webOrderInput(parsed: OrderInput): OrderInput {
     pickup: false,
     paid: false,
     note: null,
+    split: null,
     changeFor: parsed.paymentMethod === "DINHEIRO" ? parsed.changeFor : null,
     // O cliente vê o preço antes de pedir: a taxa segue a regra automática, nunca a escolha dele.
     chargeDelivery: undefined,

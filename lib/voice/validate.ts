@@ -1,6 +1,7 @@
 import type { Catalog } from "@/lib/catalog"
 import { personName } from "@/lib/domain/personName"
 import type { PaymentMethod } from "@/lib/domain/format"
+import { cashDue, resolveSplit, type Split, type SplitSaid } from "@/lib/domain/payment"
 import { priceOrder } from "@/lib/domain/pricing"
 import { normalizeRemovals } from "@/lib/domain/removals"
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
@@ -26,6 +27,7 @@ export type VoiceProblem =
   | { kind: "noNumber" }
   | { kind: "noPayment" }
   | { kind: "badChange" }
+  | { kind: "badSplit" }
   | { kind: "badPhone" }
 
 export type VoiceItem = { productId: number; name: string; quantity: number; extraIds: number[]; removals: string[]; heard: string }
@@ -55,6 +57,10 @@ export type VoiceResult = {
   pickup: boolean
   address: VoiceAddress | null
   paymentMethod: PaymentMethod | null
+  /** Segunda forma, já com o valor; null com uma forma só, ou se faltou o valor (`badSplit`). */
+  split: Split | null
+  /** A segunda forma como foi dita, para refazer a conta com o total com entrega. */
+  splitSaid: SplitSaid | null
   changeFor: number | null
   paid: boolean
   note: string | null
@@ -67,6 +73,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
 const int = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) ? v : null)
+const money = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null)
 const orNull = (s: string) => (s === "" ? null : s)
 
 /** Texto da resposta do modelo → objeto. JSON quebrado é erro (o formulário fica como estava). */
@@ -156,24 +163,35 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: City
     }
   }
 
-  const said = text(raw.paymentMethod) as PaymentMethod
-  const paymentMethod = PAYMENTS.includes(said) ? said : null
+  const payment = (v: unknown) => PAYMENTS.find((p) => p === text(v)) ?? null
+  const second = payment(raw.secondPayment)
+  const paymentMethod = payment(raw.paymentMethod) ?? second
+  const splitSaid: SplitSaid | null =
+    second && second !== paymentMethod
+      ? { method: second, amount: money(raw.secondAmount), mainAmount: money(raw.paymentAmount), half: raw.splitHalf === true }
+      : null
   if (!paymentMethod) problems.push({ kind: "noPayment" })
-  const paid = paymentMethod === "PIX" && raw.paid === true
+  // Com duas formas, é a parte do Pix: o pedido inteiro não está pago.
+  const paid = (paymentMethod === "PIX" || splitSaid?.method === "PIX") && raw.paid === true
+
+  const total = priceOrder(
+    items.map((i) => ({
+      unitPrice: products.get(i.productId)!.price,
+      extrasPrice: i.extraIds.reduce((s, id) => s + (extras.get(id)?.price ?? 0), 0),
+      quantity: i.quantity,
+    })),
+    pickup,
+    false, // pedido do painel: a taxa começa desligada
+  ).total
+  const resolved = splitSaid && resolveSplit(total, splitSaid)
+  const split = typeof resolved === "string" ? null : resolved
+  if (splitSaid && !split) problems.push({ kind: "badSplit" })
 
   let changeFor: number | null = null
-  const change = typeof raw.changeFor === "number" && Number.isFinite(raw.changeFor) && raw.changeFor > 0 ? raw.changeFor : null
+  const change = money(raw.changeFor)
   if (change !== null) {
-    const total = priceOrder(
-      items.map((i) => ({
-        unitPrice: products.get(i.productId)!.price,
-        extrasPrice: i.extraIds.reduce((s, id) => s + (extras.get(id)?.price ?? 0), 0),
-        quantity: i.quantity,
-      })),
-      pickup,
-      false, // pedido do painel: a taxa começa desligada
-    ).total
-    if (paymentMethod === "DINHEIRO" && change >= total) changeFor = change
+    const cash = cashDue({ total, paymentMethod, split })
+    if (cash !== null && change >= cash) changeFor = change
     else problems.push({ kind: "badChange" })
   }
 
@@ -193,6 +211,8 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: City
     pickup,
     address,
     paymentMethod,
+    split,
+    splitSaid,
     changeFor,
     paid,
     note: orNull(text(raw.note)),
@@ -210,6 +230,8 @@ export function itemOnly(r: VoiceResult): VoiceResult {
     pickup: false,
     address: null,
     paymentMethod: null,
+    split: null,
+    splitSaid: null,
     changeFor: null,
     paid: false,
     note: null,

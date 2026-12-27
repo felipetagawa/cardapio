@@ -55,3 +55,14 @@ export function personName(contact: string | null): string | null {
   // Sobrou só sinal ou emoji: não é ninguém.
   return words.some((w) => /[\p{L}\p{N}]/u.test(w)) ? words.join(" ") : null
 }
+
+const TITLE = /^(dona|seu|sra?|dra?|tia|tio)\.?$/i
+/** Começo de um bairro fora da lista: não dá para saber onde o nome começa. */
+const PLACE_START = new RegExp(`^(?:${KIND}|santa|santo|sao|nova|novo|alto)$`)
+
+/** Só o primeiro nome, para o cupom, de um nome já sem o bairro. "Dona Cida" fica inteiro. */
+export function firstName(name: string): string {
+  const [first, second] = name.trim().split(/\s+/)
+  if (PLACE_START.test(plain(first))) return name
+  return second && TITLE.test(first) ? `${first} ${second}` : first
+}

@@ -20,6 +20,8 @@ const result = (patch: Partial<VoiceResult> = {}): VoiceResult => ({
   pickup: false,
   address: null,
   paymentMethod: null,
+  split: null,
+  splitSaid: null,
   changeFor: null,
   paid: false,
   note: null,
@@ -128,6 +130,7 @@ describe("undoVoiceAttempt", () => {
       neighborhood: "",
       note: "",
       paymentMethod: null,
+      split: null,
       changeFor: null,
       paid: false,
     })

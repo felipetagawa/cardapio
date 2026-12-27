@@ -23,6 +23,7 @@ function rules(): string[] {
     "- Acréscimo pedido que não existe em CARDAPIO.acrescimos: não descarte; ponha em 'unknown' com heard 'acréscimo <o que pediu>' e quantity 1.",
     "- 'vai retirar', 'busca no balcão': pickup true. Entrega: pickup false e o endereço em 'address' como foi falado, número em algarismos ('quatrocentos e cinquenta' = '450').",
     "- Pagamento: PIX, DINHEIRO ou CARTAO; se não falou, NENHUM. 'troco pra cem' = changeFor 100. 'pix já pago' = paid true.",
+    "- Duas formas no mesmo pedido: a primeira em 'paymentMethod' e a outra em 'secondPayment'. '20 no pix e o resto em dinheiro' = PIX, secondPayment DINHEIRO, paymentAmount 20, sem secondAmount. 'metade pix metade cartão' = splitHalf true. 'pix e dinheiro', sem valores: deixe os valores de fora. Só ponha valor que foi dito; nunca calcule o resto. Trocar de forma ('melhor no pix') ou perguntar ('pix ou dinheiro?') não é pagar de duas formas: secondPayment NENHUM.",
     "- Nome do cliente e telefone só se forem ditos (ou escritos, no print). Outras instruções (ex.: 'portão azul', 'bem passado') em 'note'.",
   ]
 }

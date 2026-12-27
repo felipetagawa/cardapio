@@ -10,7 +10,7 @@ const catalog = {
   ],
   extras: [{ id: 9, name: "Bacon", price: 4, categorySlug: "salgados", showInLink: true }],
 }
-const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", addressNumber: "", place: null, neighborhood: "", note: "", paymentMethod: null, changeFor: null, paid: false, chargeDelivery: false }
+const empty: FormState = { lines: [], customerName: "", customerPhone: "", pickup: false, addressText: "", addressNumber: "", place: null, neighborhood: "", note: "", paymentMethod: null, split: null, changeFor: null, paid: false, chargeDelivery: false }
 const run = (...actions: Parameters<typeof formReducer>[1][]) => actions.reduce(formReducer, empty)
 
 test("dois toques na mesma casa = 2 unidades", () => {
@@ -107,6 +107,9 @@ test("editar: pedido do servidor vira formulário e volta igual", () => {
   expect(s.lines).toEqual([{ key: "1:9", productId: 1, quantity: 1, extraIds: [9], removals: [] }, { key: "1:", productId: 1, quantity: 2, extraIds: [], removals: [] }])
   expect(s).toMatchObject({ customerPhone: "17999990000", addressText: "Rua A", addressNumber: "10", place: { inCity: true, lat: -21.05, neighborhood: "Centro" } })
   expect(toOrderInput(s)).toMatchObject({ customerName: "Ana", address: "Rua A, 10", neighborhood: "Centro", lat: -21.05, addressInCity: true, note: "sem cebola", paymentMethod: "DINHEIRO", changeFor: 50 })
+  // Editar outra coisa não pode apagar a segunda forma de pagamento.
+  const split = { method: "PIX" as const, amount: 20 }
+  expect(toOrderInput(fromQueueOrder({ ...order, split }))).toMatchObject({ paymentMethod: "DINHEIRO", split, changeFor: 50 })
   expect(fromQueueOrder({ ...order, lat: null, lng: null, addressNeedsCheck: true }).place).toBeNull()
 })
 
@@ -126,7 +129,7 @@ test("pedido do link sem ponto no mapa guarda o bairro ao ser editado", () => {
   const order = {
     id: 8, number: 4, businessDay: "2026-11-29", stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z",
     customerName: "Bia", customerPhone: null, pickup: false, address: "Rua das Flores, 5", neighborhood: "Centro",
-    lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false,
+    lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", split: null, changeFor: null, paid: false,
     subtotal: 17, deliveryFee: 5, total: 22, pinned: false, printed: false, print: null, altered: false, everChanged: false, lastChange: null,
     items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 }],
   } as QueueOrder
@@ -182,7 +185,7 @@ test("taxa de entrega: desligada por padrão, liga no botão, some na retirada e
   expect(toOrderInput(s).chargeDelivery).toBe(false)
 })
 test("editar: o botão da taxa começa como o pedido estava (link com taxa = ligado)", () => {
-  const base = { id: 9, number: 5, stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z", customerName: "Bia", customerPhone: null, pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", changeFor: null, paid: false, subtotal: 17, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null, items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 }] }
+  const base = { id: 9, number: 5, stage: "QUEUED", source: "WEB", createdAt: "2026-11-29T22:00:00.000Z", customerName: "Bia", customerPhone: null, pickup: false, address: "Rua A, 1", neighborhood: null, lat: null, lng: null, addressNeedsCheck: true, note: null, paymentMethod: "PIX", split: null, changeFor: null, paid: false, subtotal: 17, total: 22, pinned: false, printed: false, altered: false, everChanged: false, lastChange: null, items: [{ productId: 1, name: "Frango c/ Catupiry", quantity: 1, extraIds: [], extras: [], extraPrices: [], removals: [], fryable: true, lineTotal: 17 }] }
   const withFee = fromQueueOrder({ ...base, deliveryFee: 5 } as unknown as QueueOrder)
   expect(withFee.chargeDelivery).toBe(true)
   expect(formStatus(withFee, catalog, null).total).toBe(22)

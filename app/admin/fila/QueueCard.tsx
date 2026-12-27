@@ -1,10 +1,11 @@
 "use client"
 
+import { paidWith, paymentText } from "@/lib/domain/payment"
 import Link from "next/link"
 import { useState } from "react"
 import { ArrowUp, Check, Clock, LoaderCircle, MapPin, Pencil, Printer, Store, Undo2, X } from "lucide-react"
 import { TIME_ZONE } from "@/lib/config"
-import { formatBRL, paymentLabel } from "@/lib/domain/format"
+import { formatBRL } from "@/lib/domain/format"
 import type { OrderAction, QueueOrder } from "@/lib/orders/types"
 import { printBadge, printButton, type PrintBadge, type PrintTone } from "@/lib/printing/view"
 import { useQueue } from "../QueueProvider"
@@ -85,8 +86,8 @@ export function QueueCard({ order, nowMs, onDone }: Props) {
       : "border border-stone-800 bg-stone-900"
 
   const payment = order.paymentMethod
-    ? paymentLabel(order.paymentMethod) +
-      (order.paymentMethod === "DINHEIRO" && order.changeFor ? ` (troco p/ ${formatBRL(order.changeFor)})` : "")
+    ? paymentText(order) +
+      (paidWith(order, "DINHEIRO") && order.changeFor ? ` (troco p/ ${formatBRL(order.changeFor)})` : "")
     : null
 
   return (

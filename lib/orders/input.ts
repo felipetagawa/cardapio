@@ -1,6 +1,8 @@
 import { normalizePhoneBR } from "@/lib/domain/whatsapp"
 import { normalizeRemovals } from "@/lib/domain/removals"
 import { MAX_EXTRAS_PER_ITEM, MAX_SAME_EXTRA } from "@/lib/domain/extras"
+import { paymentLabel } from "@/lib/domain/format"
+import type { Split } from "@/lib/domain/payment"
 import { ValidationError, type OrderInput, type PaymentMethod } from "./types"
 
 const PAYMENT_METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO"]
@@ -25,6 +27,16 @@ function tooManyOfOne(ids: number[]): boolean {
 
 function isId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0
+}
+
+/** A segunda forma: outra que a primeira, e com valor. Se cabe no total, quem confere é o serviço. */
+function parseSplit(value: unknown, main: PaymentMethod | null): Split | null {
+  if (value === undefined || value === null) return null
+  const { method, amount } = value as Record<string, unknown>
+  if (!main || method === main || !PAYMENT_METHODS.includes(method as PaymentMethod)) throw new ValidationError("Forma de pagamento inválida")
+  const rounded = Math.round((finiteNumber(amount) ?? 0) * 100) / 100
+  if (rounded <= 0) throw new ValidationError(`Escreva quanto vai ser em ${paymentLabel(method as PaymentMethod)}`)
+  return { method: method as PaymentMethod, amount: rounded }
 }
 
 export function parseOrderInput(body: unknown): OrderInput {
@@ -64,6 +76,7 @@ export function parseOrderInput(body: unknown): OrderInput {
 
   const phone = text(b.customerPhone)
   const changeFor = finiteNumber(b.changeFor)
+  const split = parseSplit(b.split, paymentMethod)
 
   return {
     customerName: text(b.customerName),
@@ -76,6 +89,7 @@ export function parseOrderInput(body: unknown): OrderInput {
     addressInCity: b.addressInCity === true,
     note: text(b.note),
     paymentMethod,
+    split,
     changeFor: changeFor !== null && changeFor > 0 ? changeFor : null,
     paid: b.paid === true,
     items,
