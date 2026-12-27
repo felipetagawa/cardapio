@@ -51,6 +51,14 @@ describe("buildReceipt", () => {
     ["~ Zé da moto", "Zé"],
     ["D'Ávila", "D'Ávila"],
     ["Ana 2024", "Ana"],
+    // O bairro vem na frente: o cupom leva o último nome.
+    ["Centro Maria", "Maria"],
+    ["Vila Nova João", "João"],
+    ["Jardim das Flores Ana", "Ana"],
+    ["Cohab 2 Dona Cida", "Dona Cida"],
+    ["Centro Maria da Silva", "Maria"],
+    ["Maria Souza", "Souza"],
+    ["Jardim", null],
     ["Cliente Rua 7", null],
     ["Tio do gás", null],
     ["Moça da farmácia", null],
@@ -67,9 +75,13 @@ describe("buildReceipt", () => {
     expect(lines[lines.indexOf("ENTREGA") + 1]).toBe("Final 1234")
   })
 
-  test("nome digitado no painel ou no site sai como foi escrito", () => {
-    const lines = texts(buildReceipt({ ...base, source: "PANEL", customerName: "Farmácia" }, "NEW"))
-    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe("Farmácia")
+  test.each([
+    ["Farmácia", "Farmácia"],
+    ["Centro Maria", "Maria"],
+    ["Dona", "Dona"],
+  ])("nome %j lançado no painel: o cupom leva %j", (customerName, printed) => {
+    const lines = texts(buildReceipt({ ...base, source: "PANEL", customerName }, "NEW"))
+    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe(printed)
   })
 
   test("pedido novo de entrega, na ordem do cupom", () => {

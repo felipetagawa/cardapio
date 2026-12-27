@@ -1,6 +1,6 @@
 import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { contactName, firstName } from "@/lib/domain/personName"
+import { firstName, lastName } from "@/lib/domain/personName"
 import { changeToBring } from "@/lib/domain/pricing"
 import type { QueueOrder } from "@/lib/orders/types"
 import { RECEIPT_LOGO } from "@/lib/printing/constants"
@@ -118,13 +118,19 @@ function header(order: ReceiptOrder): ReceiptLine[] {
   ]
 }
 
-/** Quem digita o nome no painel ou no site escreve o que quer ler; o do contato pode não ser nome. */
-const FROM_CHAT: ReceiptOrder["source"][] = ["SHORTCUT", "WHATSAPP"]
+/**
+ * No site, o cliente escreve o próprio nome: vai o primeiro. No resto, o nome segue o contato da loja,
+ * com o bairro na frente: vai o último. O do painel sai mesmo sem parecer nome, porque alguém o digitou.
+ */
+function printedName(order: ReceiptOrder): string | null {
+  if (!order.customerName) return null
+  if (order.source === "WEB") return firstName(order.customerName)
+  return lastName(order.customerName) ?? (order.source === "PANEL" ? firstName(order.customerName) : null)
+}
 
 /** O nome ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. */
 function nameLine(order: ReceiptOrder): string | null {
-  const name = order.customerName && (FROM_CHAT.includes(order.source) ? contactName(order.customerName) : firstName(order.customerName))
-  return name || (order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null)
+  return printedName(order) || (order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null)
 }
 
 function who(order: ReceiptOrder): ReceiptLine[] {

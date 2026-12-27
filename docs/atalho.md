@@ -63,7 +63,7 @@ No segundo print, deixe aparecer **o pedido e a resposta**: é pelas mensagens r
 
 ### O nome no cupom
 
-Sai o nome que o cliente disse na conversa ou, sem ele, o do contato, se parecer nome de gente: `Maria Pastel 🥟` vira `Maria`, e `Cliente Rua 7` sai sem nome. Contato não salvo sai como `Final 1234`, o fim do telefone.
+Sai o nome que o cliente disse na conversa ou, sem ele, o do contato, se parecer nome de gente. Vai só o **último nome**, porque o contato é salvo com o bairro na frente: `Centro Maria` e `Maria Pastel 🥟` viram `Maria`, e `Cliente Rua 7` sai sem nome. Contato não salvo sai como `Final 1234`, o fim do telefone.
 
 ### Áudio, foto e pedido comprido
 

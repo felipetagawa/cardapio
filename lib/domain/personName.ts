@@ -11,10 +11,11 @@ export function firstName(name: string): string {
   return second && TITLE.test(first) ? `${first} ${second}` : first
 }
 
-/** Contato que começa assim descreve alguém ou alguma coisa, não é um nome. */
+/** Palavras de contato que descrevem alguém ou um lugar, não são nome. */
 const NOT_A_NAME = new Set(
   ("cliente clientes contato numero novo nova whatsapp zap pedido entrega entregador motoboy pix sem nome desconhecido " +
-    "rua avenida av travessa bairro casa apto apartamento predio condominio chacara sitio fazenda " +
+    "rua avenida av travessa bairro centro jardim jd vila parque pq residencial conjunto cohab cdhu distrito loteamento bis " +
+    "casa apto apartamento predio condominio chacara sitio fazenda " +
     "loja mercado mercadinho bar lanchonete padaria farmacia posto escola igreja salao oficina empresa hotel hospital grupo " +
     "vizinho vizinha amigo amiga amor mae pai filho filha irmao irma primo prima esposa marido namorado namorada " +
     "moco moca homem mulher menino menina rapaz senhor senhora gas agua luz internet taxi uber o a os as e um uma no na").split(" ")
@@ -26,12 +27,19 @@ function isName(word: string | undefined): word is string {
   return plain.length >= 2 && /[aeiouy]/.test(plain) && !NOT_A_NAME.has(plain)
 }
 
-/** O primeiro nome de um contato, ou null se não parece nome de gente. */
-export function contactName(contact: string): string | null {
+const LINK = /^(de|do|da|dos|das)$/i
+
+/**
+ * O último nome, ou null se nada parece nome de gente. A loja salva o contato com o bairro na frente
+ * ("Centro Maria"): a primeira palavra seria o bairro. "da moto" e "da Silva" completam o nome de antes.
+ */
+export function lastName(contact: string): string | null {
   // NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram letras comuns, que a impressora tem.
   const words = contact.normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}'’.\s-]/gu, " ").trim().split(/\s+/)
-  const [first, second] = words
-  if (/\d/.test(first ?? "")) return null
-  if (TITLE.test(first ?? "")) return isName(second) && !/\d/.test(second) ? `${first} ${second}` : null
-  return isName(first) ? first : null
+  for (let i = words.length - 1; i >= 0; i--) {
+    const [before, word] = [words[i - 1] ?? "", words[i]]
+    if (/\d/.test(word) || TITLE.test(word) || LINK.test(before) || !isName(word)) continue
+    return TITLE.test(before) ? `${before} ${word}` : word
+  }
+  return null
 }
