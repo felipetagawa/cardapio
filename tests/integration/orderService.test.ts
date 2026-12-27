@@ -151,7 +151,7 @@ describe("desfazer retirada e entrega", () => {
     const back = await applyOrderAction(o.id, "unpickup", { now })
     expect(back.stage).toBe("READY")
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).doneAt).toBeNull()
-    expect((await listQueue()).map((q) => q.id)).toContain(o.id)
+    expect((await listQueue(now)).map((q) => q.id)).toContain(o.id)
   })
   test("entregue volta para a rua", async () => {
     const o = await createOrder(await input(), { source: "PANEL", now })
@@ -176,6 +176,14 @@ test("pedido mostra o dia de trabalho em que entrou", async () => {
   expect(late.businessDay).toBe("2026-10-27")
 })
 
+test("a Fila mostra só o dia de trabalho, e o pedido de antes continua guardado", async () => {
+  const old = await createOrder(await input(), { source: "PANEL", now })
+  // 5h59 do dia seguinte ainda é a mesma noite; às 6h a Fila começa vazia.
+  expect((await listQueue(new Date("2026-10-28T05:59:00-03:00"))).map((q) => q.id)).toEqual([old.id])
+  expect(await listQueue(new Date("2026-10-28T06:00:00-03:00"))).toEqual([])
+  expect(await prisma.order.findUnique({ where: { id: old.id } })).toMatchObject({ stage: "QUEUED" })
+})
+
 test("cliente conhecido diz se o endereço ficou para confirmar", async () => {
   await createOrder(await input({ customerPhone: "5517999990000" }), { source: "PANEL", now })
   expect(await findCustomer("17999990000")).toMatchObject({ address: "Rua A, 10", inCity: true })
@@ -188,7 +196,7 @@ test("despacho é tudo ou nada", async () => {
   const b = await createOrder(await input(), { source: "PANEL", now })
   await applyOrderAction(a.id, "ready", { now })
   await expect(dispatchOrders([a.id, b.id], { now })).rejects.toThrow()
-  expect((await listQueue()).find((o) => o.id === a.id)?.stage).toBe("READY")
+  expect((await listQueue(now)).find((o) => o.id === a.id)?.stage).toBe("READY")
 })
 
 describe("acréscimos fora do cardápio", () => {

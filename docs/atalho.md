@@ -63,7 +63,7 @@ No segundo print, deixe aparecer **o pedido e a resposta**: é pelas mensagens r
 
 ### O nome no cupom
 
-Sai o nome do contato inteiro, como está no topo da conversa: `Jorja Costa Lúcia` sai com o bairro e o nome. Contato não salvo sai com o nome que o cliente disse na conversa ou, sem ele, como `Final 1234`, o fim do telefone.
+Sai o nome do contato, sem o bairro: `Jorja Costa Lúcia` vira `Lúcia`. Os bairros reconhecidos estão em `lib/domain/personName.ts`; um que não esteja lá sai junto do nome. Contato não salvo sai com o nome que o cliente disse na conversa ou, sem ele, como `Final 1234`, o fim do telefone.
 
 ### Print repetido
 
@@ -99,7 +99,7 @@ Se não aparecer aviso nenhum, olhe a Fila antes de lançar à mão: o pedido po
 
 ## A faixa na Fila
 
-Tudo o que não virou pedido aparece aqui, por até 12 horas.
+Tudo o que não virou pedido aparece aqui, por até 12 horas e só no mesmo dia (o dia da loja vira às 6h).
 
 - **Abrir** mostra a tela de pedido já preenchida, com o que falta escrito em cima. Salvar lança o pedido.
 - **Descartar** tira o print da faixa.

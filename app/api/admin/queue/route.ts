@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       console.error("Situação da impressora falhou:", e)
       return null
     })
-    const orders = await listQueue()
+    const orders = await listQueue(now)
     // null: WhatsApp desligado, e o painel nem mostra a aba. Se falhar, a fila chega mesmo assim.
     const waiting = await countWaiting(now).catch((e: unknown) => {
       console.error("Conversas do WhatsApp falharam:", e)

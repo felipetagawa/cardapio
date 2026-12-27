@@ -110,7 +110,7 @@ test("pedido completo: entra na fila, cria o cupom e avisa", async () => {
   expect(order.sourceRef).toMatch(/^print:[0-9a-f]{64}$/)
   expect(await prisma.printJob.findMany()).toMatchObject([{ orderId: order.id, kind: "NEW", status: "PENDING" }])
   expect(await rows()).toMatchObject([{ status: "LAUNCHED", orderId: order.id, contactKey: "nome:maria", deviceId: "aparelho-1" }])
-  expect(await listQueue()).toHaveLength(1)
+  expect(await listQueue(NOW)).toHaveLength(1)
 })
 
 test("taxa de R$ 5 abaixo de R$ 30, como no site", async () => {
@@ -420,10 +420,16 @@ test("o pedido de ontem não segura o de hoje", async () => {
   expect(await snap()).toMatch(/^✅ Nº 1 · Maria/)
 })
 
-test("o nome do pedido é o topo do print, inteiro, e não o pedaço que a IA escolheu", async () => {
+test("o nome do pedido vem do topo do print, sem o bairro, e não do pedaço que a IA escolheu", async () => {
   reads({ ...raw(full, "Jorja Costa Lúcia"), customerName: "Jorja Costa" })
   await snap()
-  expect((await orders())[0].customerName).toBe("Jorja Costa Lúcia")
+  expect((await orders())[0].customerName).toBe("Lúcia")
+})
+
+test("topo só com o bairro: o pedido entra sem nome, e não com o bairro no lugar", async () => {
+  reads({ ...raw(full, "Jorja Costa"), customerName: "Jorja Costa" })
+  expect(await snap()).toMatch(/^✅ Nº 1/)
+  expect((await orders())[0].customerName).toBeNull()
 })
 
 test("contato que é um número: vale o nome dito na conversa", async () => {

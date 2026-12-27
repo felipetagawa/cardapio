@@ -325,9 +325,10 @@ export async function dispatchOrders(ids: number[], opts: Opts = {}): Promise<Qu
   }, TX_OPTIONS)
 }
 
-export async function listQueue(): Promise<QueueOrder[]> {
+/** Só os pedidos do dia de trabalho. Na correria ninguém marca "Entregue": os de antes ficam no Histórico. */
+export async function listQueue(now = new Date()): Promise<QueueOrder[]> {
   const rows = await prisma.order.findMany({
-    where: { stage: { in: ACTIVE_STAGES } },
+    where: { stage: { in: ACTIVE_STAGES }, businessDay: businessDay(now) },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: orderInclude,
   })

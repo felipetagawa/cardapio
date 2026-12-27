@@ -1,4 +1,5 @@
 import type { Catalog } from "@/lib/catalog"
+import { personName } from "@/lib/domain/personName"
 import type { PaymentMethod } from "@/lib/domain/format"
 import { priceOrder } from "@/lib/domain/pricing"
 import { normalizeRemovals } from "@/lib/domain/removals"
@@ -187,7 +188,7 @@ export function validateVoiceOrder(raw: unknown, catalog: Catalog, streets: City
   return {
     items,
     problems,
-    customerName: orNull(text(raw.customerName)),
+    customerName: personName(text(raw.customerName)),
     phone,
     pickup,
     address,

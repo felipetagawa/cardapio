@@ -3,6 +3,7 @@ import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from
 import { sameAddress } from "@/lib/domain/changes"
 import prisma from "@/lib/prisma"
 import { settleConversations } from "@/lib/whatsapp/settle"
+import { businessDay } from "@/lib/domain/businessDay"
 import { snapInput, type SnapDraft } from "./decide"
 import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
@@ -40,7 +41,7 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
       : (await prisma.order.findMany({ where: { sourceRef: { in: launching } }, select: { sourceRef: true } })).map((o) => o.sourceRef)
   )
   return rows
-    .filter((r) => !entered.has(sourceRef(r.imageHash)))
+    .filter((r) => !entered.has(sourceRef(r.imageHash)) && businessDay(r.createdAt) === businessDay(now))
     .map((r) => {
       const held = r.status === "HELD"
       const read = held || r.note !== null

@@ -52,6 +52,12 @@ beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
+test("a faixa também vira com o dia", async () => {
+  await snap(noNumber, "Maria", new Date("2026-12-25T05:50:00-03:00"))
+  expect(await listHeld(new Date("2026-12-25T05:59:00-03:00"))).toHaveLength(1)
+  expect(await listHeld(new Date("2026-12-25T06:00:00-03:00"))).toEqual([])
+})
+
 test("segurado, não lido e sem pedido aparecem; lançado não; o mais antigo primeiro", async () => {
   await snap(new Error("caiu"), "", at(1))
   await snap(noNumber, "Maria", NOW)
@@ -109,7 +115,7 @@ test("lançar duas vezes cria um pedido e tira da faixa", async () => {
   const first = await launchHeld(row.id, input, NOW)
   expect(first).toMatchObject({ source: "SHORTCUT", stage: "QUEUED", customerName: "Maria" })
   expect((await launchHeld(row.id, input, at(1))).id).toBe(first.id)
-  expect(await listQueue()).toHaveLength(1)
+  expect(await listQueue(NOW)).toHaveLength(1)
   expect(await listHeld(at(2))).toEqual([])
   expect(await prisma.shortcutRead.findMany()).toMatchObject([{ status: "LAUNCHED", orderId: first.id }])
 })
@@ -119,7 +125,7 @@ test("o print que já saiu da faixa não vira pedido por uma tela antiga", async
   const input = { ...(await getHeldInput(row.id)).input!, address: "Rua Sete de Setembro, 115" }
   await snap(noNumber, "Maria", at(1)) // o print novo do contato fecha o anterior
   await expect(launchHeld(row.id, input, at(2))).rejects.toThrow("Esse print já saiu da faixa. Confira na Fila.")
-  expect(await listQueue()).toHaveLength(0)
+  expect(await listQueue(NOW)).toHaveLength(0)
 })
 
 test("descartar tira da faixa", async () => {
@@ -165,7 +171,7 @@ test("lançado direto com aviso de Pix: aparece na faixa, e descartar não deixa
   await discardHeld(row.id)
   expect(await listHeld(NOW)).toEqual([])
   expect((await snap(full, "Maria", at(1))).notice).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
-  expect(await listQueue()).toHaveLength(1)
+  expect(await listQueue(NOW)).toHaveLength(1)
 })
 
 test("leituras com mais de 7 dias são apagadas; o pedido fica", async () => {

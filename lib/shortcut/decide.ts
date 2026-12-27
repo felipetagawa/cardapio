@@ -1,4 +1,5 @@
 import type { Catalog } from "@/lib/catalog"
+import { personName } from "@/lib/domain/personName"
 import { draftInput, type Draft } from "@/lib/whatsapp/draft"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
@@ -13,11 +14,12 @@ export type SnapWarning = "paid" | "change"
 export type SnapDraft = Draft & { warnings?: SnapWarning[] }
 
 /**
- * Rascunho do print → pedido. O nome é o topo da conversa, inteiro: a IA já escolheu só o bairro de um
- * contato salvo como "Bairro Fulana". O nome dito na conversa vale quando o topo é um número.
+ * Rascunho do print → pedido. O nome é o topo da conversa sem o bairro, e não o que a IA escolheu: ela
+ * já ficou com o bairro de um contato salvo como "Jorja Costa Lúcia". O nome dito na conversa vale
+ * quando o topo é um número ou só o bairro.
  */
 export const snapInput = (draft: SnapDraft, contact: Parameters<typeof draftInput>[1], customer: Parameters<typeof draftInput>[2]) =>
-  draftInput({ ...draft, name: contact.name ?? draft.name }, contact, customer)
+  draftInput({ ...draft, name: personName(contact.name) ?? personName(draft.name) }, { ...contact, name: null }, customer)
 
 export type SnapDecision =
   | { kind: "launch"; order: ChatOrder; warnings: SnapWarning[] }

@@ -118,9 +118,9 @@ function header(order: ReceiptOrder): ReceiptLine[] {
 }
 
 /**
- * O nome inteiro ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. Não
- * dá para cortar: a loja salva o contato com o bairro na frente ("Jorja Costa Lúcia"), e a primeira
- * palavra seria o bairro. NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram as comuns, que a impressora tem.
+ * O nome inteiro ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. O
+ * bairro do contato já saiu quando o pedido entrou (`personName`); cortar aqui por posição já deixou só
+ * o bairro. NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram as comuns, que a impressora tem.
  */
 function nameLine(order: ReceiptOrder): string | null {
   const name = sanitize((order.customerName ?? "").normalize("NFKC"))

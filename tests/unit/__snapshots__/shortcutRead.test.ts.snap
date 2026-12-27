@@ -37,7 +37,7 @@ exports[`os prompts que já existem não mudam 3`] = `
 PRIMEIRO leia todas as imagens e escreva em 'transcript' só o texto das mensagens que fazem o pedido, na ordem, sem horários. Depois preencha os outros campos a partir disso. Devolva só o JSON do esquema.
 - O pedido do cliente pode estar espalhado em várias mensagens (balões à esquerda): junte tudo. Se o cliente mudar de ideia ('troca o frango por carne', 'tira a coca'), vale a última versão.
 - Mensagens da loja (balões à direita, verdes) não são pedido. Só valem se confirmarem ou repetirem o pedido do cliente (ex.: 'Anotado: 2 pizza e 1 coca').
-- O nome do contato no topo da conversa pode ser o nome do cliente; use em 'customerName' se for nome de pessoa (não 'Cliente', número de telefone ou apelido estranho).
+- O nome do contato no topo da conversa pode ser o nome do cliente; use em 'customerName' se for nome de pessoa (não 'Cliente', número de telefone ou apelido estranho). A loja costuma salvar o bairro junto: em 'Jorja Costa Lúcia', Jorja Costa é o bairro e 'customerName' é só 'Lúcia'.
 - Telefone só se aparecer escrito numa mensagem ou no topo.
 - Use apenas ids que existem em CARDAPIO.produtos. Nunca invente produto. 'Pizza' sozinho é o produto Pizza; 'frango com catupiry' é 'Frango c/ Catupiry'; 'coca dois litros' é 'Coca-Cola 2 L'.
 - Item que não existe no cardápio (ex.: pastel de camarão) vai em 'unknown', com o que foi ouvido em 'heard' e a quantidade.
