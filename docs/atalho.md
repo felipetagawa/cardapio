@@ -91,7 +91,7 @@ Tudo o que não virou pedido aparece aqui, por até 12 horas.
 | Na faixa | O que fazer |
 |---|---|
 | `Maria: confira e lance` | **Imprimir direto** está desligado. Abra, confira e salve. |
-| `Maria: falta o endereço` | **Abra**. Se o contato já pediu antes, aparece o endereço do último pedido: confira se é a mesma pessoa e toque em **Usar**. Senão, digite. Print de conversa de outro dia não é lido. |
+| `Maria: falta o endereço` | **Abra**. Se alguém com esse nome já pediu antes, aparecem os endereços (até 3, com a data): toque em **Usar** no certo. Duas pessoas com o mesmo nome aparecem as duas. Senão, digite. Print de conversa de outro dia não é lido. |
 | `Maria: falta o número da casa` | Pergunte ao cliente e faça outro print, ou abra e complete. |
 | `Maria: mandou áudio: ouça antes` | Ouça, mande `Fechado: ...` e faça outro print. |
 | `Maria: mandou foto: veja antes` | Veja a foto, mande `Fechado: ...` e faça outro print. |

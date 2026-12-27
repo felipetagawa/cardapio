@@ -18,7 +18,7 @@ export function heldSentence(p: HeldPrint): string {
 const day = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: TIME_ZONE })
 
 /** Título da sugestão de endereço: a data ajuda a ver se é a mesma pessoa. */
-export const lastAddressTitle = (last: { name: string | null; at: string }) => `Último pedido de ${last.name ?? "cliente"}, ${day.format(new Date(last.at))}`
+export const lastAddressTitle = (last: { name: string | null; at: string }) => `Pedido de ${last.name ?? "cliente"}, ${day.format(new Date(last.at))}`
 
 /** O topo da tela de lançar, aberta pela faixa. */
 export function heldNote(who: string | null, missing: string[], warnings: string[] = []): string {

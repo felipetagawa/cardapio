@@ -84,7 +84,7 @@ test("abrir traz itens, endereço e pagamento lidos", async () => {
     },
   })
   const failed = await snap(new Error("caiu"))
-  expect(await getHeldInput(failed.id)).toEqual({ input: null, who: null, missing: [], warnings: [], lastAddress: null })
+  expect(await getHeldInput(failed.id)).toEqual({ input: null, who: null, missing: [], warnings: [], lastAddresses: [] })
 })
 
 test("com impressão direta desligada, o aviso de Pix vai no iPhone, na faixa e na tela", async () => {
@@ -210,18 +210,20 @@ test("imprimir direto: começa ligado e só aceita ligado ou desligado", async (
   expect((await getPrinterStatus(NOW)).snapAutoLaunch).toBe(false)
 })
 
-test("falta o endereço e o contato tem nome: sugere o do último pedido, sem preencher", async () => {
-  await snap({ ...full, address: { street: "Rua Velha", number: "1" } }, "Carlos", at(-3 * 24 * 60))
-  await snap(full, "Carlos", at(-2 * 24 * 60))
-  await snap({ ...full, address: { street: "Rua C", number: "3" } }, "Carla", at(-24 * 60))
-  const row = await snap({ ...full, address: undefined }, "Carlos")
-  const held = await getHeldInput(row.id)
+test("falta o endereço: sugere todos os que já pediram com esse nome, sem repetir nem preencher", async () => {
+  const other = { ...full, address: { street: "Rua Nova", number: "20" } }
+  await snap(full, "Maria", at(-9 * 24 * 60))
+  await snap(other, "Maria", at(-3 * 24 * 60))
+  await snap({ ...full, address: { street: "R. Sete de Setembro", number: "115" } }, "Maria", at(-2 * 24 * 60))
+  await snap({ ...full, address: { street: "Rua C", number: "3" } }, "Marta", at(-24 * 60))
+  const held = await getHeldInput((await snap({ ...full, address: undefined }, "Maria")).id)
   expect(held.input!.address).toBeNull()
-  expect(held.lastAddress).toMatchObject({ name: "Carlos", address: "Rua Sete de Setembro, 115", at: at(-2 * 24 * 60).toISOString() })
+  expect(held.lastAddresses.map((a) => a.at)).toEqual([at(-2 * 24 * 60).toISOString(), at(-3 * 24 * 60).toISOString()])
+  expect(held.lastAddresses[1]).toMatchObject({ name: "Maria", address: "Rua Nova, 20" })
 })
 
 test("não sugere endereço quando o print já tem um, nem para contato novo", async () => {
   await snap(full, "Carlos", at(-2 * 24 * 60))
-  expect((await getHeldInput((await snap(noNumber, "Carlos")).id)).lastAddress).toBeNull()
-  expect((await getHeldInput((await snap({ ...full, address: undefined }, "Bia")).id)).lastAddress).toBeNull()
+  expect((await getHeldInput((await snap(noNumber, "Carlos")).id)).lastAddresses).toEqual([])
+  expect((await getHeldInput((await snap({ ...full, address: undefined }, "Bia")).id)).lastAddresses).toEqual([])
 })

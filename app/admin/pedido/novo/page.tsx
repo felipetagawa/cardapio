@@ -36,7 +36,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: { c
       conversation={id !== null && chat ? { id, seen: chat.seen, seq: chat.seq } : null}
       heldId={held?.input ? printId : null}
       note={note}
-      lastAddress={held?.lastAddress ?? null}
+      lastAddresses={held?.lastAddresses ?? []}
       voiceEnabled={Boolean(process.env.GEMINI_API_KEY)}
     />
   )

@@ -1,5 +1,6 @@
 import { findCustomer, createOrder, getOrder, knownCustomer } from "@/lib/orders/service"
 import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
+import { sameAddress } from "@/lib/domain/changes"
 import prisma from "@/lib/prisma"
 import { draftInput } from "@/lib/whatsapp/draft"
 import { settleConversations } from "@/lib/whatsapp/settle"
@@ -58,33 +59,45 @@ export async function listHeld(now: Date): Promise<HeldPrint[]> {
 
 export type LastAddress = NonNullable<ReturnType<typeof knownCustomer>> & { at: string }
 
+const MAX_ADDRESSES = 3
+/** Pedidos olhados para trás: bastam para achar os endereços em uso, mesmo de quem pede toda semana. */
+const ORDERS_BACK = 60
+
 /**
- * O endereço do último pedido de um contato salvo com nome. Outra pessoa pode ter o mesmo nome: a tela
- * só sugere, com a data. (Contato que é um número já é procurado pelo telefone na própria tela.)
+ * Os endereços dos últimos pedidos de um contato salvo com nome, do mais novo para o mais antigo. O nome
+ * não diz quem é: duas Marias aparecem as duas, e quem escolhe é a pessoa. (Contato que é um número já é
+ * procurado pelo telefone na própria tela.)
  */
-async function lastAddressOf(title: string | null): Promise<LastAddress | null> {
+async function lastAddressesOf(title: string | null): Promise<LastAddress[]> {
   const key = contactKey(title)
-  if (!key?.startsWith("nome:")) return null
-  const last = await prisma.order.findFirst({
+  if (!key?.startsWith("nome:")) return []
+  const orders = await prisma.order.findMany({
     where: {
       address: { not: null },
       stage: { not: "CANCELED" },
       OR: [{ customerName: { equals: title!, mode: "insensitive" } }, { shortcutReads: { some: { contactKey: key } } }],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: ORDERS_BACK,
   })
-  const known = last && knownCustomer(last)
-  return known ? { ...known, at: last.createdAt.toISOString() } : null
+  const found: LastAddress[] = []
+  for (const order of orders) {
+    const known = knownCustomer(order)
+    if (!known || found.some((f) => sameAddress(f.address, known.address))) continue
+    found.push({ ...known, at: order.createdAt.toISOString() })
+    if (found.length === MAX_ADDRESSES) break
+  }
+  return found
 }
 
 /** O que foi lido, para abrir na tela de lançar e completar. */
 export async function getHeldInput(
   id: number
-): Promise<{ input: OrderInput | null; who: string | null; missing: string[]; warnings: string[]; lastAddress: LastAddress | null }> {
+): Promise<{ input: OrderInput | null; who: string | null; missing: string[]; warnings: string[]; lastAddresses: LastAddress[] }> {
   const row = await prisma.shortcutRead.findUnique({ where: { id } })
   if (!row) throw new NotFoundError("Esse print não existe mais")
   const draft = row.status === "HELD" ? (row.draft as SnapDraft | null) : null
-  if (!draft) return { input: null, who: null, missing: [], warnings: [], lastAddress: null }
+  if (!draft) return { input: null, who: null, missing: [], warnings: [], lastAddresses: [] }
   const key = contactKey(row.contactTitle)
   const phone = key?.startsWith("tel:") ? key.slice(4) : null
   const contact = { phone, name: phone ? null : row.contactTitle }
@@ -94,7 +107,7 @@ export async function getHeldInput(
     who: row.contactTitle,
     missing: row.missing,
     warnings: warningTexts(draft),
-    lastAddress: !draft.order.pickup && draft.order.address === null ? await lastAddressOf(row.contactTitle) : null,
+    lastAddresses: !draft.order.pickup && draft.order.address === null ? await lastAddressesOf(row.contactTitle) : [],
   }
 }
 
