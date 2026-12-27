@@ -246,11 +246,17 @@ test("pedido que já entrou: o aviso do Pix vai junto, e o pedido não muda", as
   expect((await orders()).map((o) => o.paid)).toEqual([false])
 })
 
-test("áudio na conversa: não cria pedido, avisa e fica na faixa", async () => {
+test("áudio com o pedido completo: entra, e o aviso fica no iPhone e na faixa", async () => {
   reads({ ...raw(full), unread: "AUDIO" })
-  expect(await snap()).toBe("❌ NÃO IMPRIMIU. Maria: mandou áudio: ouça antes.")
+  expect(await snap()).toMatch(/^✅ Nº 1 · Maria.*Mandou áudio: ouça\./)
+  expect(await orders()).toHaveLength(1)
+  expect(await listHeld(at(1))).toMatchObject([{ who: "Maria", note: "entrou com o nº 1", warnings: ["Mandou áudio: ouça."] }])
+})
+
+test("áudio com o pedido incompleto: não cria pedido e diz o que falta", async () => {
+  reads({ ...raw(noNumber), unread: "AUDIO" })
+  expect(await snap()).toBe("❌ NÃO IMPRIMIU. Maria: falta o número da casa; mandou áudio: ouça antes.")
   expect(await orders()).toHaveLength(0)
-  expect(await listHeld(at(1))).toMatchObject([{ who: "Maria", missing: ["mandou áudio: ouça antes"] }])
 })
 
 test("começo cortado e depois o resto: o print seguinte é lido junto e lança um só", async () => {

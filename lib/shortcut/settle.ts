@@ -15,7 +15,7 @@ export async function settlePrints(order: QueueOrder, names: (string | null)[], 
   const done = held.filter((row) => {
     const draft = row.draft as SnapDraft | null
     // Com alguma dúvida (áudio, parte cortada), o print pode ter mais do que entrou.
-    if (!draft || row.missing.length > 0) return false
+    if (!draft || row.missing.length > 0 || draft.warnings?.some((w) => w === "audio" || w === "photo" || w === "media")) return false
     const key = contactKey(row.contactTitle)
     const phone = key?.startsWith("tel:") ? key.slice(4) : null
     return likeness({ ...draft.order, phone, names: [phone ? null : row.contactTitle, draft.name] }, { ...order, phone: order.customerPhone, names: [order.customerName, ...names] }) === "same"

@@ -118,13 +118,20 @@ describe("o que fazer com o print", () => {
   }
   const CUT = "o começo do pedido não aparece: suba a tela e faça outro print"
 
-  test("áudio, foto ou começo cortado seguram o pedido que parece completo", () => {
-    expect(held(full, { unread: "AUDIO" })).toEqual(["mandou áudio: ouça antes"])
-    expect(held(full, { unread: "FOTO" })).toEqual(["mandou foto: veja antes"])
+  test("áudio ou foto com o pedido completo: lança e avisa", () => {
+    expect(seen(full, { unread: "AUDIO" })).toMatchObject({ kind: "launch", warnings: ["audio"] })
+    expect(seen(full, { unread: "FOTO" })).toMatchObject({ kind: "launch", warnings: ["photo"] })
+    expect(seen(full, { unread: null })).toMatchObject({ kind: "launch", warnings: ["media"] })
+  })
+
+  test("falta algo e há áudio: segura dizendo o que falta, porque pode estar no áudio", () => {
+    expect(held({ ...full, address: undefined }, { unread: "AUDIO" })).toEqual(["falta o endereço", "mandou áudio: ouça antes"])
+    expect(held({ ...full, address: undefined }, { unread: null })).toEqual(["falta o endereço", "pode ter áudio ou foto: confira a conversa"])
+  })
+
+  test("começo cortado segura o pedido que parece completo", () => {
     expect(held(full, { cutStart: true })).toEqual([CUT])
-    expect(held(full, { unread: "AUDIO", cutStart: true })).toEqual(["mandou áudio: ouça antes", CUT])
-    // Sem saber se havia mídia, também não imprime.
-    expect(held(full, { unread: null })).toEqual(["pode ter áudio ou foto: confira a conversa"])
+    expect(held(full, { unread: "AUDIO", cutStart: true })).toEqual([CUT, "mandou áudio: ouça antes"])
   })
 
   test("só áudio ou só foto, sem item nenhum, fica na faixa em vez de sumir", () => {

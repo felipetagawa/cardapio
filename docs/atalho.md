@@ -71,9 +71,10 @@ O mesmo pedido para o mesmo endereço não imprime de novo, mesmo que o nome do 
 
 ### Áudio, foto e pedido comprido
 
-O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido não imprime.
+O atalho **não ouve áudio nem lê foto**.
 
-- Ouça o áudio (ou veja a foto) e mande para o cliente `Fechado:` com o pedido inteiro, o endereço e o pagamento. Depois faça outro print: o resumo da loja vale e o pedido entra.
+- Se o pedido escrito já está completo, ele imprime e avisa `Mandou áudio: ouça.` O aviso também fica na faixa da Fila. Se o áudio mudar algo, edite o pedido.
+- Se falta alguma coisa, não imprime, porque ela pode estar no áudio. Ouça o áudio (ou veja a foto) e mande para o cliente `Fechado:` com o pedido inteiro, o endereço e o pagamento. Depois faça outro print: o resumo da loja vale e o pedido entra.
 - Se preferir lançar à mão pela faixa, não faça outro print depois. Se a faixa mostrar o mesmo áudio de novo, **Descarte**, para não sair em dobro.
 - Se o começo do pedido ficou acima da tela, suba até ele e faça outro print. Deixe pelo menos uma mensagem do primeiro print aparecer no segundo.
 
@@ -83,6 +84,7 @@ O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido 
 |---|---|
 | `✅ Nº 12 · Maria. Imprimindo. ...` | Nada. O pedido entrou. |
 | `✅ Nº 12 · Maria. ⚠️ Impressora desligada: ...` | O pedido entrou, mas o cupom ainda não saiu. Veja a impressora. |
+| `✅ Nº 12 · Maria. Imprimindo. Mandou áudio: ouça. ...` | O pedido entrou com o que estava escrito. Ouça o áudio antes de fritar. |
 | `✅ Esse já entrou: nº 12. ...` | Nada. O pedido não foi repetido. |
 | `❌ NÃO IMPRIMIU. Maria: falta o endereço.` | Pergunte ao cliente e faça outro print, ou abra pela faixa da Fila. |
 | `❌ NÃO IMPRIMIU. Maria já tem o nº 12. ...` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra pela faixa. |
@@ -111,8 +113,8 @@ Tudo o que não virou pedido aparece aqui, por até 12 horas e só no mesmo dia 
 | `Maria: quanto em cada forma: Pix e Dinheiro?` | O cliente vai pagar de duas formas e não disse os valores, ou eles não fecham com o total. Pergunte na conversa e faça outro print com o pedido e a resposta aparecendo. Com os valores, o cupom sai com quanto é em cada forma e o troco só da parte em dinheiro. |
 | `Maria: falta o endereço` | **Abra**. Se alguém com esse nome já pediu antes, aparecem os endereços (até 3, com a data): toque em **Usar** no certo. Duas pessoas com o mesmo nome aparecem as duas. Senão, digite. Print de conversa de outro dia não é lido. |
 | `Maria: falta o número da casa` | Pergunte ao cliente e faça outro print, ou abra e complete. |
-| `Maria: mandou áudio: ouça antes` | Ouça, mande `Fechado: ...` e faça outro print. |
-| `Maria: mandou foto: veja antes` | Veja a foto, mande `Fechado: ...` e faça outro print. |
+| `Maria: falta o endereço; mandou áudio: ouça antes` | O que falta pode estar no áudio. Ouça, mande `Fechado: ...` e faça outro print. |
+| `Maria: falta o endereço; mandou foto: veja antes` | Veja a foto, mande `Fechado: ...` e faça outro print. |
 | `Maria: o começo do pedido não aparece: suba a tela e faça outro print` | Suba até o começo do pedido e faça outro print. |
 | `Maria: parece uma reclamação` | Fale com o cliente. Se for para fazer de novo, abra. |
 | `Maria: confira se é a mesma pessoa` | Podem ser duas pessoas com o mesmo nome, e a faixa fica com os dois prints. Se forem duas, lance um pedido para cada. Se for a mesma, faça outro print em que apareçam o pedido e a resposta, ou abra o de baixo, confira os itens e o endereço, lance e descarte o de cima. |

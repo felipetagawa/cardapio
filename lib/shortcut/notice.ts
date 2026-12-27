@@ -34,7 +34,13 @@ export const NOTE = {
   launched: (number: number) => `entrou com o nº ${number}`,
 }
 
-export const WARNINGS: Record<SnapWarning, string> = { paid: "Diz que pagou: confira o Pix.", change: "Confira o troco." }
+export const WARNINGS: Record<SnapWarning, string> = {
+  paid: "Diz que pagou: confira o Pix.",
+  change: "Confira o troco.",
+  audio: "Mandou áudio: ouça.",
+  photo: "Mandou foto: veja.",
+  media: "Pode ter áudio ou foto: confira a conversa.",
+}
 
 /** Itens, onde, pagamento, taxa e total, cada um numa frase. */
 function summary(o: ChatOrder, catalog: Catalog): string {
