@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { checkSnap, contactKey } from "@/lib/shortcut/read"
+import { checkSnap, contactKey, sameTalk } from "@/lib/shortcut/read"
 import { buildVoicePrompt } from "@/lib/voice/prompt"
 import { CHAT_JSON_SCHEMA, SNAP_JSON_SCHEMA, VOICE_JSON_SCHEMA } from "@/lib/voice/schema"
 import { VoiceOutputError } from "@/lib/voice/validate"
@@ -17,6 +17,20 @@ test("contato: telefone, nome e vazio", () => {
   expect(contactKey("María  Silva 🌸")).toBe(contactKey("maria silva"))
   expect(contactKey("Ana 2024")).toMatch(/^nome:/) // número no nome não é telefone
   expect([contactKey(""), contactKey("🌸"), contactKey(null)]).toEqual([null, null, null])
+})
+
+test.each([
+  ["cliente: Boa noite\ncliente: 2 de queijo", "cliente: 2 de queijo\ncliente: Rua X 1", true],
+  ["cliente: 2 de queijo", "cliente: 3 de frango\ncliente: Rua X 1", false],
+  // Cumprimento, pagamento e pergunta da loja todo mundo tem.
+  ["cliente: Boa noite!\nloja: Qual o endereço?\ncliente: Pix\ncliente: 2 de queijo", "cliente: boa noite\nloja: Qual o endereço?\ncliente: pix\ncliente: 115", false],
+  // Só áudio: vale se o print novo ainda mostra tudo.
+  ["cliente: oi\ncliente: [áudio]", "cliente: oi\ncliente: [áudio]\nloja: Fechado: 2 pizza", true],
+  ["cliente: [áudio]", "cliente: 2 pizza", false],
+  ["", "cliente: 2 pizza", false],
+  ["2 de queijo", "2 de queijo\nRua X 1", true],
+])("mesma conversa? %j e %j: %s", (previous, current, same) => {
+  expect(sameTalk(previous, current)).toBe(same)
 })
 
 describe("leitura do print", () => {

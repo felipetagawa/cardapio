@@ -7,6 +7,7 @@ const base: ReceiptOrder = {
   createdAt: "2026-10-27T22:42:00.000Z",
   source: "WEB",
   customerName: "Maria",
+  customerPhone: "5517999990000",
   pickup: false,
   address: "Rua das Flores, 123",
   neighborhood: "Centro",
@@ -40,6 +41,35 @@ describe("buildReceipt", () => {
   ])("do nome %j, o cupom leva só %j", (customerName, printed) => {
     const lines = texts(buildReceipt({ ...base, customerName }, "NEW"))
     expect(lines[lines.indexOf("ENTREGA") + 1]).toBe(printed)
+  })
+
+  // O contato salvo no celular da loja nem sempre é nome de gente.
+  test.each([
+    ["Maria Pastel 🥟", "Maria"],
+    ["Dona Cida", "Dona Cida"],
+    ["𝓜𝓪𝓻𝓲𝓪 ♡", "Maria"],
+    ["~ Zé da moto", "Zé"],
+    ["D'Ávila", "D'Ávila"],
+    ["Ana 2024", "Ana"],
+    ["Cliente Rua 7", null],
+    ["Tio do gás", null],
+    ["Moça da farmácia", null],
+    ["Kkkk", null],
+    ["17 bis", null],
+    ["🥟", null],
+  ])("contato %j: o cupom leva %j", (customerName, printed) => {
+    const lines = texts(buildReceipt({ ...base, source: "SHORTCUT", customerName, customerPhone: null }, "NEW"))
+    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe(printed ?? EQ)
+  })
+
+  test("sem nome, o fim do telefone ajuda a achar a conversa", () => {
+    const lines = texts(buildReceipt({ ...base, source: "SHORTCUT", customerName: null, customerPhone: "5517999991234" }, "NEW"))
+    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe("Final 1234")
+  })
+
+  test("nome digitado no painel ou no site sai como foi escrito", () => {
+    const lines = texts(buildReceipt({ ...base, source: "PANEL", customerName: "Farmácia" }, "NEW"))
+    expect(lines[lines.indexOf("ENTREGA") + 1]).toBe("Farmácia")
   })
 
   test("pedido novo de entrega, na ordem do cupom", () => {

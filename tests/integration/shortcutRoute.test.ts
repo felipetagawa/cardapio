@@ -12,8 +12,7 @@ const receiveSnap = vi.fn()
 vi.mock("@/lib/shortcut/process", () => ({ receiveSnap: (...args: unknown[]) => receiveSnap(...args) }))
 const waitUntil = vi.fn()
 vi.mock("@vercel/functions", () => ({ waitUntil: (work: Promise<unknown>) => waitUntil(work) }))
-/** A IA ainda lendo: não termina nunca, e a resposta não pode esperar por ela. */
-const reading = new Promise<string>(() => {})
+const RESULT = "✅ Nº 1 · Maria. Imprimindo."
 
 let key: string
 let deviceId: string
@@ -37,7 +36,7 @@ beforeEach(async () => {
   await resetOrders()
   resetVoiceSlots()
   vi.stubEnv("GEMINI_API_KEY", "teste")
-  receiveSnap.mockReset().mockResolvedValue({ notice: NOTICE.received, reading })
+  receiveSnap.mockReset().mockResolvedValue({ notice: NOTICE.waiting, reading: Promise.resolve(RESULT) })
   waitUntil.mockReset()
   vi.spyOn(console, "error").mockImplementation(() => {})
   deviceId = (await prisma.device.create({ data: { name: "Celular do atalho" } })).id
@@ -46,15 +45,33 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs())
 
 test("chave válida: recebe a imagem e o aparelho", async () => {
-  expect(await answer(request([jpg(1234)]))).toBe(NOTICE.received)
+  expect(await answer(request([jpg(1234)]))).toBe(RESULT)
   const [image, device] = receiveSnap.mock.calls[0]
   expect([image.mimeType, image.data.length, device]).toEqual(["image/jpeg", 1234, deviceId])
   expect(maxDuration).toBe(60)
 })
 
-test("responde na hora, e a leitura continua depois da resposta", async () => {
-  expect(await answer(request([jpg()]))).toBe("Recebi. Veja na Fila.")
+test("responde com o resultado da leitura, que continua viva se o iPhone desistir", async () => {
+  expect(await answer(request([jpg()]))).toBe(RESULT)
   expect(waitUntil).toHaveBeenCalledTimes(1)
+})
+
+test("leitura que passa de 8 segundos: responde que ainda está lendo, sem parecer que deu certo", async () => {
+  receiveSnap.mockResolvedValue({ notice: NOTICE.waiting, reading: new Promise<string>(() => {}) })
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  try {
+    let said: string | null = null
+    const waiting = answer(request([jpg()])).then((text) => (said = text))
+    while (vi.getTimerCount() === 0) await new Promise((resolve) => setImmediate(resolve))
+    await vi.advanceTimersByTimeAsync(7_500)
+    expect(said).toBeNull()
+    await vi.advanceTimersByTimeAsync(600)
+    await waiting
+    expect(said).toBe(NOTICE.waiting)
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test("print que não precisa ser lido de novo: só o aviso", async () => {
@@ -106,7 +123,7 @@ test("imagem direto no corpo: vale o que o arquivo é, não o tipo que o iPhone 
   ]
   for (const [start, type, mimeType] of cases) {
     receiveSnap.mockClear()
-    expect(await answer(raw(start, type))).toBe(NOTICE.received)
+    expect(await answer(raw(start, type))).toBe(RESULT)
     const [image, device] = receiveSnap.mock.calls[0]
     expect([image.mimeType, image.data.length, device]).toEqual([mimeType, 2000, deviceId])
   }
@@ -123,11 +140,11 @@ test("formulário com outro nome de campo também vale", async () => {
   const form = new FormData()
   form.append("Imagem", new File([new Uint8Array(50)], "print.jpg", { type: "image/jpeg" }))
   const req = new Request("http://localhost/api/atalho/print", { method: "POST", body: form, headers: { authorization: `Bearer ${key}` } })
-  expect(await answer(req)).toBe(NOTICE.received)
+  expect(await answer(req)).toBe(RESULT)
 })
 
 test("a 31ª em 10 minutos espera", async () => {
-  for (let i = 0; i < VOICE_LIMIT; i++) expect(await answer(request([jpg(10)]))).toBe(NOTICE.received)
+  for (let i = 0; i < VOICE_LIMIT; i++) expect(await answer(request([jpg(10)]))).toBe(RESULT)
   expect(await answer(request([jpg(10)]))).toBe(NOTICE.limited)
   expect(receiveSnap).toHaveBeenCalledTimes(VOICE_LIMIT)
 })

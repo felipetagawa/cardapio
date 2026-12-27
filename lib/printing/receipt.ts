@@ -1,5 +1,6 @@
 import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
+import { contactName, firstName } from "@/lib/domain/personName"
 import { changeToBring } from "@/lib/domain/pricing"
 import type { QueueOrder } from "@/lib/orders/types"
 import { RECEIPT_LOGO } from "@/lib/printing/constants"
@@ -16,6 +17,7 @@ export type ReceiptOrder = Pick<
   | "createdAt"
   | "source"
   | "customerName"
+  | "customerPhone"
   | "pickup"
   | "address"
   | "neighborhood"
@@ -116,17 +118,19 @@ function header(order: ReceiptOrder): ReceiptLine[] {
   ]
 }
 
-const TITLE = /^(dona|seu|sra?|dra?|tia|tio)\.?$/i
+/** Quem digita o nome no painel ou no site escreve o que quer ler; o do contato pode não ser nome. */
+const FROM_CHAT: ReceiptOrder["source"][] = ["SHORTCUT", "WHATSAPP"]
 
-/** Só o primeiro nome, para caber grande no cupom. "Dona Maria" fica inteiro: "Dona" sozinho não diz quem é. */
-function firstName(name: string): string {
-  const [first, second] = name.trim().split(/\s+/)
-  return second && TITLE.test(first) ? `${first} ${second}` : first
+/** O nome ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. */
+function nameLine(order: ReceiptOrder): string | null {
+  const name = order.customerName && (FROM_CHAT.includes(order.source) ? contactName(order.customerName) : firstName(order.customerName))
+  return name || (order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null)
 }
 
 function who(order: ReceiptOrder): ReceiptLine[] {
   const lines: ReceiptLine[] = [{ text: order.pickup ? "RETIRADA NO BALCÃO" : "ENTREGA", size: "big", bold: true, align: "center" }]
-  if (order.customerName) lines.push({ text: firstName(order.customerName), size: "big", bold: true, align: "center" })
+  const name = nameLine(order)
+  if (name) lines.push({ text: name, size: "big", bold: true, align: "center" })
   return lines
 }
 

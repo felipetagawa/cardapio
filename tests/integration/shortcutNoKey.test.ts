@@ -16,7 +16,7 @@ test("sem GEMINI_API_KEY: o print recebido aparece na faixa como não lido", asy
   const form = new FormData()
   form.append("images", new File([new Uint8Array(100)], "print.jpg", { type: "image/jpeg" }))
   const res = await POST(new Request("http://localhost/api/atalho/print", { method: "POST", body: form, headers: { authorization: `Bearer ${await createShortcutKey(id)}` } }))
-  expect(await res.text()).toBe(NOTICE.received)
+  expect(await res.text()).toBe(NOTICE.failed)
   await vi.waitFor(async () => expect(await listHeld(new Date())).toMatchObject([{ failed: true }]))
   vi.unstubAllEnvs()
 })

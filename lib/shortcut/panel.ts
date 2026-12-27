@@ -9,8 +9,8 @@ import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
 import { OTHER_WAYS } from "./settle"
 
-// A faixa da Fila: os prints que não viraram pedido, e os botões dela. O iPhone só diz que recebeu,
-// então o que não aparecer aqui nem na Fila é pedido perdido.
+// A faixa da Fila: os prints que não viraram pedido, e os botões dela. A notificação do
+// iPhone some, então o que não aparecer aqui nem na Fila é pedido perdido.
 
 const LIST_HOURS = 12
 const KEEP_DAYS = 7

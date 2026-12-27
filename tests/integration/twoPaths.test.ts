@@ -69,7 +69,7 @@ afterEach(() => {
 
 test("lançado pelo WhatsApp e depois os dois toques: avisa e não cria outro", async () => {
   await tap(await chat(FULL))
-  expect(await snap(FULL)).toBe("Esse já entrou: nº 1.")
+  expect(await snap(FULL)).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
   expect(await orders()).toHaveLength(1)
   expect(await listHeld(new Date())).toMatchObject([{ note: "esse já entrou, é o nº 1" }])
 })
@@ -78,7 +78,7 @@ test("dois toques e depois a conversa, que já estava pronta: ela sai da lista c
   const id = await chat(FULL)
   const { seen, seq } = await getConversation(id)
   expect(await countWaiting(new Date())).toBe(1)
-  expect(await snap(FULL)).toMatch(/^Nº 1 · Maria Pastel/)
+  expect(await snap(FULL)).toMatch(/^✅ Nº 1 · Maria Pastel/)
   expect(await getConversation(id)).toMatchObject({ state: "DONE", orderNumber: 1 })
   expect(await countWaiting(new Date())).toBe(0)
   // Toque em Lançar com a tela velha.
@@ -119,7 +119,7 @@ test("os dois ao mesmo tempo: um pedido só", async () => {
 
 test("mesmo endereço, itens diferentes: ninguém lança sozinho, os dois lados avisam", async () => {
   await tap(await chat(FULL))
-  expect(await snap(MORE)).toBe("Maria Pastel já tem o nº 1. Mude no painel.")
+  expect(await snap(MORE)).toBe("❌ NÃO IMPRIMIU. Maria Pastel já tem o nº 1. Mude no painel.")
   expect(await orders()).toHaveLength(1)
   expect(await listHeld(new Date())).toMatchObject([{ missing: ["já tem o nº 1"] }])
 })
@@ -134,16 +134,16 @@ test("conversa pronta com itens diferentes do print que entrou: pede conferênci
 
 test("retirada: sem endereço para comparar, só o telefone ou o nome garantem que é o mesmo", async () => {
   await tap(await chat(PICKUP))
-  expect(await snap(PICKUP, "+55 17 99999-0000")).toBe("Esse já entrou: nº 1.")
-  expect(await snap(PICKUP, "Mari")).toBe("Esse já entrou: nº 1.")
-  expect(await snap(PICKUP, "Maria Pastel")).toBe("Maria Pastel: parece igual ao nº 1. Não imprimi.")
+  expect(await snap(PICKUP, "+55 17 99999-0000")).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
+  expect(await snap(PICKUP, "Mari")).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
+  expect(await snap(PICKUP, "Maria Pastel")).toBe("❌ NÃO IMPRIMIU. Maria Pastel: parece igual ao nº 1.")
   expect(await orders()).toHaveLength(1)
 })
 
 test("dois clientes diferentes: entram os dois", async () => {
   await tap(await chat(FULL))
-  expect(await snap({ ...FULL, address: { street: "Rua Quinze de Novembro", number: "30" } }, "João")).toMatch(/^Nº 2 · João/)
-  expect(await snap({ ...PICKUP, items: [{ name: "Frango" }] }, "Bia")).toMatch(/^Nº 3 · Bia/)
+  expect(await snap({ ...FULL, address: { street: "Rua Quinze de Novembro", number: "30" } }, "João")).toMatch(/^✅ Nº 2 · João/)
+  expect(await snap({ ...PICKUP, items: [{ name: "Frango" }] }, "Bia")).toMatch(/^✅ Nº 3 · Bia/)
   expect(await orders()).toHaveLength(3)
 })
 
@@ -156,7 +156,7 @@ test("mesmo nome, telefones diferentes: são duas pessoas", async () => {
 test("cancelado não conta", async () => {
   const order = await tap(await chat(FULL))
   await applyOrderAction(order.id, "cancel")
-  expect(await snap(FULL)).toMatch(/^Nº 2 · Maria Pastel/)
+  expect(await snap(FULL)).toMatch(/^✅ Nº 2 · Maria Pastel/)
 })
 
 test("o pedido seguinte do mesmo cliente, na mesma noite, não some", async () => {
@@ -178,7 +178,7 @@ test("cliente que cancela depois do print não é dado como lançado", async () 
 test("print esperando na faixa: sai dela quando a conversa é lançada", async () => {
   await direct(false)
   const id = await chat(FULL)
-  expect(await snap(FULL)).toContain("Confira na Fila.")
+  expect(await snap(FULL)).toContain("confira na Fila.")
   expect(await listHeld(new Date())).toHaveLength(1)
   await tap(id)
   expect(await listHeld(new Date())).toEqual([])
@@ -223,6 +223,6 @@ test("pedido do site e depois os dois toques na mensagem dele: não duplica", as
     },
     { source: "WEB" }
   )
-  expect(await snap(FULL)).toBe("Esse já entrou: nº 1.")
+  expect(await snap(FULL)).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
   expect(await orders()).toHaveLength(1)
 })

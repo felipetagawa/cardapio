@@ -14,21 +14,25 @@ import type { ChatOrder } from "@/lib/whatsapp/order"
 import { settleConversations } from "@/lib/whatsapp/settle"
 import { errorInfo } from "@/lib/whatsapp/store"
 import { decideSnap, type SnapDraft } from "./decide"
-import { holdNotice, launchNotice, NOTE, NOTICE, reviewNotice, WARNINGS, type PrinterMood } from "./notice"
-import { checkSnap, contactKey, showsAllOf, type SnapRead } from "./read"
+import { holdNotice, launchNotice, NOTE, NOTICE, repeatedNotice, reviewNotice, takenNotice, WARNINGS, type PrinterMood } from "./notice"
+import { checkSnap, contactKey, hasSummary, sameTalk, showsAllOf, type SnapRead } from "./read"
 import { OTHER_WAYS } from "./settle"
 
-// Do print ao pedido: grava que chegou, responde ao iPhone e só então lê com a IA, decide e põe na
-// Fila. A leitura leva uns 3 segundos, e o atalho ficaria girando. Como a pessoa já não vê o resultado
-// no iPhone, tudo o que não virou pedido precisa aparecer na faixa da Fila (lib/shortcut/panel.ts).
+// Do print ao pedido: grava que chegou, lê com a IA, decide e põe na Fila. O iPhone espera o resultado
+// por alguns segundos (a rota decide quantos); depois disso a leitura continua sem ele. A notificação
+// some, então tudo o que não virou pedido precisa aparecer na faixa da Fila (lib/shortcut/panel.ts).
 // O log leva só tempos, tamanhos, modelo e situação: nada do cliente.
 
 export type SnapStatus = "READING" | "LAUNCHING" | "LAUNCHED" | "HELD" | "FAILED" | "CLOSED"
 
 /** Parado há mais que isto em READING ou LAUNCHING: a função morreu no meio. */
 const STALE_MS = 60_000
-/** Prints do mesmo contato dentro disto são lidos juntos. */
-const MERGE_MS = 15 * 60_000
+/** Prints da mesma conversa dentro disto são lidos juntos: o cliente demora para mandar o endereço. */
+const MERGE_MS = 60 * 60_000
+/** Um print que deu certo dentro disto apaga o recado "não achei pedido" do contato. */
+const NOTHING_MS = 15 * 60_000
+/** Dois prints com o mesmo nome no topo, sem nada que mostre ser a mesma conversa. */
+const DOUBT = "confira se é a mesma pessoa"
 /** Sem nome nem número no topo, só o pedido igual recente conta como repetido. */
 const ANONYMOUS_MS = 2 * 60 * 60_000
 /** Outro print do mesmo contato sendo lançado agora: espera o número dele. */
@@ -52,16 +56,16 @@ function contactOf(title: string | null): Contact {
 }
 
 /**
- * Grava o print e devolve na hora o aviso do iPhone. `reading` é a leitura, que continua depois da
- * resposta e nunca dá erro: termina com o aviso do resultado. É null quando não há o que ler.
- * Só diz "recebi" com o print gravado: se a leitura morrer no meio, ele aparece na faixa.
+ * Grava o print e devolve a leitura, que nunca dá erro e termina com o aviso do resultado. `notice` é
+ * o que dizer sem esperar por ela; `reading` é null quando não há o que ler. Só diz "ainda lendo" com
+ * o print gravado: se a leitura morrer no meio, ele aparece na faixa.
  */
 export async function receiveSnap(image: VoiceMedia, deviceId: string, now = new Date()): Promise<{ notice: string; reading: Promise<string> | null }> {
   try {
     const claimed = await claim(createHash("sha256").update(image.data).digest("hex"), deviceId, now)
     if ("notice" in claimed) return { notice: claimed.notice, reading: null }
     const { row } = claimed
-    return { notice: NOTICE.received, reading: read(row, image, deviceId, now).catch((e: unknown) => fail(e, row)) }
+    return { notice: NOTICE.waiting, reading: read(row, image, deviceId, now).catch((e: unknown) => fail(e, row)) }
   } catch (e) {
     return { notice: await fail(e, null), reading: null }
   }
@@ -96,20 +100,30 @@ async function claim(imageHash: string, deviceId: string, now: Date): Promise<{ 
 const finish = (id: number, data: Prisma.ShortcutReadUncheckedUpdateInput & { status: SnapStatus }) =>
   prisma.shortcutRead.update({ where: { id }, data })
 
-/** O contato tem um só print segurado: o mais novo vale. */
-async function closeHeld(key: string | null, except: number): Promise<void> {
+const byName = (key: string | null) => key?.startsWith("nome:") ?? false
+
+/**
+ * A conversa tem um só print segurado: o mais novo vale. Com nome no topo, só sai da faixa o que é
+ * desta conversa (`joined`, o que foi lido junto, ou falas em comum): o resto pode ser de outra pessoa.
+ */
+async function closeHeld(key: string | null, except: number, transcript: string, joined: number | null): Promise<void> {
   if (!key) return
-  await prisma.shortcutRead.updateMany({ where: { contactKey: key, status: "HELD", id: { not: except } }, data: { status: "CLOSED" } })
+  const held = await prisma.shortcutRead.findMany({ where: { contactKey: key, status: "HELD", id: { not: except } }, select: { id: true, text: true } })
+  const mine = held.filter((h) => !byName(key) || h.id === joined || (h.text !== null && sameTalk(h.text, transcript)))
+  await prisma.shortcutRead.updateMany({ where: { id: { in: mine.map((h) => h.id) }, status: "HELD" }, data: { status: "CLOSED" } })
 }
 
 /** "Não achei pedido" e, logo depois, um print que deu certo: o recado antigo do contato não ajuda mais. */
 async function clearNothing(key: string | null, except: number, now: Date): Promise<void> {
   if (!key) return
   await prisma.shortcutRead.updateMany({
-    where: { contactKey: key, id: { not: except }, note: NOTE.nothing, createdAt: { gte: new Date(now.getTime() - MERGE_MS) } },
+    where: { contactKey: key, id: { not: except }, note: NOTE.nothing, createdAt: { gte: new Date(now.getTime() - NOTHING_MS) } },
     data: { note: null },
   })
 }
+
+const sameItems = (before: ChatOrder | undefined, order: ChatOrder) =>
+  before !== undefined && before.items.length > 0 && sameContent({ ...before, address: order.address, pickup: order.pickup }, order)
 
 /**
  * Dois prints seguidos do mesmo celular são lidos ao mesmo tempo, e o segundo pode acabar antes. Ele
@@ -144,27 +158,55 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
 
   let snap = await ask(null)
   const contact = contactOf(snap.contactTitle)
+  /** O que este print mostra, sem o anterior. */
+  const own = snap.transcript
+  let decision = decideSnap(snap, catalog)
+  // Nada em comum com o print que espera na faixa: pode ser outra pessoa com o mesmo nome.
+  let apart = false
+  /** O print da faixa que foi lido junto com este. */
+  let joinedId: number | null = null
   // Só o nome não diz que é a mesma pessoa: a leitura junta pode somar o pedido de outra.
   let mixed = false
   // A mesma conversa, com itens ou endereço diferentes em cada leitura: a dúvida é da IA.
   let unsure = false
   if (contact.key) {
     await waitForEarlier(row, deviceId, now)
-    const held = await prisma.shortcutRead.findFirst({
+    const waiting = await prisma.shortcutRead.findMany({
       where: { contactKey: contact.key, status: "HELD", id: { not: row.id }, createdAt: { gte: new Date(now.getTime() - MERGE_MS) }, text: { not: null } },
       orderBy: { createdAt: "desc" },
     })
-    // Mesmo que este print pareça completo: ele pode mostrar só o fim do pedido.
-    if (held?.text) {
-      const alone = decideSnap(snap, catalog)
-      const sameChat = showsAllOf(held.text, snap.transcript)
+    const isMine = (h: { text: string | null }) => !byName(contact.key) || sameTalk(h.text!, own)
+    const held = waiting.find(isMine) ?? waiting[0]
+    const alone = decision
+    if (held?.text && isMine(held)) {
+      // Mesmo que este print pareça completo: ele pode mostrar só o fim do pedido.
+      const sameChat = showsAllOf(held.text, own)
+      joinedId = held.id
       snap = await ask(held.text)
-      if (contact.key.startsWith("nome:") && alone.kind === "launch") {
-        const joined = decideSnap(snap, catalog)
-        const differs = joined.kind === "launch" && !sameContent(alone.order, joined.order)
+      decision = decideSnap(snap, catalog)
+      if (byName(contact.key) && alone.kind === "launch") {
+        const differs = decision.kind === "launch" && !sameContent(alone.order, decision.order)
         mixed = differs && !sameChat
         unsure = differs && sameChat
       }
+      // Tirar de novo o print que ficou em dúvida não resolve a dúvida enquanto o outro espera.
+      if (held.missing.includes(DOUBT) && waiting.some((h) => !isMine(h))) {
+        apart = true
+        joinedId = null
+      }
+    } else if (held?.text && alone.kind === "nothing") {
+      // Só o endereço, por exemplo. Se completa o que espera, quem confere abre já com os dois juntos.
+      const joined = await ask(held.text)
+      const both = decideSnap(joined, catalog)
+      if (both.kind === "launch" || (both.kind === "hold" && both.missing.join() !== held.missing.join())) {
+        snap = joined
+        decision = both
+        apart = true
+      }
+    } else if (held?.text) {
+      // Resumo da loja ou os mesmos itens: este está inteiro, e o que espera continua na faixa.
+      const whole = alone.kind === "launch" && (hasSummary(own) || sameItems((held.draft as SnapDraft | null)?.order, alone.order))
+      apart = !whole
     }
   }
 
@@ -176,8 +218,7 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
     return notice
   }
 
-  let decision = decideSnap(snap, catalog)
-  if (mixed && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["confira se é um pedido só"] }
+  if ((mixed || apart) && decision.kind !== "nothing") decision = { ...decision, kind: "hold", missing: [DOUBT, ...(decision.kind === "hold" ? decision.missing : [])] }
   if (unsure && decision.kind === "launch") decision = { ...decision, kind: "hold", missing: ["li de dois jeitos: confira os itens e o endereço"] }
   if (decision.kind === "nothing") {
     await done("CLOSED", NOTICE.nothing, { contactKey: contact.key, contactTitle: contact.title, note: NOTE.nothing })
@@ -194,14 +235,15 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
   const kept = {
     contactKey: contact.key,
     contactTitle: contact.title,
-    text: snap.transcript || null,
+    // Na dúvida, só o que é deste print: o próximo é comparado com cada um dos que esperam.
+    text: (apart ? own : snap.transcript) || null,
     draft: draft as unknown as Prisma.InputJsonValue,
     missing: draft.missing,
   }
   const hold = async (notice: string, missing: string[]) => {
     await done("HELD", notice, { ...kept, missing })
     // Na dúvida de serem duas pessoas, o anterior continua na faixa: fechar perderia o pedido dele.
-    if (!mixed) await closeHeld(contact.key, row.id)
+    if (!mixed) await closeHeld(contact.key, row.id, own, joinedId)
     await clearNothing(contact.key, row.id, now)
     return notice
   }
@@ -214,14 +256,13 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
   const names = [contact.name, draft.name]
   const turn = await takeTurn(row, contact, names, decision.order, kept, now, direct)
   const warnings = decision.warnings
-  const warned = (text: string) => [text, ...warnings.map((w) => WARNINGS[w])].join(" ")
   const repeated = (found: { number: number; orderId: number }) =>
-    done("CLOSED", warned(`Esse já entrou: nº ${found.number}.`), { ...kept, orderId: found.orderId, note: NOTE.repeated(found.number) })
+    done("CLOSED", repeatedNotice(found.number, warnings), { ...kept, orderId: found.orderId, note: NOTE.repeated(found.number) })
   if (turn.kind === "same") return repeated(turn)
-  if (turn.kind === "other") return hold(warned(`${contact.who ?? "Esse endereço"} já tem o nº ${turn.number}. Mude no painel.`), [`já tem o nº ${turn.number}`])
+  if (turn.kind === "other") return hold(takenNotice(contact.who, turn.number, warnings), [`já tem o nº ${turn.number}`])
   if (turn.kind === "maybe") {
     const missing = [`parece igual ao nº ${turn.number}`]
-    return hold(warned(holdNotice(contact.who, missing)), missing)
+    return hold([holdNotice(contact.who, missing), ...warnings.map((w) => WARNINGS[w])].join(" "), missing)
   }
   if (turn.kind === "busy" || !direct) return hold(reviewNotice(contact.who, decision.order, catalog, warnings), [])
 
@@ -250,7 +291,7 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
   try {
     // O pedido aparece na Fila, mas não o aviso de Pix ou troco: esse vai na faixa.
     await done("LAUNCHED", notice, { ...kept, orderId: order.id, note: warnings.length > 0 ? NOTE.launched(order.number) : null })
-    await closeHeld(contact.key, row.id)
+    await closeHeld(contact.key, row.id, own, joinedId)
     await clearNothing(contact.key, row.id, now)
     if (created) await settleConversations(created, now)
   } catch (e) {

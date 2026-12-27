@@ -90,7 +90,7 @@ test("abrir traz itens, endereço e pagamento lidos", async () => {
 test("com impressão direta desligada, o aviso de Pix vai no iPhone, na faixa e na tela", async () => {
   await printerAction("snapAuto", false, NOW)
   const row = await snap({ ...full, paid: true })
-  expect(row.notice).toContain("Diz que pagou: confira o Pix. Confira na Fila.")
+  expect(row.notice).toContain("confira na Fila. Diz que pagou: confira o Pix.")
   expect(await listHeld(NOW)).toMatchObject([{ missing: [], warnings: ["Diz que pagou: confira o Pix."] }])
   expect(await getHeldInput(row.id)).toMatchObject({ warnings: ["Diz que pagou: confira o Pix."], input: { paid: false } })
 })
@@ -164,7 +164,7 @@ test("lançado direto com aviso de Pix: aparece na faixa, e descartar não deixa
   expect(await listHeld(NOW)).toMatchObject([{ who: "Maria", note: "entrou com o nº 1", warnings: ["Diz que pagou: confira o Pix."], failed: false }])
   await discardHeld(row.id)
   expect(await listHeld(NOW)).toEqual([])
-  expect((await snap(full, "Maria", at(1))).notice).toBe("Esse já entrou: nº 1.")
+  expect((await snap(full, "Maria", at(1))).notice).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
   expect(await listQueue()).toHaveLength(1)
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { sameContent } from "@/lib/orders/twin"
 import { decideSnap } from "@/lib/shortcut/decide"
-import { holdNotice, launchNotice, NOTICE, reviewNotice } from "@/lib/shortcut/notice"
+import { holdNotice, launchNotice, NOTICE, repeatedNotice, reviewNotice, takenNotice } from "@/lib/shortcut/notice"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import { checkChat } from "@/lib/whatsapp/read"
 import { blockers, blockingAsks } from "@/lib/whatsapp/step"
@@ -151,40 +151,40 @@ describe("textos do aviso", () => {
   const notice = (r: Reading, over: Partial<Parameters<typeof launchNotice>[0]> = {}) =>
     launchNotice({ number: 12, who: "Maria", order: orderOf(r), warnings: [], mood: "ok", ...over }, catalog)
 
-  test("lançado", () => {
-    expect(notice(full)).toBe("Nº 12 · Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Imprimindo.")
+  test("lançado: o número e a impressora vêm primeiro, porque o iPhone corta o resto", () => {
+    expect(notice(full)).toBe("✅ Nº 12 · Maria. Imprimindo. 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00.")
     expect(notice({ items: [{ name: "Pizza", removals: ["Tomate"], extras: ["Bacon"] }], pickup: true })).toBe(
-      "Nº 12 · Maria: 1 Pizza (sem tomate, + Bacon). Retirada. Pagamento a combinar. R$ 21,00. Imprimindo.",
+      "✅ Nº 12 · Maria. Imprimindo. 1 Pizza (sem tomate, + Bacon). Retirada. Pagamento a combinar. R$ 21,00.",
     )
-    expect(notice({ ...full, items: [{ name: "Pizza" }] }, { who: null })).toBe("Nº 12: 1 Pizza. Rua Sete de Setembro, 115. Pix. Entrega R$ 5,00. R$ 22,00. Imprimindo.")
+    expect(notice({ ...full, items: [{ name: "Pizza" }] }, { who: null })).toBe("✅ Nº 12. Imprimindo. 1 Pizza. Rua Sete de Setembro, 115. Pix. Entrega R$ 5,00. R$ 22,00.")
     expect(notice({ ...full, address: { ...address, neighborhood: "Centro" }, paymentMethod: "DINHEIRO", changeFor: 50 })).toBe(
-      "Nº 12 · Maria: 2 Pizza. Rua Sete de Setembro, 115 - Centro. Dinheiro, troco pra R$ 50,00. R$ 34,00. Imprimindo.",
+      "✅ Nº 12 · Maria. Imprimindo. 2 Pizza. Rua Sete de Setembro, 115 - Centro. Dinheiro, troco pra R$ 50,00. R$ 34,00.",
     )
   })
 
   test("conferências e situação da impressora", () => {
-    const head = "Nº 12 · Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00."
-    expect(notice(full, { warnings: ["paid"] })).toBe(`${head} Diz que pagou: confira o Pix. Imprimindo.`)
-    expect(notice(full, { warnings: ["change"] })).toBe(`${head} Confira o troco. Imprimindo.`)
-    expect(notice(full, { mood: "offline" })).toBe(`${head} Impressora desligada: sai quando ela voltar.`)
-    expect(notice(full, { mood: "closed" })).toBe(`${head} Loja fechada no painel: o cupom pode demorar.`)
-    expect(notice(full, { mood: "manual" })).toBe(`${head} Não imprime sozinho: imprima pelo painel.`)
+    const rest = "2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00."
+    expect(notice(full, { warnings: ["paid"] })).toBe(`✅ Nº 12 · Maria. Imprimindo. Diz que pagou: confira o Pix. ${rest}`)
+    expect(notice(full, { warnings: ["change"] })).toBe(`✅ Nº 12 · Maria. Imprimindo. Confira o troco. ${rest}`)
+    expect(notice(full, { mood: "offline" })).toBe(`✅ Nº 12 · Maria. ⚠️ Impressora desligada: sai quando ela voltar. ${rest}`)
+    expect(notice(full, { mood: "closed" })).toBe(`✅ Nº 12 · Maria. ⚠️ Loja fechada no painel: o cupom pode demorar. ${rest}`)
+    expect(notice(full, { mood: "manual" })).toBe(`✅ Nº 12 · Maria. ⚠️ Não imprime sozinho: imprima pelo painel. ${rest}`)
   })
 
-  test("segurado, conferência e os fixos", () => {
-    expect(holdNotice("Maria", ["falta o número da casa"])).toBe("Maria: falta o número da casa. Não imprimi.")
-    expect(holdNotice("Maria", ["falta o endereço", "Quantos de Pizza?"])).toBe("Maria: falta o endereço; Quantos de Pizza? Não imprimi.")
-    expect(holdNotice(null, ["falta o endereço"])).toBe("Falta o endereço. Não imprimi.")
-    expect(reviewNotice("Maria", orderOf(full), catalog)).toBe("Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Confira na Fila.")
+  test("o que não imprimiu começa sempre igual", () => {
+    expect(holdNotice("Maria", ["falta o número da casa"])).toBe("❌ NÃO IMPRIMIU. Maria: falta o número da casa.")
+    expect(holdNotice("Maria", ["falta o endereço", "Quantos de Pizza?"])).toBe("❌ NÃO IMPRIMIU. Maria: falta o endereço; Quantos de Pizza?")
+    expect(holdNotice(null, ["falta o endereço"])).toBe("❌ NÃO IMPRIMIU. Falta o endereço.")
+    expect(takenNotice("Maria", 12, ["paid"])).toBe("❌ NÃO IMPRIMIU. Maria já tem o nº 12. Mude no painel. Diz que pagou: confira o Pix.")
+    expect(takenNotice(null, 12)).toBe("❌ NÃO IMPRIMIU. Esse endereço já tem o nº 12. Mude no painel.")
     expect(reviewNotice("Maria", orderOf(full), catalog, ["paid", "change"])).toBe(
-      "Maria: 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00. Diz que pagou: confira o Pix. Confira o troco. Confira na Fila.",
+      "❌ NÃO IMPRIMIU. Maria: confira na Fila. Diz que pagou: confira o Pix. Confira o troco. 2 Pizza. Rua Sete de Setembro, 115. Pix. R$ 34,00.",
     )
-    expect(NOTICE).toEqual({
-      received: "Recebi. Veja na Fila.",
-      nothing: "Não achei pedido nesse print.",
-      failed: "Não deu certo. Lance pelo painel.",
-      reading: "Já estou lendo esse print.",
-      limited: "Muitos prints agora. Espere uns minutos ou lance pelo painel.",
-    })
+    for (const n of [NOTICE.nothing, NOTICE.failed, NOTICE.limited]) expect(n).toMatch(/^❌ NÃO IMPRIMIU\. /)
+  })
+
+  test("sem resultado ainda não parece que deu certo", () => {
+    expect([NOTICE.waiting, NOTICE.reading]).toEqual(["⏳ Ainda lendo. Confira na Fila.", "⏳ Já estou lendo esse print. Confira na Fila."])
+    expect(repeatedNotice(12)).toBe("✅ Esse já entrou: nº 12. Não imprimi de novo.")
   })
 })
