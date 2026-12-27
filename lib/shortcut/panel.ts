@@ -2,9 +2,8 @@ import { findCustomer, createOrder, getOrder, knownCustomer } from "@/lib/orders
 import { NotFoundError, ValidationError, type OrderInput, type QueueOrder } from "@/lib/orders/types"
 import { sameAddress } from "@/lib/domain/changes"
 import prisma from "@/lib/prisma"
-import { draftInput } from "@/lib/whatsapp/draft"
 import { settleConversations } from "@/lib/whatsapp/settle"
-import type { SnapDraft } from "./decide"
+import { snapInput, type SnapDraft } from "./decide"
 import { WARNINGS } from "./notice"
 import { contactKey } from "./read"
 import { OTHER_WAYS } from "./settle"
@@ -103,7 +102,7 @@ export async function getHeldInput(
   const contact = { phone, name: phone ? null : row.contactTitle }
   return {
     // O botão da taxa abre como na conta do aviso: a regra do site.
-    input: { ...draftInput(draft, contact, phone ? await findCustomer(phone) : null), chargeDelivery: draft.order.deliveryFee > 0 },
+    input: { ...snapInput(draft, contact, phone ? await findCustomer(phone) : null), chargeDelivery: draft.order.deliveryFee > 0 },
     who: row.contactTitle,
     missing: row.missing,
     warnings: warningTexts(draft),

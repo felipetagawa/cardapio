@@ -1,6 +1,5 @@
 import { TIME_ZONE } from "@/lib/config"
 import { formatBRL, paymentLabel } from "@/lib/domain/format"
-import { contactName, firstName } from "@/lib/domain/personName"
 import { changeToBring } from "@/lib/domain/pricing"
 import type { QueueOrder } from "@/lib/orders/types"
 import { RECEIPT_LOGO } from "@/lib/printing/constants"
@@ -118,12 +117,13 @@ function header(order: ReceiptOrder): ReceiptLine[] {
   ]
 }
 
-/** Quem digita o nome no painel ou no site escreve o que quer ler; o do contato pode não ser nome. */
-const FROM_CHAT: ReceiptOrder["source"][] = ["SHORTCUT", "WHATSAPP"]
-
-/** O nome ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. */
+/**
+ * O nome inteiro ou, sem ele, o fim do telefone, para achar a conversa e chamar quem veio retirar. Não
+ * dá para cortar: a loja salva o contato com o bairro na frente ("Jorja Costa Lúcia"), e a primeira
+ * palavra seria o bairro. NFKC: as letras enfeitadas ("𝓜𝓪𝓻𝓲𝓪") viram as comuns, que a impressora tem.
+ */
 function nameLine(order: ReceiptOrder): string | null {
-  const name = order.customerName && (FROM_CHAT.includes(order.source) ? contactName(order.customerName) : firstName(order.customerName))
+  const name = sanitize((order.customerName ?? "").normalize("NFKC"))
   return name || (order.customerPhone ? `Final ${order.customerPhone.slice(-4)}` : null)
 }
 

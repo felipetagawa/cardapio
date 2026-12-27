@@ -3,17 +3,17 @@ import { Prisma, type ShortcutRead } from "@prisma/client"
 import { loadCatalog } from "@/lib/catalog"
 import { businessDay } from "@/lib/domain/businessDay"
 import { createOrder, findCustomer, getStoreOpen } from "@/lib/orders/service"
-import { findTwin, sameContent } from "@/lib/orders/twin"
+import { findTwin, likeness, sameContent } from "@/lib/orders/twin"
 import type { QueueOrder } from "@/lib/orders/types"
 import prisma, { TX_OPTIONS } from "@/lib/prisma"
 import { getPrinterStatus } from "@/lib/printing/admin"
 import { understandSnap, voiceModel, VoiceUpstreamError, type VoiceMedia, type VoiceUsage } from "@/lib/voice/gemini"
 import { VoiceOutputError } from "@/lib/voice/validate"
-import { draftInput, type Draft } from "@/lib/whatsapp/draft"
+import type { Draft } from "@/lib/whatsapp/draft"
 import type { ChatOrder } from "@/lib/whatsapp/order"
 import { settleConversations } from "@/lib/whatsapp/settle"
 import { errorInfo } from "@/lib/whatsapp/store"
-import { decideSnap, type SnapDraft } from "./decide"
+import { decideSnap, snapInput, type SnapDraft } from "./decide"
 import { holdNotice, launchNotice, NOTE, NOTICE, repeatedNotice, reviewNotice, takenNotice, WARNINGS, type PrinterMood } from "./notice"
 import { checkSnap, contactKey, hasSummary, sameTalk, showsAllOf, type SnapRead } from "./read"
 import { OTHER_WAYS } from "./settle"
@@ -35,7 +35,9 @@ const NOTHING_MS = 15 * 60_000
 const DOUBT = "confira se é a mesma pessoa"
 /** Sem nome nem número no topo, só o pedido igual recente conta como repetido. */
 const ANONYMOUS_MS = 2 * 60 * 60_000
-/** Outro print do mesmo contato sendo lançado agora: espera o número dele. */
+/** Com outro nome no topo, só o pedido parecido e recente pode ser a mesma conversa. */
+const OTHER_NAME_MS = 30 * 60_000
+/** Outro print do mesmo contato, ou com o mesmo pedido, sendo lançado agora: espera o número dele. */
 const WAIT_MS = 500
 const WAIT_TRIES = 20
 /** O print anterior do mesmo celular ainda sendo lido: 15 s, o tempo de uma leitura. */
@@ -260,6 +262,8 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
     done("CLOSED", repeatedNotice(found.number, warnings), { ...kept, orderId: found.orderId, note: NOTE.repeated(found.number) })
   if (turn.kind === "same") return repeated(turn)
   if (turn.kind === "other") return hold(takenNotice(contact.who, turn.number, warnings), [`já tem o nº ${turn.number}`])
+  // O outro pedido pode estar com outro nome: dizer que este contato já tem pedido confundiria.
+  if (turn.kind === "place") return hold(takenNotice(null, turn.number, warnings), [`esse endereço já tem o nº ${turn.number}`])
   if (turn.kind === "maybe") {
     const missing = [`parece igual ao nº ${turn.number}`]
     return hold([holdNotice(contact.who, missing), ...warnings.map((w) => WARNINGS[w])].join(" "), missing)
@@ -271,7 +275,7 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
   let created: QueueOrder | null = null
   try {
     const customer = contact.phone ? await findCustomer(contact.phone) : null
-    created = await createOrder(draftInput(draft, contact, customer), { source: "SHORTCUT", sourceRef: ref, now, twin: { sources: OTHER_WAYS, names } })
+    created = await createOrder(snapInput(draft, contact, customer), { source: "SHORTCUT", sourceRef: ref, now, twin: { sources: OTHER_WAYS, names } })
     order = created
   } catch (e) {
     // Pode ter entrado e só a resposta do banco se perdeu: dizer "lance pelo painel" faria dois.
@@ -303,17 +307,21 @@ async function read(row: Row, image: VoiceMedia, deviceId: string, now: Date): P
 type Turn =
   | { kind: "free" }
   | { kind: "busy" }
-  | { kind: "same" | "other" | "maybe"; number: number; orderId: number }
+  | { kind: "same" | "other" | "place" | "maybe"; number: number; orderId: number }
+
+/** Quem é não conta: com outro nome no topo, só os itens e o endereço dizem se é o mesmo pedido. */
+const NOBODY = { phone: null, names: [] }
 
 /**
- * Este contato já tem pedido hoje, vindo de um print ou de outro caminho? Com uma trava por contato,
- * para dois prints juntos não passarem os dois: quem chega primeiro e vai criar o pedido (`mark`)
- * fica LAUNCHING.
+ * Este contato já tem pedido hoje, vindo de um print ou de outro caminho? E este pedido, já entrou há
+ * pouco por outro print? O nome não basta: a mesma conversa já teve o topo lido de dois jeitos em
+ * prints seguidos, e saíram dois cupons. Uma trava só para o atalho todo, para dois prints juntos não
+ * passarem os dois: quem chega primeiro e vai criar o pedido (`mark`) fica LAUNCHING.
  */
 async function takeTurn(row: Row, contact: Contact, names: (string | null)[], order: ChatOrder, kept: Record<string, unknown>, now: Date, mark: boolean): Promise<Turn> {
   for (let attempt = 0; attempt < WAIT_TRIES; attempt++) {
     const turn = await prisma.$transaction(async (tx): Promise<Turn | null> => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contact.key ?? "sem-contato"}))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('atalho'))`
       const today = businessDay(now)
       const since = new Date(now.getTime() - (contact.key ? 24 * 60 * 60_000 : ANONYMOUS_MS))
       const others = await tx.shortcutRead.findMany({
@@ -321,6 +329,17 @@ async function takeTurn(row: Row, contact: Contact, names: (string | null)[], or
         include: { order: { select: { id: true, number: true, stage: true, businessDay: true } } },
         orderBy: { id: "desc" },
       })
+
+      // Com outro nome no topo e ainda sem número: espera, para comparar com o pedido que vai entrar.
+      const entering = await tx.shortcutRead.findMany({
+        where: { id: { not: row.id }, status: "LAUNCHING", createdAt: { gte: new Date(now.getTime() - STALE_MS) } },
+        select: { contactKey: true, draft: true, imageHash: true },
+      })
+      for (const other of entering) {
+        const sent = (other.draft as Draft | null)?.order
+        if (other.contactKey === contact.key || !sent || !likeness({ ...order, ...NOBODY }, { ...sent, ...NOBODY })) continue
+        if (!(await tx.order.findUnique({ where: { sourceRef: sourceRef(other.imageHash) }, select: { id: true } }))) return null
+      }
 
       const active: { number: number; orderId: number; same: boolean }[] = []
       for (const other of others) {
@@ -339,9 +358,12 @@ async function takeTurn(row: Row, contact: Contact, names: (string | null)[], or
       if (same) return { kind: "same", number: same.number, orderId: same.orderId }
       const twin = await findTwin(tx, { ...order, phone: contact.phone, names }, { sources: OTHER_WAYS, now })
       if (twin?.kind === "same") return { kind: "same", number: twin.number, orderId: twin.id }
+      const near = await findTwin(tx, { ...order, ...NOBODY }, { sources: ["SHORTCUT"], since: new Date(now.getTime() - OTHER_NAME_MS), now, exceptRef: sourceRef(row.imageHash) })
+      if (near?.kind === "same") return { kind: "same", number: near.number, orderId: near.id }
       // Sem contato, não dá para saber se é a mesma pessoa: pedido diferente é de outra.
       if (contact.key && active.length > 0) return { kind: "other", number: active[0].number, orderId: active[0].orderId }
       if (twin) return { kind: twin.kind, number: twin.number, orderId: twin.id }
+      if (near) return { kind: near.kind === "other" ? "place" : near.kind, number: near.number, orderId: near.id }
 
       if (mark) {
         await tx.shortcutRead.update({ where: { id: row.id }, data: { ...(kept as Prisma.ShortcutReadUncheckedUpdateInput), status: "LAUNCHING" } })

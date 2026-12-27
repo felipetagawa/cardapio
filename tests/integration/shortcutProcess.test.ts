@@ -135,11 +135,11 @@ test("o aviso diz como está a impressora", async () => {
   expect(await snap()).toContain("Não imprime sozinho: imprima pelo painel.")
   await station()
   await setStoreOpen(false)
-  reads(raw(full, "Ana"))
+  reads(raw({ ...full, address: { ...address, number: "116" } }, "Ana"))
   expect(await snap()).toContain("Loja fechada no painel")
   await prisma.printStation.updateMany({ data: { printerConnected: false } })
   await setStoreOpen(true)
-  reads(raw(full, "Bia"))
+  reads(raw({ ...full, address: { ...address, number: "117" } }, "Bia"))
   expect(await snap()).toContain("Impressora desligada: sai quando ela voltar.")
 })
 
@@ -420,12 +420,83 @@ test("o pedido de ontem não segura o de hoje", async () => {
   expect(await snap()).toMatch(/^✅ Nº 1 · Maria/)
 })
 
+test("o nome do pedido é o topo do print, inteiro, e não o pedaço que a IA escolheu", async () => {
+  reads({ ...raw(full, "Jorja Costa Lúcia"), customerName: "Jorja Costa" })
+  await snap()
+  expect((await orders())[0].customerName).toBe("Jorja Costa Lúcia")
+})
+
+test("contato que é um número: vale o nome dito na conversa", async () => {
+  reads({ ...raw(full, "+55 17 90000-0001"), customerName: "Lúcia" })
+  await snap()
+  expect((await orders())[0].customerName).toBe("Lúcia")
+})
+
+// Dois prints da mesma conversa com o topo lido diferente: já saíram dois cupons do mesmo pedido.
+test.each([["Jorja Costa"], [""]])("mesmo pedido e endereço, com o topo lido como %j: não repete", async (title) => {
+  reads(raw(full, "Jorja Costa Lúcia"))
+  await snap()
+  reads(raw(full, title))
+  expect(await snap(image(), at(3))).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
+  expect(await orders()).toHaveLength(1)
+})
+
+test("os dois prints ao mesmo tempo, com o topo lido diferente: um pedido só", async () => {
+  for (let i = 0; i < 5; i++) {
+    await prisma.shortcutRead.deleteMany()
+    await resetOrders()
+    await setStoreOpen(true)
+    reads(raw(full, "Jorja Costa Lúcia"), raw(full, "Jorja Costa"))
+    const notices = await Promise.all([snap(), snap()])
+    expect(await orders()).toHaveLength(1)
+    expect(notices).toContain("✅ Esse já entrou: nº 1. Não imprimi de novo.")
+  }
+})
+
+test("mesmo endereço com outro nome e outros itens: fica na faixa", async () => {
+  await snap()
+  reads(raw({ ...full, items: [{ name: "Frango", quantity: 3 }] }, "João"))
+  expect(await snap(image(), at(3))).toBe("❌ NÃO IMPRIMIU. Esse endereço já tem o nº 1. Mude no painel.")
+  expect(await orders()).toHaveLength(1)
+  expect(await rows()).toMatchObject([{ status: "LAUNCHED" }, { status: "HELD", missing: ["esse endereço já tem o nº 1"] }])
+})
+
+test("retirada igual com outro nome: podem ser duas pessoas, fica na faixa", async () => {
+  const pickup: Reading = { items: full.items, pickup: true, paymentMethod: "PIX" }
+  reads(raw(pickup))
+  await snap()
+  // O nome dito é o mesmo, e nem assim é recusado: duas Marias podem pedir igual.
+  reads({ ...raw(pickup, "Centro Maria"), customerName: "Maria" })
+  expect(await snap(image(), at(3))).toBe("❌ NÃO IMPRIMIU. Centro Maria: parece igual ao nº 1.")
+  expect(await rows()).toMatchObject([{ status: "LAUNCHED" }, { status: "HELD" }])
+})
+
+test("outra pessoa em outro endereço, no mesmo minuto: entra", async () => {
+  await snap()
+  reads(raw({ ...full, address: { street: "Rua Quinze de Novembro", number: "470" } }, "João"))
+  expect(await snap()).toMatch(/^✅ Nº 2 · João/)
+})
+
+test("com outro nome, o pedido igual só conta como repetido por meia hora", async () => {
+  await snap()
+  reads(raw(full, "João"))
+  expect(await snap(image(), at(31))).toMatch(/^✅ Nº 2 · João/)
+})
+
+test("a leitura morreu com o pedido já criado: ler de novo não o toma por outro igual", async () => {
+  const img = image()
+  await snap(img)
+  await prisma.shortcutRead.updateMany({ data: { status: "READING" } })
+  expect(await snap(img, at(2))).toMatch(/^✅ Nº 1 · Maria/)
+  expect(await statuses()).toEqual(["LAUNCHED"])
+})
+
 test("sem contato, só o mesmo pedido das últimas 2 horas conta como repetido", async () => {
   reads(raw(full, ""))
   expect(await snap()).toMatch(/^✅ Nº 1\. .*2 Pizza/)
   expect(await snap(image(), at(30))).toBe("✅ Esse já entrou: nº 1. Não imprimi de novo.")
   expect(await snap(image(), at(121))).toMatch(/^✅ Nº 2\. .*2 Pizza/)
-  reads(raw({ ...full, items: [{ name: "Frango" }] }, ""))
+  reads(raw({ ...full, items: [{ name: "Frango" }], address: { ...address, number: "116" } }, ""))
   expect(await snap(image(), at(122))).toMatch(/^✅ Nº 3\. .*1 Frango/)
 })
 

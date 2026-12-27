@@ -1,5 +1,5 @@
 import type { Catalog } from "@/lib/catalog"
-import type { Draft } from "@/lib/whatsapp/draft"
+import { draftInput, type Draft } from "@/lib/whatsapp/draft"
 import { buildOrder, type ChatOrder } from "@/lib/whatsapp/order"
 import { blockingAsks, MAX_SAME_ITEM } from "@/lib/whatsapp/step"
 import type { SnapRead } from "./read"
@@ -11,6 +11,13 @@ export type SnapWarning = "paid" | "change"
 
 /** O rascunho guardado com o print. Leituras antigas não têm os avisos. */
 export type SnapDraft = Draft & { warnings?: SnapWarning[] }
+
+/**
+ * Rascunho do print → pedido. O nome é o topo da conversa, inteiro: a IA já escolheu só o bairro de um
+ * contato salvo como "Bairro Fulana". O nome dito na conversa vale quando o topo é um número.
+ */
+export const snapInput = (draft: SnapDraft, contact: Parameters<typeof draftInput>[1], customer: Parameters<typeof draftInput>[2]) =>
+  draftInput({ ...draft, name: contact.name ?? draft.name }, contact, customer)
 
 export type SnapDecision =
   | { kind: "launch"; order: ChatOrder; warnings: SnapWarning[] }

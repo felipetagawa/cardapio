@@ -58,17 +58,18 @@ export type Twin = { kind: Likeness; id: number; number: number }
 export async function findTwin(
   db: Prisma.TransactionClient,
   order: OrderContent & Who,
-  opts: { sources: OrderSource[]; since?: Date; now: Date }
+  opts: { sources: OrderSource[]; since?: Date; now: Date; exceptRef?: string }
 ): Promise<Twin | null> {
   const rows = await db.order.findMany({
     where: { businessDay: businessDay(opts.now), stage: { not: "CANCELED" }, source: { in: opts.sources }, ...(opts.since ? { createdAt: { gte: opts.since } } : {}) },
     orderBy: { id: "desc" },
     select: {
-      id: true, number: true, source: true, createdAt: true, customerName: true, customerPhone: true, pickup: true, address: true,
+      id: true, number: true, source: true, sourceRef: true, createdAt: true, customerName: true, customerPhone: true, pickup: true, address: true,
       items: { select: { productId: true, quantity: true, removals: true, extras: { select: { extraId: true } } } },
     },
   })
   const found = rows.flatMap((row): Twin[] => {
+    if (opts.exceptRef && row.sourceRef === opts.exceptRef) return []
     const items = row.items.map((i) => ({ productId: i.productId, quantity: i.quantity, removals: i.removals, extraIds: i.extras.map((e) => e.extraId) }))
     const kind = likeness(order, { items, pickup: row.pickup, address: row.address, phone: row.customerPhone, names: [row.customerName] })
     if (!kind) return []

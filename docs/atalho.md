@@ -63,7 +63,11 @@ No segundo print, deixe aparecer **o pedido e a resposta**: é pelas mensagens r
 
 ### O nome no cupom
 
-Sai o nome que o cliente disse na conversa ou, sem ele, o do contato, se parecer nome de gente: `Maria Pastel 🥟` vira `Maria`, e `Cliente Rua 7` sai sem nome. Contato não salvo sai como `Final 1234`, o fim do telefone.
+Sai o nome do contato inteiro, como está no topo da conversa: `Jorja Costa Lúcia` sai com o bairro e o nome. Contato não salvo sai com o nome que o cliente disse na conversa ou, sem ele, como `Final 1234`, o fim do telefone.
+
+### Print repetido
+
+O mesmo pedido para o mesmo endereço não imprime de novo, mesmo que o nome do topo tenha sido lido diferente (até 30 minutos depois). Se só o endereço é igual, ou se é uma retirada igual com outro nome, o print espera na faixa da Fila.
 
 ### Áudio, foto e pedido comprido
 
@@ -82,6 +86,7 @@ O atalho **não ouve áudio nem lê foto**: quando o cliente manda um, o pedido 
 | `✅ Esse já entrou: nº 12. ...` | Nada. O pedido não foi repetido. |
 | `❌ NÃO IMPRIMIU. Maria: falta o endereço.` | Pergunte ao cliente e faça outro print, ou abra pela faixa da Fila. |
 | `❌ NÃO IMPRIMIU. Maria já tem o nº 12. ...` | Se o cliente mudou o pedido, edite o nº 12. Se é um pedido novo, abra pela faixa. |
+| `❌ NÃO IMPRIMIU. Esse endereço já tem o nº 12. ...` | Outro pedido entrou há pouco para o mesmo endereço. Se for outro mesmo, abra pela faixa. |
 | `❌ NÃO IMPRIMIU. Não achei pedido ...` | Confira se a conversa certa estava aberta e se o pedido é de hoje. |
 | `❌ NÃO IMPRIMIU. Não deu certo: ...` | O print não chegou ou não foi lido. Lance o pedido pelo painel. |
 | `❌ NÃO IMPRIMIU. Muitos prints agora: ...` | Passou de 30 em 10 minutos. Espere um pouco. |
