@@ -42,6 +42,17 @@ export function changeOf(o: Payable): number | null {
 
 export const paidWith = (o: Payable, method: PaymentMethod) => paymentParts(o).some((p) => p.method === method)
 
+/** Filtro do histórico: uma forma, ou os pedidos sem forma escolhida. */
+export const PAY_FILTERS = ["PIX", "DINHEIRO", "CARTAO", "COMBINAR"] as const
+export type PayFilter = (typeof PAY_FILTERS)[number]
+
+/** Quanto do pedido entra no filtro; null quando ele não entra. Sem filtro, o total. */
+export function amountIn(o: Payable, filter: PayFilter | null): number | null {
+  if (filter === null) return o.total
+  if (filter === "COMBINAR") return o.paymentMethod ? null : o.total
+  return paymentParts(o).find((p) => p.method === filter)?.amount ?? null
+}
+
 /** "Pix" ou "Pix R$ 20,00 + Dinheiro R$ 19,00". */
 export function paymentText(o: Payable): string {
   const parts = paymentParts(o)

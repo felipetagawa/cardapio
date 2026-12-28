@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 
 // Escolhe o período do histórico em dias de trabalho (AAAA-MM-DD). "Hoje" é o padrão da página, e
-// "Fim de semana" vai de quinta a domingo; outras datas ficam atrás de um toque.
-export default function DateFilter({ from, to, today, weekend }: { from: string; to: string; today: string; weekend: { first: string; last: string } }) {
+// "Fim de semana" vai de quinta a domingo; outras datas ficam atrás de um toque. `keep` é o filtro de
+// pagamento da URL, que continua ao trocar o período.
+export default function DateFilter({ from, to, today, weekend, keep }: { from: string; to: string; today: string; weekend: { first: string; last: string }; keep: string }) {
   const router = useRouter()
   const [start, setStart] = useState(from)
   const [end, setEnd] = useState(to)
@@ -14,7 +15,7 @@ export default function DateFilter({ from, to, today, weekend }: { from: string;
 
   const apply = () => {
     if (!start || !end || end < start) return
-    router.push(`/admin/historico?from=${start}&to=${end}`)
+    router.push(`/admin/historico?from=${start}&to=${end}${keep}`)
   }
   const field =
     "min-h-[48px] w-full min-w-0 rounded-xl border border-stone-700 bg-stone-900 px-3 text-[17px] text-stone-50 [color-scheme:dark]"
@@ -25,12 +26,12 @@ export default function DateFilter({ from, to, today, weekend }: { from: string;
   return (
     <div className="flex flex-col gap-1">
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => router.push("/admin/historico")} aria-pressed={isToday} className={quick(isToday)}>
+        <button type="button" onClick={() => router.push(`/admin/historico?from=${today}&to=${today}${keep}`)} aria-pressed={isToday} className={quick(isToday)}>
           Hoje
         </button>
         <button
           type="button"
-          onClick={() => router.push(`/admin/historico?from=${weekend.first}&to=${weekend.last}`)}
+          onClick={() => router.push(`/admin/historico?from=${weekend.first}&to=${weekend.last}${keep}`)}
           aria-pressed={isWeekend}
           className={quick(isWeekend)}
         >

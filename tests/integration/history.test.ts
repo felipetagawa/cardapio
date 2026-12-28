@@ -21,3 +21,28 @@ test("o total soma tudo o que foi vendido, mesmo parado na fila, menos cancelado
   expect(h.days).toEqual([{ day: "2026-10-27", count: 2, total: 53 }, { day: "2026-10-28", count: 1, total: 32 }])
   expect({ count: h.count, total: h.total }).toEqual({ count: 3, total: 85 })
 })
+
+test("por forma de pagamento: cada parte conta na sua forma, e as formas somam o total", async () => {
+  const now = new Date("2026-10-27T20:00:00-03:00")
+  const productId = (await prisma.product.findFirstOrThrow({ where: { name: "Palmito" } })).id // 16
+  const base = { customerName: null, customerPhone: null, address: null, neighborhood: null, lat: null, lng: null, addressInCity: false, note: null, paymentMethod: null, split: null, changeFor: null, paid: false, pickup: true, items: [{ productId, quantity: 1, extraIds: [] }] }
+  const add = (over: object) => createOrder({ ...base, ...over }, { source: "PANEL", now })
+  const both = await add({ paymentMethod: "DINHEIRO", split: { method: "PIX", amount: 5.5 } })
+  const pix = await add({ paymentMethod: "PIX" })
+  const canceled = await add({ paymentMethod: "PIX" })
+  await applyOrderAction(canceled.id, "cancel", { now })
+  const open = await add({})
+  const range = { from: new Date("2026-10-27T06:00:00-03:00"), to: new Date("2026-10-28T06:00:00-03:00") }
+
+  const all = await listHistory(range)
+  expect(all.total).toBe(48)
+  expect(all.byPayment).toEqual({ PIX: 21.5, DINHEIRO: 10.5, CARTAO: 0, COMBINAR: 16 })
+
+  const onlyPix = await listHistory(range, "PIX")
+  expect(onlyPix.orders.map((o) => o.id)).toEqual([canceled.id, pix.id, both.id])
+  expect(onlyPix).toMatchObject({ total: 21.5, count: 2, days: [{ day: "2026-10-27", count: 2, total: 21.5 }], byPayment: all.byPayment })
+
+  const toAgree = await listHistory(range, "COMBINAR")
+  expect(toAgree.orders.map((o) => o.id)).toEqual([open.id])
+  expect(await listHistory(range, "CARTAO")).toMatchObject({ orders: [], total: 0, count: 0 })
+})

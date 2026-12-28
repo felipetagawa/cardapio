@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import prisma from "@/lib/prisma"
 import type { PaymentMethod } from "@/lib/domain/format"
+import { amountIn, PAY_FILTERS, type PayFilter } from "@/lib/domain/payment"
 import type { Stage } from "@/lib/domain/stage"
 import type { QueueOrder } from "./types"
 
@@ -82,24 +83,35 @@ export type DayTotal = { day: string; count: number; total: number }
 
 // Histórico de um período, de todas as etapas, do mais novo para o mais antigo. `to` fica de fora.
 // O total soma tudo menos cancelado e rascunho: na correria ninguém marca "Entregue".
-export async function listHistory(range: { from: Date; to: Date }): Promise<{ orders: QueueOrder[]; days: DayTotal[]; total: number; count: number }> {
+// Com `pay`, a lista e os totais são só daquela forma: de um pedido pago em duas, só a parte dela.
+// `byPayment` é sempre do período inteiro, e as formas somam o total.
+export async function listHistory(
+  range: { from: Date; to: Date },
+  pay: PayFilter | null = null,
+): Promise<{ orders: QueueOrder[]; days: DayTotal[]; total: number; count: number; byPayment: Record<PayFilter, number> }> {
   const rows = await prisma.order.findMany({
     where: { createdAt: { gte: range.from, lt: range.to } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: orderInclude,
   })
-  const orders = rows.map(toQueueOrder)
+  const all = rows.map(toQueueOrder)
+  const sold = all.filter((o) => o.stage !== "CANCELED" && o.stage !== "DRAFT")
+  const byPayment = Object.fromEntries(
+    PAY_FILTERS.map((f) => [f, sold.reduce((sum, o) => sum + Math.round((amountIn(o, f) ?? 0) * 100), 0) / 100]),
+  ) as Record<PayFilter, number>
   const cents = new Map<string, { count: number; cents: number }>()
-  for (const o of orders) {
-    if (o.stage === "CANCELED" || o.stage === "DRAFT") continue
+  for (const o of sold) {
+    const amount = amountIn(o, pay)
+    if (amount === null) continue
     const day = cents.get(o.businessDay) ?? { count: 0, cents: 0 }
-    cents.set(o.businessDay, { count: day.count + 1, cents: day.cents + Math.round(o.total * 100) })
+    cents.set(o.businessDay, { count: day.count + 1, cents: day.cents + Math.round(amount * 100) })
   }
   const days = Array.from(cents, ([day, d]) => ({ day, count: d.count, total: d.cents / 100 })).sort((a, b) => a.day.localeCompare(b.day))
   return {
-    orders,
+    orders: all.filter((o) => amountIn(o, pay) !== null),
     days,
     total: days.reduce((sum, d) => sum + Math.round(d.total * 100), 0) / 100,
     count: days.reduce((sum, d) => sum + d.count, 0),
+    byPayment,
   }
 }
